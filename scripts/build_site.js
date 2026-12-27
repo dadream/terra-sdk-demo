@@ -1,0 +1,83 @@
+'use strict'
+
+const fs = require('node:fs')
+const path = require('node:path')
+const {createHash} = require('node:crypto')
+const {execFileSync} = require('node:child_process')
+const root = path.resolve(__dirname, '..')
+const site = path.join(root, 'dist/site')
+const release = path.resolve(process.argv[2] || path.join(root, 'dist/release'))
+const read = file => fs.readFileSync(path.join(root, file))
+const input = file => fs.readFileSync(path.join(release, file))
+const sha = bytes => createHash('sha256').update(bytes).digest('hex')
+const write = (name, data) => {
+  const file = path.join(site, name)
+  fs.mkdirSync(path.dirname(file), {recursive: true})
+  fs.writeFileSync(file, data)
+}
+
+// Only consume a desktop SDK release. No SDK source tree is needed here.
+const inventory = JSON.parse(input('release_manifest.json'))
+const version = inventory.sdk_version
+if (inventory.schema !== 'terra.sdk-release.v1' || !/^\d+\.\d+\.\d+$/.test(version) ||
+    inventory.targets.join(',') !== 'web,npm,source') throw Error('Invalid SDK release')
+const info = {schema: 'terra.product-site-release.v1', version, tag: 'v' + version, releaseUrl: '/downloads/'}
+const sums = []
+const spdxFile = 'terra-sdk-' + version + '.spdx.json'
+const spdx = JSON.parse(input(spdxFile))
+for (const kind of inventory.targets) {
+  const file = 'terra-sdk-' + version + '-' + kind + (kind === 'npm' ? '.tgz' : '.tar.gz')
+  const digest = sha(input(file))
+  const pkg = spdx.packages.find(item => item.packageFileName === file)
+  if (inventory[kind + '_archive'] !== file || inventory[kind + '_sha256'] !== digest ||
+      !pkg || !pkg.checksums.some(item => item.algorithm === 'SHA256' && item.checksumValue === digest))
+    throw Error('Release checksum mismatch: ' + file)
+  info[kind] = '/downloads/' + file
+  info[kind + 'Sha256'] = digest
+  sums.push(digest + '  ' + file)
+}
+if (input('SHA256SUMS').toString().trim() !== sums.join('\n')) throw Error('Incorrect SHA256SUMS')
+const member = (kind, name) => execFileSync('tar', ['-xOzf',
+  path.join(release, inventory[kind + '_archive']), name], {maxBuffer: 4 * 1024 * 1024})
+const web = JSON.parse(member('web', 'manifest.json'))
+if (web.schema !== 'terra.web-release.v1' || web.version !== version ||
+    web.abi !== inventory.web_abi || web.protocol !== inventory.web_worker_protocol)
+  throw Error('Inconsistent runtime metadata')
+info.runtime = {id: inventory.web_release_id, abi: web.abi,
+  workerProtocol: web.protocol, wasmSha256: web.files['terra_sdk.wasm']}
+write('assets/release.json', JSON.stringify(info, null, 2) + '\n')
+for (const file of ['release_manifest.json', 'SHA256SUMS', spdxFile,
+  ...inventory.targets.map(kind => inventory[kind + '_archive'])])
+  write('downloads/' + file, input(file))
+const revision = createHash('sha256')
+for (const file of ['terra_browser_bundle.js', 'terra_worker.js', 'terra_sdk.wasm', 'example.html', 'LICENSE']) {
+  const bytes = member('web', file)
+  if (sha(bytes) !== web.files[file]) throw Error('Web member checksum mismatch: ' + file)
+  write('assets/' + file, bytes)
+  revision.update(bytes)
+}
+for (const file of ['site.js', 'styles.css', 'demo/app.js', 'demo/viewer_status.js', 'demo/styles.css', 'demo/imagery_stream.js',
+  'demo/navigation_scenarios.js', 'demo/lightweight_scenarios.js', 'demo/oblique-reverse.json']) {
+  const bytes = read('apps/site/' + file)
+  write(file, bytes)
+  revision.update(bytes)
+}
+for (const doc of ['QUICKSTART', 'API_REFERENCE', 'ARCHITECTURE', 'DATA_AND_IMAGERY', 'RELEASE_NOTES']) {
+  const file = 'docs/public/' + doc + '.md'
+  write(file, member('source', file))
+}
+
+const suffix = revision.digest('hex').slice(0, 12)
+for (const page of ['', 'services/', 'docs/quickstart/', 'license/', 'downloads/', 'demo/globe/', 'demo/planar/']) {
+  const template = page.startsWith('demo/') ? 'demo/' : page
+  const html = read('apps/site/' + template + 'index.html').toString()
+    .replaceAll('__TERRA_DEMO_MODE__', page.split('/')[1])
+    .replaceAll('__TERRA_ASSET_REVISION__', suffix)
+    .replaceAll('__TERRA_VERSION__', version)
+    .replaceAll('__TERRA_RUNTIME__', 'WebAssembly ABI ' + web.abi + ' · Worker ' + web.protocol)
+    .replace(/__TERRA_(WEB|NPM|SOURCE)_SHA256__/g, (_, kind) => info[kind.toLowerCase() + 'Sha256'])
+  if (html.includes('__TERRA_')) throw Error('Unresolved marker in ' + page)
+  write(page + 'index.html', html)
+}
+write('demo/index.html', '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/demo/globe/"><title>Terra Demo</title>\n')
+console.log('Terra SDK ' + version + ' → dist/site')

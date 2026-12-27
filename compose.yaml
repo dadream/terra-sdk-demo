@@ -1,0 +1,32 @@
+services:
+  demo:
+    image: ${TERRA_DEMO_IMAGE:-terra-sdk-demo:local}
+    build:
+      context: gateway
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:22.19.0-bookworm-slim}
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-18768}:8080"
+    environment:
+      SITE_ROOT: /srv/site
+      TERRA_TERRAIN_ORIGIN: ${TERRA_TERRAIN_ORIGIN:-http://terrain-gateway:8080}
+      TERRA_PLANAR_ORIGIN: ${TERRA_PLANAR_ORIGIN:-}
+      TERRA_IMAGERY_PUBLIC_ORIGIN: ${TERRA_IMAGERY_PUBLIC_ORIGIN:-}
+      TERRA_IMAGERY_ORIGIN: ${TERRA_IMAGERY_ORIGIN:-}
+      TIANDITU_TOKEN: ${TIANDITU_TOKEN:-}
+      BING_MAPS_KEY: ${BING_MAPS_KEY:-}
+      TERRA_BING_AERIAL_GENERATION: ${TERRA_BING_AERIAL_GENERATION:-}
+      TERRA_ESRI_MAPSERVER: ${TERRA_ESRI_MAPSERVER:-}
+      TERRA_ESRI_TOKEN: ${TERRA_ESRI_TOKEN:-}
+    volumes:
+      - type: bind
+        source: ${TERRA_SITE_DIR:-./dist/site}
+        target: /srv/site
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [default]

@@ -1,0 +1,53 @@
+# 从桌面 SDK 发行物构建产品站
+
+静态站点包含产品首页、双语演示、下载页、接入指南、许可页以及五份中文 Markdown 文档。构建需要 Node.js 22.15 以上、GNU tar 和 gzip，无需安装 npm 依赖、C++ 工具链或访问 SDK 源码。
+
+## 构建输入
+
+从 SDK 构建输出的 `dist/release/` 或可信发布渠道取得同一版的六个文件，放入一个目录。以 0.2.0 为例，所需文件如下。
+
+| 文件 | 用途 |
+| --- | --- |
+| `release_manifest.json` | 版本、归档名、摘要、Wasm ABI 与 Worker 协议 |
+| `SHA256SUMS` | 三份下载文件的 SHA-256 |
+| `terra-sdk-0.2.0.spdx.json` | 软件物料清单 |
+| `terra-sdk-0.2.0-web.tar.gz` | 演示运行时、最小示例、许可和 Web 下载 |
+| `terra-sdk-0.2.0-npm.tgz` | 可本地安装的 npm 包 |
+| `terra-sdk-0.2.0-source.tar.gz` | 公开文档和可复建的 SDK 源码 |
+
+在 Demo 仓根目录执行构建和静态检查。省略输入目录时从本仓 `dist/release/` 读取。
+
+```sh
+node scripts/build_site.js /path/to/release
+node tests/site.js
+node --test tests/imagery_stream.js
+```
+
+输出为 `dist/site/`。入口从同一份 Web 归档提取浏览器脚本、Worker 和 Wasm。检查会验证下载摘要、页面链接、本地化字段、脚本语法和归档与站点的运行时一致性。仅托管生成的站点目录，按站点根路径提供文件。Wasm 的 MIME 类型应为 `application/wasm`。
+
+## 本地查看
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/site
+```
+
+打开[首页](http://127.0.0.1:8000/)、[球面工作台](http://127.0.0.1:8000/demo/globe/)或[最小示例](http://127.0.0.1:8000/assets/example.html?sample=grid)。这些入口使用浏览器本地生成的编号网格和零高程参考球面。关闭页面后按 Ctrl+C 停止临时服务器。
+
+要查看真实数据，请使用[同源网关](gateway/README.md)或将站点的 `/terra/v1/` 映射至自有服务。凭据仅由服务器持有。
+
+| 页面 | 数据条件 |
+| --- | --- |
+| `/demo/globe/?terrain=1` | 需要 `/terra/v1/datasets/globe/manifest` 及其指向的地形记录，无影像请求 |
+| `/demo/globe/?imagery=blue-marble` | 同源地形和 Blue Marble |
+| `/demo/globe/?imagery=tianditu-img-c`、`?imagery=tianditu-img-w` | 同源地形和已授权的天地图服务 |
+| `/demo/planar/` | 同源 `ps-1k` 地形和匹配的平面影像 |
+
+球面演示按同源网关返回的能力启用影像批流，追加 `&transport=get` 可使用单片请求。带授权的航拍图层由网关在请求页面时声明。未接入数据服务时，请保持默认离线入口。
+
+## 浏览器检查
+
+```sh
+python3 tests/browser.py --chromium chromium
+```
+
+测试创建临时本机 HTTP 服务，分别检查球面工作台的 Worker 模式和最小示例的 Direct 模式。两者都需要实际绘制、缩放和销毁。测试会核实无地形或影像瓦片请求，并在 55 秒超时后关闭浏览器。需要软件渲染的 Linux 环境可使用 `LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 tests/browser.py --display`。若测试专用的断网容器无法启用 Chromium 沙箱，可仅在该隔离容器内追加 `--isolated-container`。

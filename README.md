@@ -1,0 +1,43 @@
+# Terra SDK Demo
+
+这是 Terra 产品网站、在线演示和影像代理的独立仓库。网站通过 SDK 的六个发行文件生成下载页、文档和交互演示。地形服务由 Terra Builder 提供，本站通过 HTTP 获取数据。无需挂载任何相邻仓库的源码。
+
+| 仓库 | 维护内容 | 交接方式 |
+|---|---|---|
+| terra-sdk | Web SDK、Worker、Wasm、类型、文档及最小示例 | 完整的同版发行目录 |
+| terra-builder | GeoTIFF 构建、只读地形服务、版本化快照 | Terra v1 HTTP，或两个镜像和数据目录 |
+| terra-sdk-demo | 产品页、Demo、同源入口、可选影像批流与代理 | 静态站点和 Node.js 服务 |
+
+## 构建与查看
+
+需要 Node.js 22.15 以上、GNU tar、gzip 及 Docker Compose。将已经验证的 SDK 发行目录路径传给构建脚本。无需安装 npm 库。
+
+```bash
+npm run build -- /path/to/release
+npm test
+docker compose up -d --build
+```
+
+打开[产品页](http://127.0.0.1:18768/)或[离线地球](http://127.0.0.1:18768/demo/globe/)。离线示例使用本机生成的网格，无需地形库和图源密钥。可用 `DEMO_PORT` 调整回环端口。仅需静态网站时可直接托管 `dist/site/`，见 [SITE.md](SITE.md)。结束后运行 `docker compose down`。
+
+## 连接自建地形
+
+部署已有服务时，配置容器可达的 `TERRA_TERRAIN_ORIGIN` 后启动 Demo。也可以用下面的命令，在同一个 Compose 项目内启动 Terra Builder 产生的两个镜像及 Demo。需要本地已有 `terra-terrain-server:local`、`terra-terrain-gateway:local` 和完整数据目录。镜像名称可通过 `TERRA_SERVER_IMAGE`、`TERRA_GATEWAY_IMAGE` 覆盖。
+
+```bash
+export TERRA_DATA_DIR=/absolute/path/to/demo-data/data
+docker compose -f compose.yaml -f compose.terrain.yaml up -d --build
+npm run test:terrain
+```
+
+等待地形快照校验完成后运行验收。该检查只访问本机回环地址，核对三份下载、清单、浅层包、实际根记录和 ETag。打开[仅地形模式](http://127.0.0.1:18768/demo/globe/?terrain=1)查看。合成 DEM 样本仅用于流程验证。平面演示需要单独的 ps-1k 服务和纹理。
+
+```bash
+docker compose -f compose.yaml -f compose.terrain.yaml down
+```
+
+## 影像与发布
+
+影像凭据和图源地址由部署环境按需注入。未配置时默认不启用外部图源。见[网关说明](gateway/README.md)。生产站点将域名、TLS、访问限制及凭据交给宿主环境，保留同源请求头和批流响应。只发布生成的站点目录，不对外提供代码目录或数据卷。替换站点时同时更新静态资源和下载清单，保留上一版以便回退。
+
+本仓使用 [MIT](LICENSE)。第三方地图服务和数据的授权由接入方另行管理。

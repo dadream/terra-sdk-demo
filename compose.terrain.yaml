@@ -1,0 +1,32 @@
+# Optional local terrain deployment. Images and data come from Terra Builder.
+x-reader: &reader
+  networks: [terrain]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  volumes:
+    - type: bind
+      source: ${TERRA_DATA_DIR:?Set TERRA_DATA_DIR to the complete terrain release}
+      target: /data
+      read_only: true
+      bind:
+        create_host_path: false
+services:
+  demo:
+    depends_on: [terrain-gateway]
+    networks: [terrain]
+    environment:
+      TERRA_TERRAIN_ORIGIN: http://terrain-gateway:8080
+  terrain:
+    <<: *reader
+    image: ${TERRA_SERVER_IMAGE:-terra-terrain-server:local}
+  terrain-gateway:
+    <<: *reader
+    image: ${TERRA_GATEWAY_IMAGE:-terra-terrain-gateway:local}
+    depends_on: [terrain]
+    environment:
+      TERRA_TERRAIN_ORIGIN: http://terrain:8080
+      TERRA_TERRAIN_SNAPSHOT: /data/globe
+networks:
+  terrain:
+    internal: true

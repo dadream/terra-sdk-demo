@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "type": "commonjs",
+  "license": "MIT",
+  "engines": {"node": ">=22.15"},
+  "scripts": {"start": "node server.js", "test": "node --test tests/gateway.test.js"}
+}

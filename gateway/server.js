@@ -1,0 +1,142 @@
+'use strict'
+
+const fs = require('node:fs')
+const http = require('node:http')
+const path = require('node:path')
+const {aerialGateway} = require('./aerial')
+const {imageryGateway} = require('./imagery')
+const {terrainRelay} = require('./terrain_relay')
+
+function origin(value, name, external = false) {
+  if (!value) return
+  let url
+  try { url = new URL(value) } catch {}
+  if (!url || url.origin !== value ||
+      !(url.protocol === 'http:' || external && url.protocol === 'https:'))
+    throw Error('Invalid origin in ' + name)
+  return value
+}
+
+const types = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.md': 'text/markdown; charset=utf-8',
+  '.tgz': 'application/gzip', '.gz': 'application/gzip', '.wasm': 'application/wasm',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2'
+}
+
+function status(res, code) {
+  res.writeHead(code, {'Cache-Control': 'no-store'})
+  res.end()
+}
+
+async function staticFile(req, res, site, pathname, aerial) {
+  let parts
+  try { parts = decodeURIComponent(pathname).split('/') } catch { return status(res, 400) }
+  if (parts.some(part => part.startsWith('.') || part.includes('\\') || part.includes('\0')))
+    return status(res, 403)
+  try {
+    let file = path.join(site, ...parts)
+    if ((await fs.promises.stat(file)).isDirectory()) {
+      if (!pathname.endsWith('/')) {
+        res.writeHead(308, {Location: pathname + '/'})
+        return res.end()
+      }
+      file = path.join(file, 'index.html')
+    }
+    // Only a read-only, generated site should be mounted. Never serve links
+    // out of the site into the gateway's data volumes or environment.
+    if (await fs.promises.realpath(file) !== file) return status(res, 403)
+    const stat = await fs.promises.stat(file)
+    if (!stat.isFile()) return status(res, 404)
+    const headers = {'Content-Type': types[path.extname(file)] || 'application/octet-stream',
+      'Cache-Control': 'no-cache'}
+    if (aerial && file === path.join(site, 'demo/globe/index.html')) {
+      const ids = aerial.options(req)
+      if (ids.length) {
+        const text = await fs.promises.readFile(file, 'utf8')
+        const tag = '<meta name="terra-local-imagery" data-root="' + aerial.root +
+          '" content="' + ids.join(',') + '">'
+        res.writeHead(200, {...headers, 'Cache-Control':'no-store'})
+        return res.end(req.method === 'HEAD' ? undefined : text.replace('</head>', tag + '</head>'))
+      }
+    }
+    res.writeHead(200, {...headers, 'Content-Length': stat.size})
+    if (req.method === 'HEAD') return res.end()
+    const stream = fs.createReadStream(file)
+    stream.on('error', () => res.destroy())
+    res.on('close', () => stream.destroy())
+    stream.pipe(res)
+  } catch {
+    if (!res.headersSent) status(res, 404)
+    else res.destroy()
+  }
+}
+
+async function createGateway(env, clients = {}) {
+  const site = env.SITE_ROOT && fs.realpathSync(env.SITE_ROOT)
+  if (site && (site === path.parse(site).root || !fs.statSync(site).isDirectory()))
+    throw Error('Invalid SITE_ROOT')
+  const publicOrigin = origin(env.TERRA_IMAGERY_PUBLIC_ORIGIN, 'TERRA_IMAGERY_PUBLIC_ORIGIN', true)
+  const blue = origin(env.TERRA_IMAGERY_ORIGIN, 'TERRA_IMAGERY_ORIGIN')
+  const sources = blue || env.TIANDITU_TOKEN || env.BING_MAPS_KEY || env.TERRA_BING_AERIAL_GENERATION ||
+    env.TERRA_ESRI_MAPSERVER
+  if (sources && !publicOrigin) throw Error('TERRA_IMAGERY_PUBLIC_ORIGIN is required for imagery')
+  const upstream = new Set()
+  const terrainOrigin = origin(env.TERRA_TERRAIN_ORIGIN || 'http://terrain-gateway:8080','TERRA_TERRAIN_ORIGIN')
+  const planarOrigin = origin(env.TERRA_PLANAR_ORIGIN, 'TERRA_PLANAR_ORIGIN')
+  const terrain = terrainRelay(terrainOrigin, upstream,
+    Number(env.TERRA_TERRAIN_CONCURRENCY || 24), planarOrigin)
+  const aerial = sources && aerialGateway(env, upstream, clients.aerial)
+  const imagery = sources && imageryGateway(blue, upstream, Number(env.TERRA_IMAGERY_CONCURRENCY || 24),
+    {env, aerial, tiandituClient:clients.tianditu})
+  const server = http.createServer((req, res) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    if (!req.url.startsWith('/') || req.url.startsWith('//') || req.url.includes('\\'))
+      return status(res, 400)
+    const pathname = req.url.split('?')[0]
+    if (imagery && imagery.accepts(req)) return imagery.handle(req, res)
+    if (req.method !== 'GET' && req.method !== 'HEAD') return status(res, 405)
+    if (terrain.handle(req, res)) return
+    if (aerial && pathname.startsWith(aerial.root)) return aerial.handle(req,res)
+    if (pathname === '/healthz') {
+      res.writeHead(200, {'Content-Type':'application/json', 'Cache-Control':'no-store'})
+      return res.end(JSON.stringify({service:'terra-demo-gateway', status:'ok'}) + '\n')
+    }
+    if (pathname === '/favicon.ico') return status(res, 204)
+    if (!site || pathname.startsWith('/terra/')) return status(res, 404)
+    return staticFile(req, res, site, pathname, aerial)
+  })
+  let stopped
+  function stop() {
+    if (!stopped) {
+      const closed = new Promise(resolve => server.close(resolve))
+      server.closeAllConnections()
+      terrain.close()
+      if (aerial) aerial.close()
+      for (const request of upstream) request.destroy()
+      stopped = Promise.all([closed, imagery && imagery.close()])
+    }
+    return stopped
+  }
+  return {server, stop}
+}
+
+async function main() {
+  const port = Number(process.env.PORT || 8080)
+  const host = process.env.HOST || '0.0.0.0'
+  const {server, stop} = await createGateway(process.env)
+  process.once('SIGINT', stop)
+  process.once('SIGTERM', stop)
+  server.on('error', error => {
+    console.error('Gateway failed to listen', error.code)
+    process.exitCode = 1
+    stop()
+  })
+  server.listen(port, host, () => console.log('Terra gateway listening on port ' + server.address().port))
+}
+if (require.main === module) main().catch(error => {
+  console.error('Could not start Terra gateway', error.message)
+  process.exitCode = 1
+})
+module.exports = {createGateway}

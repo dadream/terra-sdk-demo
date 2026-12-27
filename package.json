@@ -1,0 +1,11 @@
+{
+  "name": "terra-sdk-demo",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=22.15" },
+  "scripts": {
+    "build": "node scripts/build_site.js",
+    "test": "node tests/site.js && node --test tests/imagery_stream.js gateway/tests/gateway.test.js",
+    "test:terrain": "node tests/terrain.js"
+  }
+}

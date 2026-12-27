@@ -1,0 +1,55 @@
+'use strict'
+
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const {createHash} = require('node:crypto')
+const {execFileSync} = require('node:child_process')
+const {Script} = require('node:vm')
+const site = path.resolve(__dirname, '../dist/site')
+const file = name => path.join(site, name)
+const read = name => fs.readFileSync(file(name), 'utf8')
+const sha = bytes => createHash('sha256').update(bytes).digest('hex')
+const info = JSON.parse(read('assets/release.json'))
+const manifest = JSON.parse(read('downloads/release_manifest.json'))
+const downloads = read('downloads/index.html')
+const runtime = info.runtime
+assert.equal(manifest.sdk_version, info.version)
+assert.equal(manifest.web_release_id, runtime.id)
+assert.equal(manifest.web_worker_protocol, runtime.workerProtocol)
+assert.equal(manifest.web_abi, runtime.abi)
+assert.deepEqual(manifest.targets, ['web', 'npm', 'source'])
+for (const kind of manifest.targets) {
+  const name = manifest[kind + '_archive']
+  assert.equal(info[kind], '/downloads/' + name)
+  assert.ok(downloads.includes('href="' + name + '"'))
+  const digest = sha(fs.readFileSync(file(info[kind])))
+  assert.equal(manifest[kind + '_sha256'], digest)
+  assert.ok(downloads.includes('data-checksum="' + kind + '">' + digest))
+}
+for (const name of ['terra_browser_bundle.js', 'terra_worker.js', 'terra_sdk.wasm', 'LICENSE', 'example.html']) {
+  const bytes = fs.readFileSync(file('assets/' + name))
+  assert.deepEqual(bytes, execFileSync('tar', ['-xOzf', file(info.web), name]))
+  if (name.endsWith('.js')) new Script(bytes.toString(), {filename: name})
+  if (name.endsWith('.wasm')) {
+    assert.equal(sha(bytes), runtime.wasmSha256)
+    assert.ok(WebAssembly.validate(bytes))
+  }
+}
+const catalog = read('site.js')
+for (const page of ['', 'downloads/', 'license/', 'services/', 'docs/quickstart/', 'demo/globe/', 'demo/planar/']) {
+  const html = read(page + 'index.html')
+  assert.ok(!html.includes('__TERRA_'))
+  for (const [, key] of html.matchAll(/data-i18n(?:-(?:title|aria-label|content))?="([^"]+)"/g))
+    assert.ok(catalog.includes("'" + key + "': ["), 'Missing translation: ' + key)
+  for (const [, href] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+    const url = new URL(href, 'https://example.invalid/' + page)
+    assert.equal(url.origin, 'https://example.invalid')
+    const target = url.pathname + (url.pathname.endsWith('/') ? 'index.html' : '')
+    assert.ok(fs.statSync(file(target)).isFile(), target)
+    if (url.hash) assert.ok(read(target).includes('id="' + url.hash.slice(1) + '"'))
+    if (target.endsWith('.js')) new Script(read(target), {filename: target})
+  }
+}
+assert.ok(read('services/index.html').includes('href="/demo/globe/?terrain=1"'))
+console.log('Static site and SDK downloads verified', info.tag)
