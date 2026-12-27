@@ -93,7 +93,9 @@ function imageryGateway(origin, outstanding, concurrency = 32, {aerial, env = {}
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 64)
     throw Error('Invalid imagery concurrency')
   const cache = tileCache(env)
-  const wmts = env.TIANDITU_TOKEN && (tiandituClient || httpsClient(outstanding,new Set()))
+  const relay = env.TERRA_UPSTREAM_ORIGIN
+  const cOrigin = relay || env.TERRA_TIANDITU_C_ORIGIN
+  const wmts = !relay && env.TIANDITU_TOKEN && (tiandituClient || httpsClient(outstanding,new Set()))
   const agent = new http.Agent({keepAlive:true, maxSockets:concurrency, maxFreeSockets:4})
   const sessions = new Set(), routes = []
   const stats = {active:0, batches:0, pending:0, perSource:cache.stats}
@@ -105,10 +107,11 @@ function imageryGateway(origin, outstanding, concurrency = 32, {aerial, env = {}
       type:v2 ? providerType : contentType})
   }
   const profiles = new Map()
-  if (wmts) {
+  if (wmts || relay || cOrigin) {
     register(endpoint,'tianditu-img-c',17)
-    register(mercator,'tianditu-img-w',18)
+    if (wmts || relay) register(mercator,'tianditu-img-w',18)
     for (const [id,profile] of Object.entries(TIANDITU_PROFILES)) {
+      if (id === 'tianditu-img-w' && !wmts && !relay) continue
       profiles.set(id, profile)
       Object.assign(cache.stats[id], {reused:0, reusedResets:0, timeouts:0,
         connectTimeouts:0, headerTimeouts:0, bodyTimeouts:0})
@@ -137,6 +140,15 @@ function imageryGateway(origin, outstanding, concurrency = 32, {aerial, env = {}
     if (route.prefix !== blue) {
       const address = parseTilePath(route.prefix + path)
       if (!address) return {status:400}
+      const upstream = route.prefix === endpoint ? cOrigin : relay
+      if (upstream) {
+        const target = new URL(route.prefix + path, upstream)
+        return {run(signal,bypass) {
+          onRequest?.()
+          const timeout = route.prefix === mercator ? 15000 : idleMs
+          return cache.read(route.id,target.href,s => readTile(target,agent,outstanding,s,timeout),signal,bypass)
+        }}
+      }
       const target = new URL(upstreamUrl(address, env.TIANDITU_TOKEN))
       const load = async signal => {
         try {
@@ -217,12 +229,13 @@ function imageryGateway(origin, outstanding, concurrency = 32, {aerial, env = {}
 
   function handle(req, res) {
     const manifest = manifestRoute.exec(req.url)
+    const publicOrigin = relay ? 'http://' + req.headers.host : env.TERRA_IMAGERY_PUBLIC_ORIGIN
     const reject = code => { req.resume(); res.writeHead(code, {'Cache-Control':'no-store'}); res.end() }
     if (!aerial.allowed(req)) return reject(403)
     if (manifest && accepts(req)) {
       const profile = profiles.get(manifest[1])
       if (!profile) return reject(404)
-      return sendImageryManifest(res, profile, env.TERRA_IMAGERY_PUBLIC_ORIGIN, req.method === 'HEAD')
+      return sendImageryManifest(res, profile, publicOrigin, req.method === 'HEAD')
     }
     const route = routeFor(req), post = req.method === 'POST'
     if (!route || !accepts(req)) return reject(404)
@@ -231,7 +244,7 @@ function imageryGateway(origin, outstanding, concurrency = 32, {aerial, env = {}
       if (path !== 'batch') return reject(404)
       if (!req.headers.host || req.headers['content-type'] !== route.type ||
           (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') ||
-          req.headers.origin !== env.TERRA_IMAGERY_PUBLIC_ORIGIN) return reject(403)
+          req.headers.origin !== publicOrigin) return reject(403)
       const length = Number(req.headers['content-length'])
       if (!Number.isInteger(length) || length < 12 || length > 12 * maxCount || length % 12) return reject(400)
       if (stats.batches >= maxBatches) return reject(503)
@@ -279,6 +292,16 @@ function imageryGateway(origin, outstanding, concurrency = 32, {aerial, env = {}
       const invalid = jobs.find(t => t.status)
       if (invalid) return reject(invalid.status)
       ++route.counts.batches
+      if (route.provider && aerial.batch) {
+        // Keep v2 batching across the WAN. The public gateway owns the
+        // adaptive provider window, cache and per-record timing.
+        route.counts.tiles += coords.length
+        const controller = new AbortController()
+        b.active.add(controller)
+        aerial.batch(route.id,body,route.type,res,controller.signal)
+          .catch(() => res.destroy()).finally(b.close)
+        return
+      }
       b.start = performance.now()
       res.writeHead(200, {'Content-Type':route.type, 'Cache-Control':'no-store',
         'X-Terra-Batch-Start-Ms': String(performance.timeOrigin + b.start),

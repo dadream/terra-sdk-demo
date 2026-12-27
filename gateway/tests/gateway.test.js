@@ -27,7 +27,7 @@ async function listen(t, service) {
   return 'http://127.0.0.1:' + service.server.address().port
 }
 function request(url, opts = {}) {
-  return fetch(url, {...opts, signal:AbortSignal.timeout(3000)})
+  return fetch(url, {signal:AbortSignal.timeout(3000), ...opts})
 }
 async function backend(t) {
   const server = http.createServer((req,res) => {
@@ -200,4 +200,152 @@ test('separate planar upstream forwards only bounded tiles', async t => {
   assert.deepEqual(Buffer.from(await tile.arrayBuffer()), png)
   for (const path of ['1/3/1.jpg', '3/1/1.jpg', '2/3/1.jpg?x=1'])
     assert.equal((await request(url + image + 'ps-1k/' + path)).status, 404)
+})
+
+test('relay caches terrain, geodetic v1, Mercator v2 and verifies control-plane silence', async t => {
+  const {fnv1a64} = require('../lib/core/viewer_common')
+  const {setTimeout: pause} = require('node:timers/promises')
+  const calls = []
+  const dataset = '/terra/v1/datasets/globe-abcdef0123456789/'
+  const server = http.createServer((req,res) => {
+    assert.equal(req.method,'GET')
+    assert(!req.headers.authorization && !req.headers.cookie)
+    calls.push(req.url)
+    if (req.url.startsWith(dataset)) {
+      if (req.url.endsWith('99')) return
+      const missing = req.url.includes('/patches/')
+      const payload = Buffer.from(missing ?
+        '{"error":{"code":"patch_not_found","descendants":"none"}}' : 'fixture')
+      res.writeHead(missing ? 404 : 200, {'Cache-Control':'public, max-age=120',
+        ...(missing ? {'X-Terra-No-Descendants':'1'} : {}),
+        'X-Terra-Checksum':req.url.endsWith('98') ? 'corrupt' : 'fnv1a64:' + fnv1a64(payload)})
+      return setTimeout(() => res.end(payload),20)
+    }
+    if (req.url.endsWith('1/1/1.jpg')) {
+      res.writeHead(429,{'Retry-After':'4'})
+      return res.end()
+    }
+    res.writeHead(200, {'Content-Type':'image/png','Cache-Control':'public, max-age=300'})
+    res.end(png)
+  })
+  const target = await listen(t,{server,stop:() => new Promise(resolve => {
+    server.close(resolve)
+    server.closeAllConnections()
+  })})
+  const env = {TERRA_UPSTREAM_ORIGIN:target, TIANDITU_TOKEN:'ignored', TERRA_ESRI_MAPSERVER:'invalid',
+    TERRA_IMAGERY_CACHE_DIR:folder(t)}
+  const blocked = {request:assert.fail,close() {}}
+  const app = await createGateway(env,{tianditu:blocked,aerial:blocked})
+  const site = await listen(t,app)
+  const report = async () => (await request(site + '/__local/imagery/status')).json()
+  const first = await report()
+  assert.equal(first.upstreamRequests,0)
+  const pending = async predicate => {
+    for (let i = 0; i < 200; ++i) {
+      if (predicate(await report())) return
+      await pause(10)
+    }
+    assert.fail('Timed out waiting for control state')
+  }
+  const incoming = await Promise.all([1,2].map(() => request(site + dataset+'roots/0/0/1')))
+  for (const r of incoming) assert.equal(await r.text(),'fixture')
+  assert.equal(calls.length,1)
+  for (let i = 0; i < 2; ++i) {
+    const r = await request(site + dataset+'patches/1/2/3')
+    assert.equal(r.status,404)
+    assert.equal(r.headers.get('x-terra-no-descendants'),'1')
+  }
+  assert.equal(calls.length,2)
+  const broken = await request(site + dataset + 'patches/1/2/98')
+  assert.equal(broken.status,502)
+  assert.equal(broken.headers.get('x-terra-no-descendants'),null)
+  const cancel = new AbortController()
+  const stopped = assert.rejects(request(site+dataset+'roots/0/0/99',{signal:cancel.signal}),{name:'AbortError'})
+  await pending(s => s.activeRequests === 1 && s.openSockets > 0 && s.activeUpstreamRequests === 1)
+  cancel.abort()
+  await stopped
+  await pending(s => !s.activeRequests && !s.openSockets && !s.activeUpstreamRequests)
+  for (const [id,suffix,z,wire] of [
+    ['blue-marble','blue-marble/',0,contentType],
+    ['tianditu-img-c','tianditu/img-c/',0,contentType],
+    ['tianditu-img-w','tianditu/img-w/',1,providerType]
+  ]) {
+    const profile = await (await request(site + image + id + '/manifest')).json()
+    assert(profile.url_template.startsWith(site + image + suffix))
+    const path = image + suffix + z + '/0/0.jpg'
+    const tile = await request(site + path)
+    assert.deepEqual(Buffer.from(await tile.arrayBuffer()),png)
+    assert.equal(calls.at(-1),path)
+    const count = calls.length
+    const body = Buffer.alloc(12)
+    body.writeUInt32LE(z)
+    const headers = {origin:site,'content-type':wire}
+    const opts = {method:'POST',body,headers}
+    const batch = await request(site + image + suffix + 'batch',opts)
+    assert.equal(batch.headers.get('content-type'),wire)
+    const size = wire === contentType ? 16 : 20
+    assert.deepEqual(Buffer.from(await batch.arrayBuffer()).subarray(size),png)
+    assert.equal(calls.length,count)
+    assert.equal((await report()).imagery.perSource[id].memoryHits,1)
+    for (let offset = 0; offset < 12; offset+=4) body.writeUInt32LE(1,offset)
+    const limited = await request(site + image + suffix + 'batch',opts)
+    const frame = Buffer.from(await limited.arrayBuffer())
+    assert.equal(frame.length,size)
+    assert.equal(frame.readUInt16LE(2),429)
+    if (wire === providerType) assert.equal(frame.readUInt32LE(16),4)
+  }
+  await pending(s => !s.activeRequests && !s.openSockets && !s.activeUpstreamRequests &&
+    !s.terrain.pending && !s.imagery.pending && !s.imagery.batches)
+  const final = await report()
+  assert.equal(final.started,first.started)
+  assert.equal(final.upstreamRequests,calls.length)
+  assert.equal(final.terrain.hits + final.terrain.shared,2)
+  await pause(50)
+  assert.deepEqual(await report(),final)
+  await app.stop()
+  const next = await listen(t,await createGateway(env))
+  const disk = await request(next+image+'tianditu/img-w/1/0/0.jpg')
+  assert.equal(disk.headers.get('x-terra-cache'),'disk')
+  assert.equal(calls.length,final.upstreamRequests)
+})
+
+test('direct provider can split C and W origins, with loopback-only control', async t => {
+  const c = image + 'tianditu/img-c/0/0/0.jpg', w = image + 'tianditu/img-w/1/0/0.jpg'
+  const server = http.createServer((req,res) => {
+    assert.equal(req.url,c)
+    res.writeHead(200,{'content-type':'image/png'})
+    res.end(png)
+  })
+  const target = await listen(t,{server,stop:() => new Promise(resolve => {
+    server.close(resolve)
+    server.closeAllConnections()
+  })})
+  let calls = 0
+  const tianditu = {close() {}, async request(url) {
+    ++calls
+    assert.equal(url.searchParams.get('TILEMATRIXSET'),'w')
+    return {status:200,data:png,headers:{'content-type':'image/png'}}
+  }}
+  const app = await createGateway({TERRA_TIANDITU_C_ORIGIN:target,
+    TERRA_IMAGERY_PUBLIC_ORIGIN:'https://demo.invalid',TIANDITU_TOKEN:'mock-only'}, {tianditu})
+  const site = await listen(t,app)
+  function external(path) {
+    return new Promise((resolve,reject) => {
+      const req = http.get(site+path,{headers:{host:'demo.invalid','x-forwarded-proto':'https'},
+        signal:AbortSignal.timeout(3000)},res => {
+        res.resume()
+        res.on('end',() => resolve(res.statusCode))
+      })
+      req.on('error',reject)
+    })
+  }
+  assert.equal(await external('/__local/imagery/status'),404)
+  assert.equal(await external(c),200)
+  assert.equal(await external(w),200)
+  assert.equal(calls,1)
+  const control = await (await request(site+'/__local/imagery/status')).json()
+  assert.equal(control.dataRequests,2)
+  assert.equal(control.upstreamRequests,1)
+  assert.equal(control.imagery.perSource['tianditu-img-w'].gets,1)
+  assert(!JSON.stringify(control).includes('mock-only'))
 })

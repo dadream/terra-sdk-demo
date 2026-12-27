@@ -1,0 +1,29 @@
+# Only the explicit activate operation applies this overlay.
+services:
+  terrain:
+    restart: unless-stopped
+  terrain-gateway:
+    restart: unless-stopped
+  demo:
+    restart: unless-stopped
+    networks:
+      backend: {}
+      edge:
+        aliases: ["${GATEWAY_ALIAS:?}"]
+    environment:
+      TERRA_IMAGERY_PUBLIC_ORIGIN: ${TERRA_PUBLIC_ORIGIN:?}
+      TERRA_IMAGERY_ORIGIN: http://imagery:8080
+      TERRA_TIANDITU_C_ORIGIN: http://imagery:8080
+      TERRA_ESRI_MAPSERVER: https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer
+      TERRA_IMAGERY_CACHE_DIR: /mnt/cache
+      TERRA_IMAGERY_CONCURRENCY: "24"
+      TIANDITU_TOKEN: ${TIANDITU_TOKEN:?Missing private Tianditu credential}
+      BING_MAPS_KEY: ${BING_MAPS_KEY:-}
+      TERRA_BING_AERIAL_GENERATION: ${TERRA_BING_AERIAL_GENERATION:-}
+      TERRA_ESRI_TOKEN: ${TERRA_ESRI_TOKEN:-}
+    volumes:
+      - ./cache:/mnt/cache
+networks:
+  edge:
+    external: true
+    name: terra_default

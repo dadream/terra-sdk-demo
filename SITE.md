@@ -51,3 +51,16 @@ python3 tests/browser.py --chromium chromium
 ```
 
 测试创建临时本机 HTTP 服务，分别检查球面工作台的 Worker 模式和最小示例的 Direct 模式。两者都需要实际绘制、缩放和销毁。测试会核实无地形或影像瓦片请求，并在 55 秒超时后关闭浏览器。需要软件渲染的 Linux 环境可使用 `LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 tests/browser.py --display`。若测试专用的断网容器无法启用 Chromium 沙箱，可仅在该隔离容器内追加 `--isolated-container`。
+
+## 上线模式
+
+默认 `TERRA_DEMO_MODE=offline`。将其设为 `production` 后，首页及球面工作台默认加载同源 Globe 地形和 Blue Marble，平面入口连接 PS 1k，快速开始与服务页同步更新中英文内容。保留 `?offline=1`、`?terrain=1` 和 `?imagery=none`。Bing 与 Esri 的选项取决于网关实际能力。模式随构建结果写入 `assets/release.json`。
+
+```bash
+export TERRA_DEMO_MODE=production
+export TERRA_SITE_DIR="$PWD/dist/production"
+node scripts/build_site.js /path/to/release
+node tests/site.js
+```
+
+每个模式使用独立输出目录。`TERRA_SITE_DIR` 只放构建产物，避免混入其他可下载文件。部署时传给 Compose 相同的 `TERRA_SITE_DIR`。普通服务器可接独立地形服务和图源，工作站可配置单一数据上游，见[网关说明](gateway/README.md)。

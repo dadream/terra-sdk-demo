@@ -5,7 +5,11 @@ const path = require('node:path')
 const {createHash} = require('node:crypto')
 const {execFileSync} = require('node:child_process')
 const root = path.resolve(__dirname, '..')
-const site = path.join(root, 'dist/site')
+const site = path.resolve(process.env.TERRA_SITE_DIR || path.join(root, 'dist/site'))
+const deployment = process.env.TERRA_DEMO_MODE || 'offline'
+if (!['offline', 'production'].includes(deployment)) throw Error('Invalid TERRA_DEMO_MODE')
+const production = deployment === 'production'
+const messages = production ? require('../apps/production.json') : {}
 const release = path.resolve(process.argv[2] || path.join(root, 'dist/release'))
 const read = file => fs.readFileSync(path.join(root, file))
 const input = file => fs.readFileSync(path.join(release, file))
@@ -21,7 +25,7 @@ const inventory = JSON.parse(input('release_manifest.json'))
 const version = inventory.sdk_version
 if (inventory.schema !== 'terra.sdk-release.v1' || !/^\d+\.\d+\.\d+$/.test(version) ||
     inventory.targets.join(',') !== 'web,npm,source') throw Error('Invalid SDK release')
-const info = {schema: 'terra.product-site-release.v1', version, tag: 'v' + version, releaseUrl: '/downloads/'}
+const info = {schema: 'terra.product-site-release.v1', deployment, version, tag: 'v' + version, releaseUrl: '/downloads/'}
 const sums = []
 const spdxFile = 'terra-sdk-' + version + '.spdx.json'
 const spdx = JSON.parse(input(spdxFile))
@@ -49,7 +53,7 @@ write('assets/release.json', JSON.stringify(info, null, 2) + '\n')
 for (const file of ['release_manifest.json', 'SHA256SUMS', spdxFile,
   ...inventory.targets.map(kind => inventory[kind + '_archive'])])
   write('downloads/' + file, input(file))
-const revision = createHash('sha256')
+const revision = createHash('sha256').update(deployment)
 for (const file of ['terra_browser_bundle.js', 'terra_worker.js', 'terra_sdk.wasm', 'example.html', 'LICENSE']) {
   const bytes = member('web', file)
   if (sha(bytes) !== web.files[file]) throw Error('Web member checksum mismatch: ' + file)
@@ -58,7 +62,11 @@ for (const file of ['terra_browser_bundle.js', 'terra_worker.js', 'terra_sdk.was
 }
 for (const file of ['site.js', 'styles.css', 'demo/app.js', 'demo/viewer_status.js', 'demo/styles.css', 'demo/imagery_stream.js',
   'demo/navigation_scenarios.js', 'demo/lightweight_scenarios.js', 'demo/oblique-reverse.json']) {
-  const bytes = read('apps/site/' + file)
+  let bytes = read('apps/site/' + file)
+  if (production && file === 'site.js') {
+    bytes = bytes.toString().replace(/^    '([^']+)': \[.*\](,?)$/gm, (line, key, comma) =>
+      Object.hasOwn(messages, key) ? "    '" + key + "': " + JSON.stringify(messages[key]) + comma : line)
+  }
   write(file, bytes)
   revision.update(bytes)
 }
@@ -70,14 +78,22 @@ for (const doc of ['QUICKSTART', 'API_REFERENCE', 'ARCHITECTURE', 'DATA_AND_IMAG
 const suffix = revision.digest('hex').slice(0, 12)
 for (const page of ['', 'services/', 'docs/quickstart/', 'license/', 'downloads/', 'demo/globe/', 'demo/planar/']) {
   const template = page.startsWith('demo/') ? 'demo/' : page
-  const html = read('apps/site/' + template + 'index.html').toString()
+  let html = read('apps/site/' + template + 'index.html').toString()
+    .replaceAll('__TERRA_DEPLOYMENT__', deployment)
     .replaceAll('__TERRA_DEMO_MODE__', page.split('/')[1])
     .replaceAll('__TERRA_ASSET_REVISION__', suffix)
     .replaceAll('__TERRA_VERSION__', version)
     .replaceAll('__TERRA_RUNTIME__', 'WebAssembly ABI ' + web.abi + ' · Worker ' + web.protocol)
     .replace(/__TERRA_(WEB|NPM|SOURCE)_SHA256__/g, (_, kind) => info[kind.toLowerCase() + 'Sha256'])
+  if (production) {
+    html = html.replace(/(data-i18n="([^"]+)"[^>]*>)[^<]*/g, (match, tag, key) =>
+      Object.hasOwn(messages, key) ? tag + messages[key][0] : match)
+      .replace('data-i18n="home.hero.planar" href="/services/"', 'data-i18n="home.hero.planar" href="/demo/planar/"')
+      .replace('href="/demo/globe/?terrain=1"', 'href="/demo/globe/"')
+      .replace('  imagery: false,', "  imagery: sdk.imagery.resolveImageryProfile('blue-marble', '', 'blue-marble', serviceOrigin),")
+  }
   if (html.includes('__TERRA_')) throw Error('Unresolved marker in ' + page)
   write(page + 'index.html', html)
 }
 write('demo/index.html', '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/demo/globe/"><title>Terra Demo</title>\n')
-console.log('Terra SDK ' + version + ' → dist/site')
+console.log('Terra SDK ' + version + ' (' + deployment + ') → ' + site)

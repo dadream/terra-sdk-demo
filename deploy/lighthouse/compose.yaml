@@ -1,0 +1,70 @@
+# No exposed ports, credentials or external networks during staging.
+x-common: &common
+  read_only: true
+  user: "${RUN_UID:?}:${RUN_GID:?}"
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pull_policy: never
+  networks: [backend]
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+services:
+  terrain:
+    <<: *common
+    image: ${SERVER_IMAGE:?}
+    command:
+      - --dataset-id
+      - globe
+      - --terrain
+      - /db/global_srtm_tol2
+      - --bind
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --workers
+      - "4"
+      - --timeout-ms
+      - "5000"
+      - --max-level
+      - "30"
+      - --texture-id
+      - blue-marble
+      - --texture-kind
+      - global-geodetic
+      - --texture-manifest
+      - /terra/v1/imagery/blue-marble/manifest
+      - --texture-template
+      - /terra/v1/imagery/blue-marble/{z}/{x}/{y}.jpg
+      - --texture-level-offset
+      - "0"
+      - --texture-max-level
+      - "7"
+    mem_limit: 480m
+    volumes:
+      - ${DATABASE_DIR:?}:/db:ro
+  terrain-gateway:
+    <<: *common
+    image: ${GATEWAY_IMAGE:?}
+    depends_on: [terrain]
+    mem_limit: 192m
+    environment:
+      TERRA_TERRAIN_ORIGIN: http://terrain:8080
+      TERRA_TERRAIN_DB_PREFIX: /db/global_srtm_tol2
+      TERRA_TERRAIN_SNAPSHOT: /snapshot/globe
+    volumes:
+      - ${DATABASE_DIR:?}:/db:ro
+      - ./snapshot:/snapshot:ro
+  demo:
+    <<: *common
+    image: ${DEMO_IMAGE:?}
+    depends_on: [terrain-gateway]
+    mem_limit: 384m
+    environment:
+      SITE_ROOT: /srv/site
+      TERRA_TERRAIN_ORIGIN: http://terrain-gateway:8080
+    volumes:
+      - ./site:/srv/site:ro
+networks:
+  backend:
+    internal: true

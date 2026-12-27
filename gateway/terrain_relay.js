@@ -1,26 +1,30 @@
 'use strict'
 
 const http = require('node:http')
+const {terrainCache} = require('./terrain_cache')
 
 // The builder owns snapshots and protocol semantics. Forward matching Terra v1
 // paths unchanged. Never accept an upstream URL or query from an HTTP client.
-const route = /^\/terra\/v1\/datasets\/(?:globe(?:-[a-f0-9]{16})?|ps-1k)\/(?:manifest|availability\.bin|bootstrap\.bin|(?:roots|patches)(?:\/-?\d{1,10}){3})$/
+const route = /^\/terra\/v1\/datasets\/ps-1k\/(?:manifest|availability\.bin|bootstrap\.bin|(?:roots|patches)(?:\/-?\d{1,10}){3})$/
 // The optional planar reference service owns its matching imagery too.
 const planarTile = /^\/terra\/v1\/imagery\/ps-1k\/([0-2])\/([0-3])\/([0-3])\.jpg$/
 const responseHeaders = ['content-type','content-length','x-terra-format-version','x-terra-checksum',
   'x-terra-no-descendants','retry-after','cache-control','age','etag','last-modified']
 
-function terrainRelay(origin, upstream, concurrency, planarOrigin) {
+function terrainRelay(origin, upstream, concurrency, planarOrigin, {onRequest, maxBytes}) {
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 64)
     throw Error('Invalid terrain concurrency')
-  const agent = new http.Agent({keepAlive:true, maxSockets:concurrency, maxFreeSockets:4, timeout:12000})
+  const globe = terrainCache(origin, upstream, {onRequest, concurrency, maxBytes})
+  const agent = new http.Agent({keepAlive:true, maxSockets:concurrency, maxFreeSockets:4, timeout:750})
   function handle(req, res) {
+    if (globe.handle(req, res)) return true
     const tile = planarOrigin && planarTile.exec(req.url)
     if (tile) {
       if (+tile[2] >= 2 ** +tile[1] || +tile[3] >= 2 ** +tile[1]) return false
     } else if (!route.test(req.url)) return false
     const planar = tile || req.url.startsWith('/terra/v1/datasets/ps-1k/')
     const target = planar && planarOrigin ? planarOrigin : origin
+    onRequest()
     function fail(code) {
       if (res.headersSent) return res.destroy()
       res.writeHead(code, {'Cache-Control':'no-store'})
@@ -58,6 +62,6 @@ function terrainRelay(origin, upstream, concurrency, planarOrigin) {
     request.end()
     return true
   }
-  return {handle, close: () => agent.destroy()}
+  return {handle, stats:globe.stats, close() { globe.close(); agent.destroy() }}
 }
 module.exports = {terrainRelay}

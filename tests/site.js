@@ -6,7 +6,7 @@ const path = require('node:path')
 const {createHash} = require('node:crypto')
 const {execFileSync} = require('node:child_process')
 const {Script} = require('node:vm')
-const site = path.resolve(__dirname, '../dist/site')
+const site = path.resolve(process.env.TERRA_SITE_DIR || path.join(__dirname, '../dist/site'))
 const file = name => path.join(site, name)
 const read = name => fs.readFileSync(file(name), 'utf8')
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -51,5 +51,16 @@ for (const page of ['', 'downloads/', 'license/', 'services/', 'docs/quickstart/
     if (target.endsWith('.js')) new Script(read(target), {filename: target})
   }
 }
-assert.ok(read('services/index.html').includes('href="/demo/globe/?terrain=1"'))
+const production = info.deployment === 'production'
+if (production) {
+  for (const [key, pair] of Object.entries(require('../apps/production.json')))
+    assert.ok(catalog.includes("'" + key + "': " + JSON.stringify(pair)), 'Incorrect production text: ' + key)
+  assert.ok(read('index.html').includes('data-i18n="home.hero.planar" href="/demo/planar/"'))
+}
+assert.equal(info.deployment, process.env.TERRA_DEMO_MODE || 'offline')
+assert.ok(read('demo/globe/index.html').includes('data-deployment="' + info.deployment + '"'))
+assert.equal(read('services/index.html').includes('href="/demo/globe/?terrain=1"'), !production)
+assert.equal(read('index.html').includes('体验球面地形'), production)
+assert.equal(catalog.includes('Explore the offline grid'), !production)
+assert.equal(read('docs/quickstart/index.html').includes("resolveImageryProfile('blue-marble'"), production)
 console.log('Static site and SDK downloads verified', info.tag)

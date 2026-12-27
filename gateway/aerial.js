@@ -2,7 +2,8 @@
 
 const https = require('https')
 const {imageType, tileLimit} = require('./imagery_tile_cache')
-const {aerialSources} = require('./aerial_sources')
+const {loopback} = require('./control')
+const {aerialSources, relaySources} = require('./aerial_sources')
 const empty = Buffer.alloc(0)
 
 function coordinates(path) {
@@ -139,12 +140,14 @@ function sendTile(req, res, tile, version, shareable = version === '1') {
 function aerialGateway(env, upstream, injectedClient) {
   const origin = env.TERRA_IMAGERY_PUBLIC_ORIGIN
   const root = '/terra/v1/imagery/aerial/'
-  const sources = aerialSources(env, root)
+  const relay = env.TERRA_UPSTREAM_ORIGIN
+  const sources = relay ? relaySources(relay, root) : aerialSources(env, root)
   const active = new Set(), sockets = new Set(), ready = new Map(), pending = new Map()
-  const client = injectedClient || httpsClient(upstream, sockets)
+  const client = relay ? require('./aerial_relay')(relay, root, upstream, sockets, describe) :
+    injectedClient || httpsClient(upstream, sockets)
   const enabled = Array.from(sources.keys())
   const bingMode = env.BING_MAPS_KEY ? 'metadata' : 'fixed-aerial'
-  const modes = Object.fromEntries(enabled.map(id => [id, id === 'bing-aerial' ? bingMode : 'xyz']))
+  const modes = Object.fromEntries(enabled.map(id => [id, relay ? 'gateway' : id === 'bing-aerial' ? bingMode : 'xyz']))
   const perSource = Object.fromEntries(enabled.map(id => [id, {discovery: 0, tiles: 0,
     images: 0, bytes: 0, missing: 0, denied: 0, rateLimited: 0, cancelled: 0, errors: 0,
     reused: 0, timeouts: 0, connectTimeouts: 0, headerTimeouts: 0, bodyTimeouts: 0,
@@ -152,6 +155,7 @@ function aerialGateway(env, upstream, injectedClient) {
   let closed = false
   function allowed(req, page = false) {
     if (closed) return false
+    if (relay) return loopback(req)
     if (!origin) return false
     const {host, referer, 'sec-fetch-site':site} = req.headers
     return host === new URL(origin).host && (page ||
@@ -163,18 +167,26 @@ function aerialGateway(env, upstream, injectedClient) {
 
   // A discovery is shared only while in progress. Each page gets a current
   // provider list and only the last cancelling observer can end a shared GET.
-  async function describe(id, signal) {
+  async function describe(id, signal, previous) {
     const counts = perSource[id]
-    ++counts.discovery
+    if (!previous) ++counts.discovery
+    // A concurrent request may already have refreshed this descriptor.
+    // Never retry old coordinates under a different grid or attribution.
+    const conflict = () => Object.assign(Error('Gateway descriptor changed'), {status:409})
+    if (previous && previous !== ready.get(id)) {
+      if (JSON.stringify(previous.description) !== JSON.stringify(ready.get(id)?.description)) throw conflict()
+      return
+    }
     let flight = pending.get(id)
     if (!flight) {
+      if (previous) counts.refreshes = (counts.refreshes || 0) + 1
       const controller = new AbortController()
       flight = {controller, refs:0}
       pending.set(id, flight)
       const discover = async url => {
         const result = await client.request(url, 1024 * 1024, controller.signal, id, counts)
         if (result.status !== 200) throw Object.assign(Error('Discovery failed'), {
-          status:result.status, retry:responseTile(result).retry})
+          status:result.status, retry:relay ? responseTile(result).retry : undefined})
         return JSON.parse(result.data.toString('utf8'))
       }
       flight.promise = Promise.resolve().then(() => sources.get(id)(discover)).then(provider => {
@@ -198,6 +210,10 @@ function aerialGateway(env, upstream, injectedClient) {
     try {
       const {provider, description} = await flight.promise
       if (closed || signal.aborted) throw Error('Discovery cancelled')
+      if (previous && JSON.stringify(previous.description) !== description) {
+        if (ready.get(id) === previous) ready.delete(id)
+        throw conflict()
+      }
       ready.set(id, provider)
       return description
     }
@@ -223,10 +239,13 @@ function aerialGateway(env, upstream, injectedClient) {
     async function load(signal, bypass) {
       try {
         const result = await client.request(target, tileLimit, signal, id, counts, bypass, provider)
+        if (relay && result.status === 409) return {status:409}
         counts.bytes += result.data.length
         const tile = responseTile(result)
+        if (tile.status === 200 && result.privateCache) Object.assign(tile, result.privateCache)
         return tile
       } catch (error) {
+        if (relay && error?.refreshStatus) return {status:error.refreshStatus, retry:error.retry}
         if (error?.code === 'ECONNRESET') ++counts.reset
         return {status:error?.code === 'ETIMEDOUT' ? 504 : 502}
       }
@@ -271,7 +290,8 @@ function aerialGateway(env, upstream, injectedClient) {
       else if (status === 401 || status === 403) ++counts.denied
       else if (status === 429) ++counts.rateLimited
       else ++counts.errors
-      send(res, status, '{"error":"imagery_unavailable"}\n', json)
+      send(res, status, '{"error":"imagery_unavailable"}\n',
+        error.retry === undefined ? json : {...json, 'Retry-After':String(error.retry)})
     } finally {
       active.delete(controller)
       res.off('close', cancel)
@@ -285,7 +305,10 @@ function aerialGateway(env, upstream, injectedClient) {
     client.close()
     ready.clear(); pending.clear()
   }
-  return {root, options, handle, close, allowed, prepare}
+  const batch = relay ? (id, body, type, res, signal) =>
+    client.batch(id, body, type, res, signal, perSource[id], ready.get(id)) : undefined
+  return {root, options, handle, close, allowed, prepare, batch, enabled, modes, perSource}
+
 }
 
 module.exports = {aerialGateway, httpsClient, coordinates, responseTile, sendTile}

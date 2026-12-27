@@ -20,6 +20,10 @@ docker compose up -d --build
 
 打开[产品页](http://127.0.0.1:18768/)或[离线地球](http://127.0.0.1:18768/demo/globe/)。离线示例使用本机生成的网格，无需地形库和图源密钥。可用 `DEMO_PORT` 调整回环端口。仅需静态网站时可直接托管 `dist/site/`，见 [SITE.md](SITE.md)。结束后运行 `docker compose down`。
 
+## 生产站点与回归
+
+设置 `TERRA_DEMO_MODE=production` 后重新构建，默认入口即使用真实地形和 Blue Marble。`?offline=1` 始终可打开网格。详见[站点模式](SITE.md)、[18766 安装与有界浏览器回归](deploy/workstation/README.md)和[候选发布与回滚](deploy/lighthouse/README.md)。SDK 通过发行文件交接，已有全球库可由 Builder 原地生成快照。发布包不包含数据库或服务凭据。
+
 ## 连接自建地形
 
 部署已有服务时，配置容器可达的 `TERRA_TERRAIN_ORIGIN` 后启动 Demo。也可以用下面的命令，在同一个 Compose 项目内启动 Terra Builder 产生的两个镜像及 Demo。需要本地已有 `terra-terrain-server:local`、`terra-terrain-gateway:local` 和完整数据目录。镜像名称可通过 `TERRA_SERVER_IMAGE`、`TERRA_GATEWAY_IMAGE` 覆盖。

@@ -9,8 +9,12 @@
   const isGlobe = mode === 'globe'
   const parameters = new URLSearchParams(window.location.search)
   const embedded = parameters.get('embed') === '1'
-  const sdkOrigin = window.location.origin
-  const offline = isGlobe && parameters.get('terrain') !== '1' && !parameters.has('imagery')
+  const production = document.body.dataset.deployment === 'production'
+  const offline = isGlobe && (parameters.get('offline') === '1' ||
+    (!production && parameters.get('terrain') !== '1' && !parameters.has('imagery')))
+  const publicHttp = !offline && window.location.protocol === 'http:' &&
+    !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)
+  const sdkOrigin = publicHttp ? 'http://127.0.0.1' : window.location.origin
   const elements = {
     mode: document.getElementById('mode-label'),
     workspaceTitle: document.getElementById('workspace-title'),
@@ -150,14 +154,40 @@
     canvas.createImage = () => {
       const image = new Image()
       image.decoding = 'async'
+      if (publicHttp) {
+        const descriptor = Object.getOwnPropertyDescriptor(
+          window.HTMLImageElement.prototype, 'src')
+        if (!descriptor || typeof descriptor.get !== 'function' ||
+            typeof descriptor.set !== 'function') {
+          throw new Error('Browser image URL adapter is unavailable')
+        }
+        Object.defineProperty(image, 'src', {
+          configurable: true,
+          enumerable: descriptor.enumerable,
+          get() { return descriptor.get.call(image) },
+          set(value) {
+            descriptor.set.call(image, rewriteLoopbackUrl(value))
+          }
+        })
+      }
       return image
     }
+  }
+
+  function rewriteLoopbackUrl(value) {
+    if (!publicHttp) return value
+    const parsed = new URL(value, window.location.href)
+    if (parsed.origin === sdkOrigin) {
+      return `${parsed.pathname}${parsed.search}`
+    }
+    return value
   }
 
   function browserRequest(options) {
     // A simulated S4 request may reach this adapter after its delay expires.
     if (state.destroyed) throw new DOMException('Viewer closed', 'AbortError')
-    const task = sdk.transport.browserRequest(options)
+    const task = sdk.transport.browserRequest(Object.assign({}, options,
+      {url: rewriteLoopbackUrl(options.url)}))
     if (!options.responseType || options.url.endsWith('/bootstrap.bin')) state.manifestRequest = task
     return task
   }
@@ -933,14 +963,20 @@
         if (enabled.has(name)) elements.imagery.add(new Option(label, name))
     }
     const requested = parameters.get('imagery')
-    const requestedImagery = offline ? 'grid' : (requested || 'none')
+    const fallback = production && parameters.get('terrain') !== '1' ? 'blue-marble' : 'none'
+    const valid = ['blue-marble', 'none', 'tianditu-img-c', 'tianditu-img-w'].includes(requested) ||
+      localNames.has(requested)
+    const requestedImagery = offline ? 'grid' : (valid ? requested : fallback)
     elements.imagery.value = isGlobe ? requestedImagery : 'ps-1k'
     const cacheMode = new Map([['cold', 'reload'], ['revalidate', 'no-cache'],
       ['disabled', 'no-store']]).get(parameters.get('cache')) || 'default'
     const manifestPath = isGlobe ? '/terra/v1/datasets/globe/manifest' : '/terra/v1/datasets/ps-1k/manifest'
-    const layers = offline ? {terrain: false} : {serviceOrigin: sdkOrigin, manifestPath}
-    const imagery = await loadImagery(requestedImagery)
+    const metadata = offline ? null : browserRequest({url: sdkOrigin + manifestPath,
+      maximumResponseBytes: 1024 * 1024, timeout: 15000, cacheMode})
+    const [imagery, response] = await Promise.all([loadImagery(requestedImagery), metadata?.promise])
     if (state.destroyed) return
+    if (!offline && (response.statusCode !== 200 || !response.data)) throw Error('Terrain manifest unavailable')
+    const layers = offline ? {terrain: false} : {serviceOrigin: sdkOrigin, manifest: response.data}
     state.fault = window.TerraLightweightScenarios.faultControl(browserRequest, setTimeout)
     const options = {
       mode,
@@ -950,7 +986,7 @@
       wasmUrl: '/assets/terra_sdk.wasm',
       fetchTextures: offline ? gridTile : (url, options) => state.destroyed
         ? Promise.reject(new DOMException('Viewer closed', 'AbortError'))
-        : fetch(url, options),
+        : fetch(rewriteLoopbackUrl(url), options),
       workerUrl: '/assets/terra_worker.js' +
         new URL(document.currentScript && document.currentScript.src ||
           document.querySelector('script[src*="app.js"]').src, window.location.href).search,
@@ -976,6 +1012,8 @@
       const maxLevelParam = parameters.get('terrainDataMaxLevel')
       if (!offline && maxLevelParam !== null && /^\d+$/.test(maxLevelParam))
         options.terrainDataMaxLevel = Number(maxLevelParam)
+      else if (production && response?.data.dataset_id === 'globe' && !response.data.availability)
+        options.terrainDataMaxLevel = 21
     }
     state.creating = sdk.viewer.TerraViewer.create(options)
     const viewer = await state.creating
@@ -997,6 +1035,7 @@
     window.__terraProductDemo = {
       mode,
       viewer: state.viewer,
+      publicHttpAdapter: publicHttp,
       finishDeviceReport: () => window.TerraLightweightScenarios.finishCapture(viewer, {
         execution: options.workerUrl && window.Worker ? 'worker' : 'direct',
         webAssembly: 'WebAssembly', terrainOrigin: location.origin, imageryOrigin: location.origin, destroy

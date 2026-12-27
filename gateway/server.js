@@ -6,6 +6,7 @@ const path = require('node:path')
 const {aerialGateway} = require('./aerial')
 const {imageryGateway} = require('./imagery')
 const {terrainRelay} = require('./terrain_relay')
+const {control, UpstreamRequests} = require('./control')
 
 function origin(value, name, external = false) {
   if (!value) return
@@ -77,28 +78,41 @@ async function createGateway(env, clients = {}) {
   const site = env.SITE_ROOT && fs.realpathSync(env.SITE_ROOT)
   if (site && (site === path.parse(site).root || !fs.statSync(site).isDirectory()))
     throw Error('Invalid SITE_ROOT')
+  const relay = origin(env.TERRA_UPSTREAM_ORIGIN,'TERRA_UPSTREAM_ORIGIN')
+  // Relay mode uses only the configured gateway, even if a parent process
+  // exported provider credentials or an unrelated direct origin.
+  if (relay) env = Object.fromEntries(Object.entries(env).filter(([key]) =>
+    key === 'TERRA_UPSTREAM_ORIGIN' || key.startsWith('TERRA_TERRAIN_') ||
+    key.startsWith('TERRA_IMAGERY_') && !key.endsWith('_ORIGIN')))
   const publicOrigin = origin(env.TERRA_IMAGERY_PUBLIC_ORIGIN, 'TERRA_IMAGERY_PUBLIC_ORIGIN', true)
-  const blue = origin(env.TERRA_IMAGERY_ORIGIN, 'TERRA_IMAGERY_ORIGIN')
-  const sources = blue || env.TIANDITU_TOKEN || env.BING_MAPS_KEY || env.TERRA_BING_AERIAL_GENERATION ||
-    env.TERRA_ESRI_MAPSERVER
-  if (sources && !publicOrigin) throw Error('TERRA_IMAGERY_PUBLIC_ORIGIN is required for imagery')
-  const upstream = new Set()
-  const terrainOrigin = origin(env.TERRA_TERRAIN_ORIGIN || 'http://terrain-gateway:8080','TERRA_TERRAIN_ORIGIN')
-  const planarOrigin = origin(env.TERRA_PLANAR_ORIGIN, 'TERRA_PLANAR_ORIGIN')
-  const terrain = terrainRelay(terrainOrigin, upstream,
-    Number(env.TERRA_TERRAIN_CONCURRENCY || 24), planarOrigin)
+  const blue = relay || origin(env.TERRA_IMAGERY_ORIGIN, 'TERRA_IMAGERY_ORIGIN')
+  const cSource = origin(env.TERRA_TIANDITU_C_ORIGIN,'TERRA_TIANDITU_C_ORIGIN')
+  const sources = blue || cSource || env.TIANDITU_TOKEN || env.BING_MAPS_KEY ||
+    env.TERRA_BING_AERIAL_GENERATION || env.TERRA_ESRI_MAPSERVER
+  if (sources && !relay && !publicOrigin) throw Error('TERRA_IMAGERY_PUBLIC_ORIGIN is required for imagery')
+  const upstream = new UpstreamRequests()
+  const terrainOrigin = relay || origin(env.TERRA_TERRAIN_ORIGIN || 'http://terrain-gateway:8080','TERRA_TERRAIN_ORIGIN')
+  const planarOrigin = relay || origin(env.TERRA_PLANAR_ORIGIN, 'TERRA_PLANAR_ORIGIN')
+  const onRequest = () => observer.count()
+  const terrain = terrainRelay(terrainOrigin, upstream, Number(env.TERRA_TERRAIN_CONCURRENCY || 12),
+    planarOrigin, {onRequest, maxBytes:Number(env.TERRA_TERRAIN_MEMORY_MIB ?? 16) * 1024 * 1024})
   const aerial = sources && aerialGateway(env, upstream, clients.aerial)
-  const imagery = sources && imageryGateway(blue, upstream, Number(env.TERRA_IMAGERY_CONCURRENCY || 24),
-    {env, aerial, tiandituClient:clients.tianditu})
+  const imagery = sources && imageryGateway(blue, upstream, Number(env.TERRA_IMAGERY_CONCURRENCY || (relay ? 32 : 24)),
+    {env, aerial, onRequest, tiandituClient:clients.tianditu})
+  const observer = control(upstream, terrain, aerial, imagery)
   const server = http.createServer((req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     if (!req.url.startsWith('/') || req.url.startsWith('//') || req.url.includes('\\'))
       return status(res, 400)
+    if (observer.handle(req, res)) return
     const pathname = req.url.split('?')[0]
     if (imagery && imagery.accepts(req)) return imagery.handle(req, res)
     if (req.method !== 'GET' && req.method !== 'HEAD') return status(res, 405)
     if (terrain.handle(req, res)) return
-    if (aerial && pathname.startsWith(aerial.root)) return aerial.handle(req,res)
+    if (aerial && pathname.startsWith(aerial.root)) {
+      if (req.url !== pathname) return status(res,400)
+      return aerial.handle(req,res)
+    }
     if (pathname === '/healthz') {
       res.writeHead(200, {'Content-Type':'application/json', 'Cache-Control':'no-store'})
       return res.end(JSON.stringify({service:'terra-demo-gateway', status:'ok'}) + '\n')
