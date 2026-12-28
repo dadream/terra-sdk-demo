@@ -99,6 +99,17 @@ class Candidate(unittest.TestCase):
         self.assertNotIn(switch.ENV,[arg for call in self.calls for arg in call])
         self.assertNotIn(self.folder/'edge.yaml',[arg for call in self.calls for arg in call])
 
+    def test_preview_route(self):
+        name = 'tgw-0123456789ab'
+        dataset = 'bj-glo90-07af3004cabdf400'
+        enabled = switch.replace_routes(CADDY, name, dataset)
+        self.assertIn('/datasets/' + dataset + '/*', enabled)
+        self.assertIn('reverse_proxy ' + dataset + ':8080', enabled)
+        self.assertIn('/datasets/globe/*', enabled)
+        self.assertEqual(switch.replace_routes(enabled, name), switch.replace_routes(CADDY, name))
+        with self.assertRaises(ValueError):
+            switch.replace_routes(CADDY, name, 'globe')
+
     def test_switch_restore(self):
         self.stage()
         release.activate(self.folder,False)

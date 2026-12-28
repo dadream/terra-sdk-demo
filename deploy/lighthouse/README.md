@@ -60,3 +60,11 @@ python3 -B release.py rollback
 `rollback/pending.json` 记录切换前后的配置摘要和旧站点路径，`rollback/restored.ok` 表示恢复成功。若 Caddy 或站点指针出现其它改动，脚本拒绝覆盖，应人工核对。手动回滚保留新候选容器，确认当前路由和旧版服务正常后再按项目名回收。不要清除仍有回滚依赖的版本。全程不自动删除数据库。
 
 在本目录运行 `python3 -B -m unittest -v test_release.py` 可使用合成发行包和模拟主机演练成功切换、异常回退、配置冲突、生产标识与产物篡改检查，不使用 Docker 或网络。
+
+## 北京测试地形
+
+本项可选。独立数据服务使用 Builder 的 C++ 只读服务镜像。内网 DNS 别名、URL 和数据目录都带版本，未复用全球线上缓存。以北京四幅 GLO-90 的 `globe-07af3004cabdf400` 为例，取 `07af3004cabdf400`。上线前核实 `report.json` 中的源和覆盖范围，执行 `sha256sum -c SHA256SUMS` 和同版 Builder 的 `terrain validate`。将这一版发布目录的全部文件复制至 `/srv/terra/data/datasets/bj-glo90/07af3004cabdf400/`，再校验一次。每版使用新的目录。
+
+1. 在目标机单独建立 `/srv/terra/gateways/bj-glo90-07af3004cabdf400/`，放入本目录的 `beijing.yaml` 和 `preview.env`。环境文件每行一个变量，包含 `TERRA_BEIJING_REVISION=07af3004cabdf400` 和 `SERVER_IMAGE=<本机已加载的只读服务镜像 ID>`。在该目录运行 `sudo docker compose --env-file preview.env -f beijing.yaml up -d --pull never`。服务仅加入现有内部网络，挂载只读数据，启动时扫描整库，未对宿主发布端口。
+2. 在 Docker 内网检查 `http://bj-glo90-07af3004cabdf400:8080/terra/v1/datasets/bj-glo90-07af3004cabdf400/manifest`。确认 ID、空影像列表、8 条根记录、2,031 条细节和 L21 重建上限。Web 端直接使用原生服务的可用性信息和根、细节接口。
+3. 在第 1 节的生产构建命令前设置 `export TERRA_BEIJING_REVISION=07af3004cabdf400`，再按第 1 至 3 节发布。只有启用此选项时，激活脚本才添加严格匹配该版本的 Caddy 路由并在切换后核对清单及构建报告，抽查根块、细节块、ETag 与无后代证明。移除时取消变量，重新构建并发布。旧版回退仍需的实例及数据应继续保留。

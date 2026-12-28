@@ -21,10 +21,18 @@ def sudo(*args, timeout=120):
                           timeout=timeout).stdout.decode()
 
 
-def replace_routes(text, alias):
+def replace_routes(text, alias, beijing=None):
     require(re.fullmatch('tgw-[a-f0-9]{12}', alias), 'Invalid gateway alias')
     begin, end = '# BEGIN terra-gateway', '# END terra-gateway'
-    block = f"""{begin}
+    preview = ''
+    if beijing:
+        require(re.fullmatch('bj-glo90-[a-f0-9]{16}', beijing), 'Invalid Beijing dataset')
+        preview = f"""
+    handle /terra/v1/datasets/{beijing}/* {{
+        header Access-Control-Expose-Headers "ETag, X-Terra-Format-Version, X-Terra-Checksum, X-Terra-No-Descendants"
+        reverse_proxy {beijing}:8080
+    }}"""
+    block = f"""{begin}{preview}
     handle /__local/* {{
         respond "" 404
     }}
@@ -114,7 +122,8 @@ def switch(folder, origin, verify):
     site = host_env('TERRA_SITE_DIR')
     old = descriptor(site)
     original = sudo('cat', CADDY)
-    candidate = replace_routes(original, folder.name)
+    info = json.loads((folder/'site/assets/release.json').read_text())
+    candidate = replace_routes(original, folder.name, info.get('beijingDataset'))
     require(candidate != original and site != str(folder/'site'), 'Candidate already in use')
     config = folder/'Caddyfile.next'
     config.write_text(candidate)

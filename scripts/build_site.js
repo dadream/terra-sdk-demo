@@ -26,6 +26,11 @@ const version = inventory.sdk_version
 if (inventory.schema !== 'terra.sdk-release.v1' || !/^\d+\.\d+\.\d+$/.test(version) ||
     inventory.targets.join(',') !== 'web,npm,source') throw Error('Invalid SDK release')
 const info = {schema: 'terra.product-site-release.v1', deployment, version, tag: 'v' + version, releaseUrl: '/downloads/'}
+const beijing = process.env.TERRA_BEIJING_REVISION
+if (beijing) {
+  if (!production || !/^[0-9a-f]{16}$/.test(beijing)) throw Error('Expected a production Beijing DEM revision')
+  info.beijingDataset = 'bj-glo90-' + beijing
+}
 const sums = []
 const spdxFile = 'terra-sdk-' + version + '.spdx.json'
 const spdx = JSON.parse(input(spdxFile))
@@ -85,6 +90,9 @@ for (const page of ['', 'services/', 'docs/quickstart/', 'license/', 'downloads/
     .replaceAll('__TERRA_VERSION__', version)
     .replaceAll('__TERRA_RUNTIME__', 'WebAssembly ABI ' + web.abi + ' · Worker ' + web.protocol)
     .replace(/__TERRA_(WEB|NPM|SOURCE)_SHA256__/g, (_, kind) => info[kind.toLowerCase() + 'Sha256'])
+  if (info.beijingDataset && page === 'demo/globe/') {
+    html = html.replace('<body ', '<body data-beijing="' + info.beijingDataset + '" ')
+  }
   if (production) {
     html = html.replace(/(data-i18n="([^"]+)"[^>]*>)[^<]*/g, (match, tag, key) =>
       Object.hasOwn(messages, key) ? tag + messages[key][0] : match)

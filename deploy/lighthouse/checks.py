@@ -87,23 +87,51 @@ def terrain(read, snapshot):
     summary = json.loads(index)
     require(summary['prefix_closed'] and summary['max_reconstructable_level'] == 21 and
             summary['detail_patch_count'] == 741992, 'Unexpected terrain coverage')
-    offset, first, missing = 8, None, None
+    check_records(read, path, pack)
+    require(len(read(path+'patches/-134217728/109182976/-54394880')[0]) == 107, 'L20 detail mismatch')
+
+
+def check_records(read, path, pack):
+    require(pack[:4] == b'TBT1', 'Invalid terrain bootstrap')
+    offset, first, detail, missing = 8, None, None, None
     for _ in range(struct.unpack_from('<I', pack, 4)[0]):
         kind, level, i, j, k, size = struct.unpack_from('<BBiiiI', pack, offset)
         offset += 18
         if kind == 1 and not first:
             first = ('roots/%d/%d/%d' % (i,j,k), pack[offset:offset+size])
+        if kind == 2 and size and not detail:
+            detail = ('patches/%d/%d/%d' % (i,j,k), pack[offset:offset+size])
         if kind == 2 and not size and not missing:
             missing = 'patches/%d/%d/%d' % (i,j,k)
         offset += size
-    require(offset == len(pack) and first and missing, 'Incomplete bootstrap')
+    require(offset == len(pack) and first and detail and missing, 'Incomplete bootstrap')
     root, h = read(path+first[0])
     require(root == first[1], 'Root mismatch')
     read(path+first[0], status=304, etag=h['etag'])
     missing_body, h = read(path+missing, status=404)
     require(h.get('x-terra-no-descendants') == '1' and
             json.loads(missing_body)['error']['descendants'] == 'none', 'Missing detail proof')
-    require(len(read(path+'patches/-134217728/109182976/-54394880')[0]) == 107, 'L20 detail mismatch')
+    require(read(path+detail[0])[0] == detail[1], 'Detail mismatch')
+
+
+def beijing_terrain(read, dataset):
+    require(re.fullmatch('bj-glo90-[a-f0-9]{16}', dataset), 'Invalid preview dataset')
+    prefix = '/terra/v1/datasets/' + dataset + '/'
+    manifest = json.loads(read(prefix + 'manifest')[0])
+    data = manifest['availability']
+    require(manifest['dataset_id'] == dataset and not manifest['textures'] and
+            manifest['endpoints']['root'] == prefix + 'roots/{i}/{j}/{k}' and
+            manifest['endpoints']['detail'] == prefix + 'patches/{i}/{j}/{k}' and
+            data['prefix_closed'] and data['root_patch_count'] == 8 and data['detail_patch_count'] > 0,
+            'Invalid Beijing terrain')
+    revision = dataset.rsplit('-', 1)[1]
+    folder = Path('/srv/terra/data/datasets/bj-glo90') / revision
+    report = json.loads((folder/'report.json').read_bytes())
+    require(report['content_revision'] == 'globe-' + revision and
+            all(data[key] == report['availability'][key] for key in
+                ('max_reconstructable_level', 'detail_patch_count', 'root_patch_count')),
+            'Beijing revision or coverage mismatch')
+    check_records(read, prefix, (folder/'globe.bootstrap.bin').read_bytes())
 
 
 def verify(folder, host, port, origin, public=False, activated=False, providers=False):
@@ -124,6 +152,10 @@ def verify(folder, host, port, origin, public=False, activated=False, providers=
     html = read('/demo/globe/')[0]
     require(b'data-deployment="production"' in html, 'Offline demo on production site')
     read('/__local/imagery/status', status=404)
+    if info.get('beijingDataset'):
+        require(('data-beijing="' + info['beijingDataset'] + '"').encode() in html, 'Missing preview')
+        if activated:
+            beijing_terrain(read, info['beijingDataset'])
     terrain(read, folder/'snapshot')
     if not public:
         return

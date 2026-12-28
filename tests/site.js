@@ -57,6 +57,12 @@ if (production) {
     assert.ok(catalog.includes("'" + key + "': " + JSON.stringify(pair)), 'Incorrect production text: ' + key)
   assert.ok(read('index.html').includes('data-i18n="home.hero.planar" href="/demo/planar/"'))
 }
+const preview = process.env.TERRA_BEIJING_REVISION
+const globePage = read('demo/globe/index.html')
+assert.equal(info.beijingDataset, preview ? 'bj-glo90-' + preview : undefined)
+assert.equal(globePage.includes('data-beijing='), Boolean(preview))
+if (preview) assert.ok(globePage.includes('data-beijing="' + info.beijingDataset + '"'))
+assert.ok(!read('demo/planar/index.html').includes('data-beijing='))
 assert.equal(info.deployment, process.env.TERRA_DEMO_MODE || 'offline')
 assert.ok(read('demo/globe/index.html').includes('data-deployment="' + info.deployment + '"'))
 assert.equal(read('services/index.html').includes('href="/demo/globe/?terrain=1"'), !production)

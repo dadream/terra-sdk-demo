@@ -1,0 +1,31 @@
+# Run alongside the global stack. The version also identifies the immutable URLs.
+services:
+  beijing:
+    image: ${SERVER_IMAGE:?}
+    pull_policy: never
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    mem_limit: 192m
+    cpus: 1.0
+    pids_limit: 48
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "2"}
+    volumes:
+      - type: bind
+        source: /srv/terra/data/datasets/bj-glo90/${TERRA_BEIJING_REVISION:?}
+        target: /data
+        read_only: true
+        bind: {create_host_path: false}
+    command: ["--dataset-id", "bj-glo90-${TERRA_BEIJING_REVISION:?}", "--terrain", "/data/terrain",
+              "--bind", "0.0.0.0", "--port", "8080", "--workers", "2", "--max-level", "30", "--prefix-closed"]
+    networks:
+      edge:
+        aliases: ["bj-glo90-${TERRA_BEIJING_REVISION:?}"]
+networks:
+  edge:
+    external: true
+    name: terra_default

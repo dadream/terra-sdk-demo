@@ -12,6 +12,8 @@
   const production = document.body.dataset.deployment === 'production'
   const offline = isGlobe && (parameters.get('offline') === '1' ||
     (!production && parameters.get('terrain') !== '1' && !parameters.has('imagery')))
+  const previewId = document.body.dataset.beijing
+  const beijing = isGlobe && !offline && parameters.get('terrain') === 'beijing'
   const publicHttp = !offline && window.location.protocol === 'http:' &&
     !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)
   const sdkOrigin = publicHttp ? 'http://127.0.0.1' : window.location.origin
@@ -111,12 +113,22 @@
     elements.scenarioStatus, elements.error
   ])
 
-  const destinations = {
+  const destinations = beijing ? {
+    ridge: {coordinate: [115.8, 40.1, 850], label: 'ridge', rangeMeters: 26000, tiltDegrees: 56},
+    seam: {coordinate: [116, 40, 500], label: 'seam', rangeMeters: 18000, tiltDegrees: 25},
+    extent: {coordinate: [116, 40, 0], label: 'extent', rangeMeters: 370000, tiltDegrees: 0}
+  } : {
     paris: { coordinate: [2.2945, 48.8584, 0], label: 'paris' },
     beijing: { coordinate: [116.5623, 40.7486, 0], label: 'beijing' },
     suzhou: { coordinate: [120.6321, 31.3240, 0], label: 'suzhou' },
     singapore: { coordinate: [103.8607, 1.2834, 0], label: 'singapore' },
     'new-york': { coordinate: [-73.9857, 40.7484, 0], label: 'newYork' }
+  }
+
+  function ridgeView() {
+    const {coordinate: [longitudeDegrees, latitudeDegrees, heightMeters], rangeMeters, tiltDegrees} = destinations.ridge
+    return {mode: 'globe', target: {longitudeDegrees, latitudeDegrees, heightMeters},
+      rangeMeters, tiltDegrees, headingDegrees: 0}
   }
 
   function text(key) {
@@ -130,7 +142,7 @@
     elements.mode.textContent = isGlobe
       ? text('demo.globe') : text('demo.planar')
     liveReadouts.write(elements.cameraHeightLabel, text(isGlobe ? 'demo.cameraHeight' : 'demo.cameraRange'))
-    const resetLabel = text(isGlobe ? 'demo.globe' : 'demo.reset')
+    const resetLabel = text(beijing ? 'demo.beijing.reset' : isGlobe ? 'demo.globe' : 'demo.reset')
     elements.reset.textContent = resetLabel
     elements.reset.title = resetLabel
     elements.reset.setAttribute('aria-label', resetLabel)
@@ -423,6 +435,28 @@
     elements.flightStop.disabled = !state.flightTracking
   }
 
+  function setupBeijing() {
+    if (!isGlobe || offline || !previewId) return
+    const option = new Option(text('demo.beijing.option'), 'beijing-dem')
+    option.dataset.i18n = 'demo.beijing.option'
+    elements.imagery.add(option)
+    if (!beijing) return
+    for (const [key, label] of Object.entries({
+      'flight.kicker': 'source', 'flight.title': 'title', 'flight.description': 'coverage',
+      'flight.destination': 'view'
+    })) {
+      const node = document.querySelector('[data-i18n="demo.' + key + '"]')
+      node.dataset.i18n = 'demo.beijing.' + label
+      node.textContent = text(node.dataset.i18n)
+    }
+    elements.flightDestination.replaceChildren(...Object.keys(destinations).map(id => {
+      const key = 'demo.destination.' + id
+      const item = new Option(text(key), id)
+      item.dataset.i18n = key
+      return item
+    }))
+  }
+
   function wireFlight() {
     const setWorkspaceVisible = visible => {
       elements.workspaceContent.hidden = !visible
@@ -438,7 +472,8 @@
       if (!destination) return
       try {
         state.viewer.camera.flyTo(destination.coordinate, {
-          path: 'auto', rangeMeters: 14000, tiltDegrees: 45, headingDegrees: 0
+          path: 'auto', rangeMeters: destination.rangeMeters ?? 14000,
+          tiltDegrees: destination.tiltDegrees ?? 45, headingDegrees: 0
         })
         state.flightDestination = destination
         state.flightProgress = 0
@@ -534,8 +569,17 @@
     }
   }
 
-  function wireControls() {
-    let orbitView = null, enterController = null
+  // The next viewer gets the exact camera once, without putting coordinates
+  // in the URL or affecting a later visit to the same dataset.
+  function takeTerrainSwitch() {
+    if (!isGlobe || offline || !window.history.state?.terraTerrainSwitch) return null
+    const {terraTerrainSwitch, ...rest} = window.history.state
+    window.history.replaceState(rest, '', window.location.href)
+    return terraTerrainSwitch
+  }
+
+  function wireControls(transfer) {
+    let orbitView = transfer?.orbitView || null, enterController = null
     const leaveGround = () => {
       if (enterController) enterController.abort()
       enterController = null
@@ -585,7 +629,13 @@
     command('north-up', (viewer) => viewer.camera.northUp())
     command('reset-view', (viewer) => {
       leaveGround()
-      if (isGlobe) viewer.camera.showGlobe()
+      if (beijing) {
+        elements.flightDestination.value = 'ridge'
+        elements.groundPick.hidden = true
+        state.flightPhase = 'ready'
+        state.flightStaged = false
+        viewer.camera.setView(ridgeView())
+      } else if (isGlobe) viewer.camera.showGlobe()
       else viewer.camera.reset()
     })
     elements.debugToggle.addEventListener('click', () => {
@@ -606,10 +656,32 @@
       } catch (error) { showError(error) }
     }, {signal: state.lifetime.signal})
     elements.imagery.addEventListener('change', async () => {
-      if (!state.viewer || !isGlobe) return
+      if (!isGlobe || offline) return
+      const name = elements.imagery.value
       const revision = ++imageryRevision
+      // A viewer owns its terrain manifest and caches for its full lifetime.
+      if (beijing || name === 'beijing-dem') {
+        const url = new URL(window.location.href)
+        url.searchParams.delete('terrain')
+        url.searchParams.delete('scenario')
+        if (name === 'beijing-dem') {
+          url.searchParams.set('terrain', 'beijing')
+          url.searchParams.delete('imagery')
+        } else {
+          url.searchParams.set('imagery', name)
+        }
+        const view = state.viewer?.camera.getView() || transfer?.view
+        if (!view) {
+          window.location.assign(url.href)
+          return
+        }
+        // Recreate the viewer with a fresh terrain cache, including in walk mode.
+        window.history.replaceState({...window.history.state, terraTerrainSwitch: {view, orbitView}}, '', url)
+        window.location.reload()
+        return
+      }
+      if (!state.viewer) return
       try {
-        const name = elements.imagery.value
         elements.error.hidden = true
         liveReadouts.write(elements.runtime, text('demo.status.loading'))
         const imagery = await loadImagery(name)
@@ -807,7 +879,7 @@
   }
 
   async function runScenario(name) {
-    if (!state.viewer || state.scenarioController) return null
+    if (!state.viewer || state.scenarioController || (beijing && name === 'S5')) return null
     if (name === 'S6' && parameters.get('profile') !== 'mini') {
       const url = new URL(window.location.href)
       url.searchParams.set('profile','mini'); url.searchParams.set('scenario','S6'); window.location.assign(url.href)
@@ -873,7 +945,7 @@
   }
 
   function wireScenarios() {
-    if (offline || !parameters.get('reprojectedTiles')) {
+    if (offline || beijing || !parameters.get('reprojectedTiles')) {
       const option = elements.scenarioName.querySelector('[value="S5"]')
       option.disabled = true
       option.dataset.i18n = 'demo.scenario.S5Source'
@@ -951,7 +1023,9 @@
 
   async function main() {
     installCanvasAdapter()
-    wireControls()
+    setupBeijing()
+    const transfer = takeTerrainSwitch()
+    wireControls(transfer)
     wireFlight()
     wireEnvironmentControls()
     wireScenarios()
@@ -966,16 +1040,20 @@
     const fallback = production && parameters.get('terrain') !== '1' ? 'blue-marble' : 'none'
     const valid = ['blue-marble', 'none', 'tianditu-img-c', 'tianditu-img-w'].includes(requested) ||
       localNames.has(requested)
-    const requestedImagery = offline ? 'grid' : (valid ? requested : fallback)
-    elements.imagery.value = isGlobe ? requestedImagery : 'ps-1k'
+    const requestedImagery = offline ? 'grid' : beijing ? 'none' : (valid ? requested : fallback)
+    elements.imagery.value = beijing ? 'beijing-dem' : isGlobe ? requestedImagery : 'ps-1k'
+    if (beijing && !/^bj-glo90-[0-9a-f]{16}$/.test(previewId)) throw Error(text('demo.beijing.unavailable'))
     const cacheMode = new Map([['cold', 'reload'], ['revalidate', 'no-cache'],
       ['disabled', 'no-store']]).get(parameters.get('cache')) || 'default'
-    const manifestPath = isGlobe ? '/terra/v1/datasets/globe/manifest' : '/terra/v1/datasets/ps-1k/manifest'
+    const dataset = beijing ? previewId : isGlobe ? 'globe' : 'ps-1k'
+    const manifestPath = '/terra/v1/datasets/' + dataset + '/manifest'
     const metadata = offline ? null : browserRequest({url: sdkOrigin + manifestPath,
       maximumResponseBytes: 1024 * 1024, timeout: 15000, cacheMode})
     const [imagery, response] = await Promise.all([loadImagery(requestedImagery), metadata?.promise])
     if (state.destroyed) return
     if (!offline && (response.statusCode !== 200 || !response.data)) throw Error('Terrain manifest unavailable')
+    if (beijing && (response.data.dataset_id !== previewId || !response.data.availability?.prefix_closed))
+      throw Error(text('demo.beijing.unavailable'))
     const layers = offline ? {terrain: false} : {serviceOrigin: sdkOrigin, manifest: response.data}
     state.fault = window.TerraLightweightScenarios.faultControl(browserRequest, setTimeout)
     const options = {
@@ -1001,10 +1079,12 @@
     if (['mini', 'mobile', 'desktop'].includes(profile)) options.profile = profile
     if (profile === 'mini' || parameters.get('execution') === 'direct') options.workerUrl = null
     if (isGlobe) {
-      if (!offline && parameters.get('transport') !== 'get')
+      if (!offline && !beijing && parameters.get('transport') !== 'get')
         options.configureImageTransport = window.TerraDemoImagery
       if (parameters.get('bootstrap') === '0') options.terrainBootstrap = false
-      options.initialTarget = {
+      if (transfer) options.initialView = transfer.view
+      else if (beijing) options.initialView = ridgeView()
+      else options.initialTarget = {
         longitudeDegrees: 116.4074,
         latitudeDegrees: 39.9042
       }
@@ -1051,9 +1131,12 @@
     else destroy()
   }, {signal: state.lifetime.signal})
   window.addEventListener('pageshow', visibilityChanged, {signal: state.lifetime.signal})
-  main().catch(error => {
+  main().catch(async error => {
     if (state.destroyed || error.message === 'Navigation scenario cancelled') return
     showError(error)
-    if (!window.__terraProductDemo) return destroy()
+    if (!window.__terraProductDemo) {
+      await destroy()
+      if (beijing) elements.imagery.disabled = false
+    }
   })
 })()

@@ -5,7 +5,7 @@
   "engines": { "node": ">=22.15" },
   "scripts": {
     "build": "node scripts/build_site.js",
-    "test": "node tests/site.js && node --test tests/imagery_stream.js gateway/tests/*.test.js",
+    "test": "node tests/site.js && node --test tests/imagery_stream.js tests/terrain_switch.js gateway/tests/*.test.js",
     "test:terrain": "node tests/terrain.js"
   }
 }
