@@ -1,5 +1,7 @@
 # Lighthouse 候选发布
 
+> 本文保留历史单地形发布流程。49 自 2026-12-29 起已退役 `imagery:8080` 散片数据，不能再按本页激活或恢复旧栈。现行入口参见[双地形与合包部署](../globe/README.md)。
+
 适用于已运行 Terra Compose、Caddy、全球 SRTM、PS 1k 和内网影像服务的 Linux 主机。全新主机可先用仓库根目录的 Compose 部署独立 Demo。本目录沿用已有主机的路径、HTTP origin 和虚拟主机，不申请证书、创建 DNS 或更改防火墙。
 
 ## 1. 在工作站离线打包

@@ -24,9 +24,9 @@ docker compose up -d --build
 
 ## 生产站点与回归
 
-[Globe 双地形与个人预览方案](docs/GLOBE_DATASETS.md)记录公共组合、任务预览复用、影像代理与切换验收。该方案尚未上线。
+[Globe 双地形与个人预览方案](docs/GLOBE_DATASETS.md)记录公共组合、任务预览复用、影像代理与切换验收。49 已上线。见[数据集服务架构评审与改造顺序](docs/DATASET_SERVICES.md)。
 
-设置 `TERRA_DEMO_MODE=production` 后重新构建，默认入口即使用真实地形和 Blue Marble。`?offline=1` 始终可打开网格。详见[站点模式](SITE.md)、[18766 安装与有界浏览器回归](deploy/workstation/README.md)和[候选发布与回滚](deploy/lighthouse/README.md)。SDK 通过发行文件交接，已有全球库可由 Builder 原地生成快照。发布包不包含数据库或服务凭据。
+设置 `TERRA_DEMO_MODE=production` 后重新构建，默认入口即使用真实地形和 Blue Marble。`?offline=1` 始终可打开网格。详见[站点模式](SITE.md)、[18766 安装与有界浏览器回归](deploy/workstation/README.md)和[双地形与合包部署](deploy/globe/README.md)。SDK 通过发行文件交接，已有全球库可由 Builder 原地生成快照。发布包不包含数据库或服务凭据。
 
 ## 连接自建地形
 

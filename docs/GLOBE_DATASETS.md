@@ -71,4 +71,4 @@
 - 正式站点测试通过 42 项，包含 12 个公共组合和 6 个个人组合的离线模拟。使用两套实际 SDK 校验清单与切换影像，渲染运行时使用测试替身。另通过 14 项部署脚本测试。未运行浏览器，真实画面、操控手感及拾取留给人工验收。
 - 公网及本机隧道均通过固定修订与未带版本地址验收。根和细节与启动包一致，影像 GET、HEAD、ETag 304、错误来源拒绝、两个根、原六处缺片和极区样本均通过。工作站从公网复核了发布清单、JS、生产页和影像摘要。保留北京 64/128 验收链接。
 - 个人预览由已有安全入口进入。在 49 使用两名临时用户和一幅 N39E116 完成球面任务，验证本人下载、分段下载、清单、根、细节、跨用户拒绝、撤销和过期唤醒请求拒绝。当前接口可选 `expectedPublicationId`，唤醒请求在事务内校验原发布号，不能把已撤销的发布重新上线。临时账号与成果已清理。公网明文入口继续禁止登录及私有成果访问，安全入口用法见[生产系统部署](../deploy/production/README.md)。
-- 本次目录为 `/srv/terra/gateways/tgw-b1e020040829`，站点、API、隧道与边缘配置的备份按[操作手册](../deploy/globe/README.md)保存。Compose 项目 `terra-globe` 由 `/home/ubuntu/terra-production/blue-marble-200408` 管理。该目录中的 `release/candidate` 已正式上线，不可覆盖。旧散片容器 `terra-imagery-1` 已停止，保留数据。若回退到旧站，应先恢复这个容器，然后执行本版 rollback。不要单独回退网关别名。
+- 本次目录为 `/srv/terra/gateways/tgw-b1e020040829`，站点、API、隧道与边缘配置的备份按[操作手册](../deploy/globe/README.md)保存。Compose 项目 `terra-globe` 由 `/home/ubuntu/terra-production/blue-marble-200408` 管理。该目录中的 `release/candidate` 已正式上线，不可覆盖。旧散片服务已停用。2026-12-29 05:02 已删除原 Blue Marble、PS 1k 散片并归档失效的回滚指针。当前合包版为最低恢复基线。详见[删除记录和后续服务设计](DATASET_SERVICES.md)。

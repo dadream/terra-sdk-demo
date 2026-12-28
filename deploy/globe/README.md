@@ -2,6 +2,10 @@
 
 此编排接入现有 Lighthouse 边缘代理和区域生产系统。仅边缘代理接收公网请求。服务使用 `terra_default` 和隔离数据网络，未新增对外端口。工作卷、原图、BDB、宿主机 Docker socket 和任何生产凭据都不进入站点。两个全球地形服务和两套影像服务只挂载各自的只读产物。
 
+## 49 的恢复下限
+
+2026-12-29 已删除旧散片。`/srv/terra/gateways/tgw-b1e020040829/packed-baseline.json` 为当前最早可恢复的合包现场，该目录原有 `rollback/pending.json` 已归档为 `rollback/retired-loose-tiles.json`。禁止将其还原为待执行回滚或单独启动旧散片容器作为恢复方案。若仅当前版需要恢复，使用当前合包、已记录的镜像、站点和路由重建，避免回到依赖旧散片的版本。SRTM 的 `SRTM_SNAPSHOT` 仍在 `/srv/terra/gateways/tgw-ed57c87ad22d/snapshot`，清理历史部署前需先迁移并复核这一依赖。详见[现场与改造计划](../../docs/DATASET_SERVICES.md)。
+
 ## 发布准备
 
 1. 分别构建 Builder 的 `server` 目标、Builder 的 `gateway/` 和 Demo 的 `gateway/`，保留每个镜像的 ID。根据 [SITE.md](../../SITE.md) 构建生产站点，设置相同的三项修订、两套北京验收修订、128 运行时及 `TERRA_TERRAIN_DEMO=1`。在 `/srv/terra/gateways/tgw-<12hex>/` 准备 `site/` 和 `regional/`。后者只放本版 `production/api.js`、`production/store.js`。升级前核对现有区域系统的数据库、目录挂载、鉴权配置和其余依赖兼容。
@@ -21,6 +25,6 @@ python3 -B deploy/globe/activate.py activate "$FOLDER" "$BLUE_PACK"
 
 启动时快照网关校验数据库，合包网关逐片核验。待网关的启动日志确认就绪再执行 verify。探针只访问指定服务，检查固定的两套全球库、启动包和记录、旧别名、极区、原缺片位置、修订和批流。可选的 `--providers` 对四个第三方图源各做一次清单、单片与批流核对。变更数据集时同时更新探针中预期的覆盖数量。
 
-activate 先核验候选、两份 API 文件和隧道配置，再备份并更新 API 与隧道，切换边缘网关和站点挂载，最后检查公网路由、隧道、私人请求拒绝及 PS。保留现有北京测试链接、独立应用路径与生产任务状态。边缘服务重建时连接可能中断。校验失败按原配置回退。使用 `public` 子命令可单次复查，使用 `rollback` 子命令可恢复本次切换前的站点和区域系统。回滚依赖历史站点、配置、镜像与旧服务，已停的旧服务应先恢复。不要在线修改已打开的合包。
+activate 先核验候选、两份 API 文件和隧道配置，再备份并更新 API 与隧道，切换边缘网关和站点挂载，最后检查公网路由、隧道、私人请求拒绝及 PS。保留现有北京测试链接、独立应用路径与生产任务状态。边缘服务重建时连接可能中断。校验失败按原配置回退。使用 `public` 子命令可单次复查，未来合包版之间切换时，先核实目标合包、地形快照、站点与 API 均可用，再用新候选目录的 `rollback` 恢复上一份合包版。恢复后用目标目录和对应影像包执行 `public` 验收。不要在线修改已打开的合包。
 
 测试用 `python3 -B -m unittest discover -s deploy/globe`，并在 `deploy/lighthouse/` 执行 `python3 -B -m unittest discover`。
