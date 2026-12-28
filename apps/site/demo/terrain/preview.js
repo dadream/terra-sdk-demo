@@ -93,13 +93,14 @@ const TerraPreview = (() => {
       const globe = job.mode === 'globe', base = document.body.dataset.runtime
       $('preview-title').textContent = globe ? '球面地形 · 128' : '平面地形 · 64'
       $('view-info').textContent = 'Copernicus DEM GLO-90 · '+part.tileIds.join(' / ')+' · 版本 '+part.revision+
-        ' · 每幅西南角起向东、向北各 1°。服务仅限本人使用。'
+        ' · 每幅西南角起向东、向北各 1°。'+(job.shared ? '限时只读分享。' : '个人预览。')
+      $('copy').hidden = Boolean(job.shared)
       $('pick').textContent = '点击地形拾取高程，拖动平移，按住 Shift 拖动旋转。'
       $('scene-status').textContent = '加载地形…'
       dialog.showModal()
       try {
         const path = manifestPath(part)
-        $('copy').onclick = async () => {
+        if (!job.shared) $('copy').onclick = async () => {
           try {
             await navigator.clipboard.writeText(location.origin + path)
             if (active === session) $('pick').textContent = '已复制清单地址。访问需要当前账号的登录会话。'

@@ -264,7 +264,7 @@ test('private task publishes a partition, polls startup, verifies before viewing
   jobs.identify({id:'actor'})
   await tick()
   assert.equal(find('↓ 下载').href,'/prefix/jobs/id1/download')
-  await find('唤醒').click()
+  await find('加载预览').click()
   assert.equal(calls.at(-2).path,'/jobs/id1/publications')
   assert.equal(calls.at(-2).data.part,0)
   assert.equal(calls.at(-2).data.expectedPublicationId,'p1')
@@ -278,7 +278,7 @@ test('private task publishes a partition, polls startup, verifies before viewing
   await find('撤销').click()
   assert.equal(calls.at(-2).path,'/publications/p1')
   assert.equal(calls.at(-2).method,'DELETE')
-  assert.ok(find('重新发布'))
+  assert.ok(find('重新启用预览'))
   assert.ok(find('↓ 下载'))
   assert.equal(scheduled.size,0)
 })
@@ -324,13 +324,54 @@ test('only spherical jobs link to the shared Globe when the dataset switcher is 
   assert.equal(find('查看地形').href,href)
   job.parts[0].publicationStatus='sleeping'
   await jobs.refresh()
-  assert.equal(find('唤醒并查看').href,href)
+  assert.equal(find('查看地形').href,href)
   job.parts[0].publicationStatus='revoked'
   await jobs.refresh()
   assert.equal(find('查看地形'),undefined)
-  assert.ok(find('重新发布'))
+  assert.ok(find('重新启用预览'))
   job.mode='planar'
   job.parts[0].publicationStatus='ready'
   await jobs.refresh()
   assert.equal(find('查看地形').type,'button')
+})
+
+test('a link is exchanged in a secure POST then leaves no fragment, account or task requests',async () => {
+  const token = '9'.repeat(64), pub = datasetId.slice(4)
+  const part = {publicationStatus:'ready', publicationId:pub, datasetId, manifestPath, tileIds:[tiles[0]]}
+  for (const mode of ['globe','planar','http','expired']) {
+    const el = controls(), calls = [], listeners = {}, timers = new Set()
+    const location = {hash:'#share='+token,pathname:'/demo/terrain/',replace(url) { this.target = url }}
+    const window = {isSecureContext:mode !== 'http',location,
+      history:{replaceState(_,title,path) { location.hash=''; location.target=path }},
+      addEventListener:(event,handler)=>{ listeners[event]=handler }}
+    const document = {getElementById:id=>el[id],querySelector:node,body:{dataset:{globeDemo:'true'}}, addEventListener() {}}
+    const TerraPreview = {create:()=>({close() {},open(meta,result) { calls.push({meta,result}) }})}
+    el.preview.querySelector = node
+    const fetch = async (path,options) => {
+      calls.push({path,options})
+      assert.equal(location.hash,'')
+      return {ok:mode !== 'expired',status:mode === 'expired' ? 404 : 200,json:async () =>
+        ({mode,part,expiresAt:new Date(Date.now()+3600000).toISOString()})}
+    }
+    const script = new Script(read('app.js'))
+    await script.runInNewContext({window,document,fetch,URLSearchParams,AbortController,TerraPreview,TerraGrid:grid,
+      setTimeout(fn) { timers.add(fn); return fn },clearTimeout(fn) { timers.delete(fn) }})
+    assert.equal(location.hash,'')
+    assert.equal(location.target.includes(token),false)
+    if (mode === 'http') assert.equal(calls.length,0)
+    else {
+      assert.equal(calls[0].path,'/api/terrain/v1/shares/session')
+      assert.equal(calls[0].options.method,'POST')
+      assert.equal(JSON.parse(calls[0].options.body).token,token)
+      assert.equal(calls.length,mode === 'planar' ? 2 : 1)
+    }
+    if (mode === 'globe') assert.equal(location.target,'/demo/globe/?terrain=shared&view='+pub+'&imagery=none')
+    else if (mode === 'planar') {
+      assert.equal(calls[1].meta.shared,true)
+      assert.equal(calls[1].result,part)
+      assert.equal(location.target,'/demo/terrain/?shared='+pub)
+    } else assert.match(el['shared-status'].textContent,/失效/)
+    listeners.pagehide()
+    assert.equal(timers.size,0)
+  }
 })

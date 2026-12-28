@@ -95,6 +95,10 @@ function imageryGateway(origin, outstanding, concurrency = 32, {aerial, env = {}
   const pin = env.TERRA_BLUE_MARBLE_REVISION
   if (pin && (!origin || !/^img-[0-9a-f]{24}$/.test(pin)))
     throw Error('Invalid TERRA_BLUE_MARBLE_REVISION')
+  const previous = env.TERRA_BLUE_MARBLE_PREVIOUS_REVISION
+  if (previous && (!pin || previous === pin || !/^img-[0-9a-f]{24}$/.test(previous)))
+    throw Error('Invalid TERRA_BLUE_MARBLE_PREVIOUS_REVISION')
+  const retained = previous && blue + 'revisions/' + previous + '/'
   const prefix = pin ? blue + 'revisions/' + pin + '/' : blue
   const cache = tileCache(pin ? {...env, TERRA_IMAGERY_REVISION_BLUE_MARBLE:pin,
     TERRA_IMAGERY_DISK_MIB_BLUE_MARBLE:'0'} : env)
@@ -138,7 +142,7 @@ function imageryGateway(origin, outstanding, concurrency = 32, {aerial, env = {}
     const route = routeFor(req)
     return !!route && ['GET','HEAD','POST'].includes(req.method)
   }
-  function prepare(route, tile, quad) {
+  function prepare(route, tile, quad, selected) {
     if (!tile) return {status:400}
     if (route.provider) return aerial.prepare(route.id,tile,quad)
     const path = typeof tile === 'string' ? tile : tile.join('/') + '.jpg'
@@ -167,7 +171,7 @@ function imageryGateway(origin, outstanding, concurrency = 32, {aerial, env = {}
       }}
     }
     if (!geodetic(path,route.max)) return {status:400}
-    const url = new URL(prefix + path, origin)
+    const url = new URL(selected + path, origin)
     return {run(signal,bypass) {
       onRequest?.()
       return cache.read(route.id,url.href,s => readTile(url,agent,outstanding,s),signal,bypass)
@@ -237,14 +241,16 @@ function imageryGateway(origin, outstanding, concurrency = 32, {aerial, env = {}
     const reject = code => { req.resume(); res.writeHead(code, {'Cache-Control':'no-store'}); res.end() }
     if (!aerial.allowed(req)) return reject(403)
     const versioned = req.url.startsWith(blue + 'revisions/')
-    if (versioned && (!pin || !req.url.startsWith(prefix))) return reject(404)
-    const url = versioned ? blue + req.url.slice(prefix.length) : req.url
+    const old = retained && req.url.startsWith(retained)
+    const selected = old ? retained : prefix
+    if (versioned && (!pin || !req.url.startsWith(selected))) return reject(404)
+    const url = versioned ? blue + req.url.slice(selected.length) : req.url
     const manifest = manifestRoute.exec(url)
     if (manifest && accepts(req) && req.method !== 'POST') {
       const profile = profiles.get(manifest[1])
       if (!profile) return reject(404)
       return sendImageryManifest(res, profile, publicOrigin, req.method === 'HEAD',
-        profile === BLUE_MARBLE ? pin : undefined, req.headers['if-none-match'])
+        profile === BLUE_MARBLE ? (old ? previous : pin) : undefined, req.headers['if-none-match'])
     }
     const route = routeFor(req), post = req.method === 'POST'
     if (!route || !accepts(req)) return reject(404)
@@ -284,7 +290,7 @@ function imageryGateway(origin, outstanding, concurrency = 32, {aerial, env = {}
       // the upstream URL so equivalent requests share a single cache key.
       const tilePath = route.prefix === endpoint && !path.endsWith('.jpg') ? path + '.jpg' : path
       const coords = route.provider ? coordinates(tilePath) : route.prefix === mercator ? tilePath : geodetic(tilePath,route.max)
-      const job = prepare(route, coords, !tilePath.includes('/'))
+      const job = prepare(route, coords, !tilePath.includes('/'),selected)
       if (job.status) return reject(job.status)
       b.jobs = [job]
       ++route.counts.gets
@@ -297,7 +303,7 @@ function imageryGateway(origin, outstanding, concurrency = 32, {aerial, env = {}
       const body = Buffer.concat(chunks)
       const coords = decode(body)
       if (!coords) return reject(400)
-      const jobs = coords.map(tile => prepare(route,tile))
+      const jobs = coords.map(tile => prepare(route,tile,false,selected))
       const invalid = jobs.find(t => t.status)
       if (invalid) return reject(invalid.status)
       ++route.counts.batches

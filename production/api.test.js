@@ -144,3 +144,181 @@ test('session, owner scoping, same-origin writes, idempotency and private downlo
   await a('DELETE', '/session', 200)
   await a('GET', href, 401)
 })
+
+test('private multi-dataset routing and revocable share credentials are read-only and scoped to one part', async t => {
+  const {request, createServer} = require('node:http')
+  const {store, dir, inventory, tiles} = fixture(t)
+  const calls = []
+  const native = createServer((req, res) => {
+    assert.equal(req.headers.cookie, undefined)
+    assert.equal(req.headers.authorization, undefined)
+    res.setHeader('Cache-Control','public, max-age=600')
+    res.setHeader('ETag','"demo"')
+    if (req.headers['if-none-match'] === '"demo"') res.statusCode = 304
+    res.end('data')
+  })
+  native.listen(0,'127.0.0.1')
+  await once(native,'listening')
+  const api = server({store, inventory, artifacts: dir, origin: 'https://example.invalid',
+    upstreamRequest(options, callback) {
+      calls.push(options)
+      return request({...options, hostname:'127.0.0.1', port:native.address().port}, callback)
+    }})
+  t.after(() => {
+    for (const service of [api, native]) {
+      service.closeAllConnections()
+      service.close()
+    }
+  })
+  api.prependListener('request', req => { req.headers.host = 'example.invalid' })
+  api.listen(0,'127.0.0.1')
+  await once(api,'listening')
+  const root = 'http://127.0.0.1:' + api.address().port
+  async function send(cookie, method, path, status, data, headers) {
+    const response = await fetch(root + (path.startsWith('/terra/') ? path : '/api/terrain/v1' + path),
+      {method, body: data && JSON.stringify(data), headers:{Cookie:cookie,'X-Terra-Entry':'https',
+        'X-Terra-Request':'1','Content-Type':'application/json',...headers}})
+    assert.equal(response.status,status,method+' '+path)
+    assert.equal(response.headers.get('cache-control'),'private, no-store')
+    const header = response.headers.get('set-cookie')
+    if (header) assert.match(header,/; HttpOnly; SameSite=Strict; Secure$/)
+    const content = await response.text()
+    return {body: content.startsWith('{') ? JSON.parse(content) : content, cookie: header?.split(';')[0]}
+  }
+  const register = name => send('','POST','/users',201,{username:name,password:randomBytes(20).toString('hex')})
+  const {cookie:owner,body:{user}} = await register('author')
+  const {cookie:other} = await register('guest')
+  const id = store.freeze(user.id, inventory.select({catalogVersion:inventory.version,tileIds:tiles.slice(0,3)}))
+  const job = store.enqueue(user.id,id,'planar','sample-planar',inventory.version)
+  const base = '/jobs/'+job
+  const pub = 'a'.repeat(32), sibling = 'b'.repeat(32)
+  const payload = {part:0,expectedPublicationId:pub}
+  const session = '/shares/session', controls = '/publications/'+pub
+  const path = '/terra/v1/datasets/job-'+pub+'/'
+  const image = '/terra/v1/imagery/job-'+pub+'/'
+  const pinned = image+'revisions/img-'+'0'.repeat(24)+'/'
+  await send(owner,'POST',base+'/shares',409,payload)
+  store.run("UPDATE jobs SET status='succeeded',expires=?,sha256=? WHERE id=?",now()+86400,'fake',job)
+  store.run("UPDATE parts SET pub=?,state='sleeping',revision='test' WHERE job=? AND ordinal=0",pub,job)
+  store.run("UPDATE parts SET pub=?,state='ready' WHERE job=? AND ordinal=1",sibling,job)
+  await send(other,'POST',base+'/shares',404,payload)
+  await send(owner,'POST',base+'/shares',422,{...payload,visibility:'public'})
+  await send(owner,'POST',base+'/publications',422,{...payload,public:true})
+  await send(owner,'POST',base+'/shares',409,{...payload,expectedPublicationId:sibling})
+  await send(owner,'POST',base+'/shares',409,{part:0})
+  const {share,job:summary} = (await send(owner,'POST',base+'/shares',201,payload)).body
+  assert.equal(summary.parts[0].publicationStatus,'starting')
+  assert.equal(summary.parts[0].shareExpiresAt,share.expiresAt)
+  assert.ok(Date.parse(share.expiresAt)/1000 <= now()+3600)
+  assert.match(share.token,/^[0-9a-f]{64}$/)
+  assert.equal(store.get('SELECT digest FROM shares').digest, sha(share.token))
+  assert.equal(JSON.stringify(summary).includes(share.token),false)
+  await send('','POST',session,403,{token:share.token},{'X-Terra-Entry':'http'})
+  await send('','POST',session,403,{token:share.token},{Origin:'https://elsewhere.invalid'})
+  await send('','POST',session,404,{token:sha(share.token)})
+  const {cookie:guest,body:view} = await send('','POST',session,200,{token:share.token})
+  assert.ok(guest.startsWith('__Host-terra_view='))
+  assert.equal(guest.includes(share.token),false)
+  assert.equal(view.mode,'planar')
+  assert.equal(view.part.publicationId,pub)
+  for (const value of [job,user.id,user.username,sibling,share.token]) assert.ok(!JSON.stringify(view).includes(value))
+  assert.equal(view.part.manifestPath,undefined)
+  await send(guest,'GET',path+'manifest',404)
+  store.run("UPDATE parts SET state='ready' WHERE pub=?",pub)
+  const received = (await send(guest,'GET',session,200)).body
+  assert.equal(received.part.manifestPath,path+'manifest')
+  assert.deepEqual(received.part.tileIds,summary.parts[0].tileIds)
+  for (const target of ['/jobs',base,base+'/download',base+'/download?share='+share.token]) {
+    await send(guest,'GET',target,401)
+    await send(guest,'HEAD',target,401)
+  }
+  await send(guest,'POST',base+'/shares',401,payload)
+  await send(guest,'DELETE',controls,401)
+  await send(other+'; '+guest,'GET',base+'/download',404)
+  await send(other,'DELETE',controls+'/share',404)
+  for (const target of [path+'manifest', image+'manifest']) {
+    await send('','GET',target,401)
+    await send('','GET',target+'?token='+share.token,401)
+    await send(other,'GET',target,404)
+    await send(guest,'GET',target.replace(pub,sibling),404)
+    await send(guest,'GET',target,403,null,{'X-Terra-Entry':'http'})
+  }
+  for (const tile of ['0/2/0.jpg','7/001/1.jpg','7/1/128.jpg','8/0/0.jpg','1/1/0.png','batch'])
+    await send(guest,'GET',image+tile,404)
+  assert.equal(calls.length,0)
+  const before = store.get('SELECT total_changes() AS updates').updates
+  const exec = store.db.exec.bind(store.db)
+  store.db.exec = sql => {
+    assert.doesNotMatch(sql,/BEGIN/i)
+    return exec(sql)
+  }
+  for (const url of ['manifest','availability.bin','bootstrap.bin','roots/1/2/3','patches/-1/2/3','textures/relief']) {
+    for (const cookie of [owner,guest]) {
+      assert.equal((await send(cookie,'GET',path+url,200)).body,'data')
+      assert.equal(calls.at(-1).hostname,'td-terrain')
+      assert.equal(calls.at(-1).path,path+url)
+    }
+  }
+  for (const url of [image+'manifest',image+'0/0/0.jpg',pinned+'manifest',pinned+'7/255/127.jpg']) {
+    for (const cookie of [owner,guest]) {
+      await send(cookie,'HEAD',url,200)
+      assert.equal(calls.at(-1).method,'HEAD')
+      assert.equal(calls.at(-1).hostname,'td-imagery')
+      assert.equal(calls.at(-1).path,url)
+    }
+  }
+  await send(guest,'GET',image+'manifest',304,null,{'If-None-Match':'"demo"'})
+  store.db.exec = exec
+  assert.equal(calls.length,21)
+  assert.equal(store.get('SELECT total_changes() AS updates').updates,before)
+
+  const rotated = (await send(owner,'POST',base+'/shares',201,payload)).body.share
+  assert.notEqual(rotated.token,share.token)
+  await send('','POST',session,404,{token:share.token})
+  await send(guest,'GET',session,404)
+  await send(guest,'HEAD',image+'manifest',404,null,{'If-None-Match':'"demo"'})
+  const valid = (await send('','POST',session,200,{token:rotated.token})).cookie
+  await send(owner,'DELETE',controls+'/share',200)
+  assert.equal(store.get('SELECT count(*) n FROM share_sessions').n,0)
+  await send(valid,'GET',path+'manifest',404)
+  await send(owner,'GET',path+'manifest',200)
+  const expiring = (await send(owner,'POST',base+'/shares',201,payload)).body.share
+  const ticket = (await send('','POST',session,200,{token:expiring.token})).cookie
+  store.run('UPDATE shares SET expires=?',now())
+  await send(ticket,'GET',session,404)
+  await send(ticket,'GET',image+'manifest',404)
+  store.run('UPDATE jobs SET expires=? WHERE id=?',now()+120,job)
+  const active = (await send(owner,'POST',base+'/shares',201,payload)).body.share
+  assert.equal(active.expiresAt,store.describe(store.owned(user.id,job)).expiresAt)
+  const activeTicket = (await send('','POST',session,200,{token:active.token})).cookie
+  await send(owner,'DELETE',controls,200)
+  await send(activeTicket,'GET',path+'manifest',404)
+  await send('','POST',session,404,{token:active.token})
+  await send(owner,'POST',base+'/shares',409,payload)
+  assert.equal(store.get('SELECT count(*) n FROM shares').n,0)
+  await send(owner,'POST',base+'/publications',200,{part:0})
+  assert.notEqual(store.describe(store.owned(user.id,job)).parts[0].publicationId,pub)
+})
+
+test('legacy worker and API can revoke, expire or reassign a preview without inheriting a share',async t => {
+  const {store, inventory, tiles} = fixture(t)
+  const {user} = await store.signIn(true,{username:'legacy',password:randomBytes(20).toString('hex')})
+  const id = store.freeze(user.id,inventory.select({catalogVersion:inventory.version,tileIds:tiles.slice(0,1)}))
+  const job = store.enqueue(user.id,id,'globe','legacy-job',inventory.version)
+  store.run("UPDATE jobs SET status='succeeded',expires=? WHERE id=?",now()+3600,job)
+  for (const next of ['revoked','expired','reassign']) {
+    const pub = randomBytes(16).toString('hex')
+    store.run("UPDATE parts SET pub=?,state='ready' WHERE job=?",pub,job)
+    const {token} = store.share(user.id,job,0,pub)
+    const {cookie} = store.exchange(token)
+    store.run("UPDATE parts SET state='ready',touched=? WHERE job=?",now(),job)
+    assert.equal(store.shared(cookie).part.publicationId,pub)
+    // These direct statements model legacy binaries without the new API.
+    if (next === 'reassign') store.run('UPDATE parts SET pub=? WHERE job=?',randomBytes(16).toString('hex'),job)
+    else store.run('UPDATE parts SET state=? WHERE job=?',next,job)
+    assert.throws(() => store.shared(cookie),{status:404})
+    assert.equal(store.get('SELECT count(*) n FROM shares').n,0)
+    assert.equal(store.get('SELECT count(*) n FROM share_sessions').n,0)
+  }
+  assert.deepEqual(store.all('PRAGMA foreign_key_check'),[])
+})

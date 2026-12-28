@@ -3,9 +3,9 @@
 function terrainJobs({$, api, request, element, button, bytes, preview, globeDemo}) {
   const stages = {queued:'排队中', preparing:'准备中', building:'构建中', validating:'校验中',
     packaging:'打包中', succeeded:'已完成', failed:'失败', cancelling:'取消中', cancelled:'已取消'}
-  const publications = {unpublished:'未发布', starting:'启动中', ready:'已发布', sleeping:'已休眠',
-    failed:'发布失败', revoked:'已撤销', expired:'已过期'}
-  const retry = {unpublished:'发布', sleeping:'唤醒', failed:'重试发布', revoked:'重新发布'}
+  const publications = {unpublished:'未启动', starting:'启动中', ready:'预览就绪', sleeping:'待加载',
+    failed:'预览失败', revoked:'已撤销', expired:'已过期'}
+  const retry = {unpublished:'启用预览', sleeping:'加载预览', failed:'重试预览', revoked:'重新启用预览'}
   const format = when => new Date(when).toLocaleString('zh-CN',{hour12:false})
   const elapsed = job => {
     const seconds = Math.max(0,Math.floor(((job.finishedAt ? Date.parse(job.finishedAt) : Date.now()) - Date.parse(job.startedAt))/1000))
@@ -14,6 +14,31 @@ function terrainJobs({$, api, request, element, button, bytes, preview, globeDem
   let offset = 0, poll, generation = 0, revision = 0, loading, busy = false, signedIn = false
   const limit = 20
   const status = value => { $('job-status').textContent = value }
+  function clearShare() {
+    $('share-link').value = ''
+    $('share-copy').onclick = null
+    $('share-status').textContent = $('share-info').textContent = ''
+  }
+  $('share').onclose = clearShare
+  function showShare({share}) {
+    const field = $('share-link')
+    field.value = location.origin+'/demo/terrain/#share='+share.token
+    $('share-info').textContent = '有效至 '+format(share.expiresAt)+'。关闭后无法取回原链接。'
+    $('share-tunnel').hidden = location.hostname !== 'localhost'
+    $('share-copy').onclick = async () => {
+      const value = field.value
+      try {
+        await navigator.clipboard.writeText(value)
+        if (field.value === value) $('share-status').textContent = '已复制分享链接。'
+      } catch {
+        if (field.value !== value) return
+        field.select()
+        $('share-status').textContent = '链接已选中，请手动复制。'
+      }
+    }
+    $('share').showModal()
+    return refresh()
+  }
   function clear() {
     clearTimeout(poll)
     loading?.abort()
@@ -27,6 +52,8 @@ function terrainJobs({$, api, request, element, button, bytes, preview, globeDem
     generation++
     clear()
     preview.close()
+    if ($('share').open) $('share').close()
+    clearShare()
     busy = false
     signedIn = Boolean(user)
     offset = 0
@@ -63,7 +90,7 @@ function terrainJobs({$, api, request, element, button, bytes, preview, globeDem
       }
     }
     if (token !== generation || !result) return
-    if (onSuccess) return onSuccess(result.job)
+    if (onSuccess) return onSuccess(result)
     return refresh()
   }
 
@@ -74,28 +101,40 @@ function terrainJobs({$, api, request, element, button, bytes, preview, globeDem
       state === 'failed' ? 'warning' : 'small'))
     const buttons = element('div',null,'controls')
     row.append(buttons)
-    const publish = () => action(path+'/publications','POST',{part:index,
-      expectedPublicationId:['ready','sleeping'].includes(state) ? part.publicationId : undefined})
+    const prepare = {part:index,
+      expectedPublicationId:['ready','sleeping','starting'].includes(state) ? part.publicationId : undefined}
+    const publish = () => action(path+'/publications','POST',prepare)
     if (globeDemo && job.mode === 'globe' && ['ready','sleeping','starting'].includes(state)) {
-      const link = element('a',state === 'sleeping' ? '唤醒并查看' : '查看地形','download')
+      const link = element('a','查看地形','download')
       link.href = '/demo/globe/?terrain=mine&job='+encodeURIComponent(job.id)+'&part='+index+'&imagery=none'
       buttons.append(link)
     } else if (state === 'ready') {
       // A successful job can outlive its preview. Check for idle teardown
       // before opening an address displayed in an older task list.
-      buttons.append(button('查看地形', () => action(path,'GET',undefined, current => {
+      buttons.append(button('查看地形', () => action(path,'GET',undefined, ({job:current}) => {
         const fresh = current.parts[index]
         if (fresh.publicationStatus === 'ready' && current.artifactStatus === 'ready') {
           preview.open(current,fresh)
           return refresh()
         }
         if (fresh.publicationStatus === 'sleeping') return publish()
-        return refresh('发布状态已更新，请检查任务。')
+        return refresh('预览状态已更新，请检查任务。')
       })))
     } else if (retry[state]) buttons.append(button(retry[state],publish))
-    if (part.publicationId && ['ready','sleeping','starting'].includes(state)) {
-      buttons.append(button('撤销', () => {
-        if (window.confirm('撤销此分区的在线预览？下载包将保留至到期。'))
+    if (['ready','sleeping','starting','unpublished'].includes(state)) {
+      const shared = Date.parse(part.shareExpiresAt) > Date.now()
+      buttons.append(button(shared ? '更新分享链接' : '限时分享', () => {
+        if (!shared || window.confirm('原链接和已打开的分享会话将失效，确认更新？'))
+          return action(path+'/shares','POST',prepare,showShare)
+      },'flat'))
+    }
+    if (part.shareExpiresAt) {
+      buttons.append(element('span','分享至 '+format(part.shareExpiresAt),'small'),
+        button('撤销分享', () => action('/publications/'+encodeURIComponent(part.publicationId)+'/share','DELETE',{}),'flat'))
+    }
+    if (part.publicationId && ['ready','sleeping','starting','failed'].includes(state)) {
+      buttons.append(button('撤销预览', () => {
+        if (window.confirm('撤销此分区的预览和所有分享？下载包将保留至到期。'))
           return action('/publications/'+encodeURIComponent(part.publicationId),'DELETE',{})
       },'flat'))
     }
@@ -126,7 +165,7 @@ function terrainJobs({$, api, request, element, button, bytes, preview, globeDem
     } else if (job.status !== 'cancelling') {
       const buttons = element('div',null,'controls')
       if (['failed','cancelled'].includes(job.status)) {
-        buttons.append(button('重新排队',() => action(path+'/retry','POST',{},submitted)))
+        buttons.append(button('重新排队',() => action(path+'/retry','POST',{},({job}) => submitted(job))))
       } else {
         buttons.append(button('取消任务', () => {
           if (window.confirm('取消任务 '+job.id+'？')) return action(path+'/cancel','POST',{})

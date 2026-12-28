@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import sqlite3
 import time
 from urllib.parse import urlsplit
 
@@ -17,7 +18,8 @@ API = 'terra-regional-api-1'
 TUNNEL = 'terra-regional-tunnel-1'
 BEGIN = '    # BEGIN terra-globe'
 END = '    # END terra-globe'
-FILES = ('api.js','store.js')
+FILES = ('api.js','store.js','schema.sql','worker.py')
+WORKER = 'terra-regional-worker.service'
 
 
 def tunnel_config(current, alias):
@@ -37,6 +39,10 @@ def tunnel_config(current, alias):
     }}
 {END}
 """
+    route = '    @production path /api/terrain/v1/* /terra/v1/datasets/job-*'
+    full = route + ' /terra/v1/imagery/job-*'
+    current = current.replace(route+'\n',full+'\n')
+    check(current.count(full+'\n') == 1, 'Missing private imagery rule')
     return current.replace(marker,block+marker)
 
 
@@ -51,18 +57,41 @@ def mounted(name, dest):
     return matches[0]
 
 
+def idle():
+    # The worker reclaims an interrupted job on restart. Never cut over mid-build.
+    state = Path(next(m['Source'] for m in details(API)['Mounts'] if m['Destination']=='/state'))
+    db = sqlite3.connect((state/'jobs.sqlite').as_uri()+'?mode=ro', uri=True)
+    try:
+        check(not db.execute('SELECT 1 FROM jobs WHERE finished IS NULL LIMIT 1').fetchone(),
+              'Wait for regional jobs to finish before switching')
+    finally:
+        db.close()
+
+
 def apply(inputs, paths):
+    # Close the submission window before the final idle check and worker replacement.
+    switch.sudo('docker','stop',API)
+    try:
+        idle()
+        replace_files(inputs,paths)
+    finally:
+        switch.sudo('docker','start',API)
+    time.sleep(2)
+    switch.sudo('systemctl','is-active','--quiet',WORKER)
+    for name in [API,TUNNEL]:
+        check(details(name)['State']['Running'], name+' failed to start')
+
+
+def replace_files(inputs, paths):
     for name in FILES:
-        new = paths[name].with_suffix('.js.next')
+        new = paths[name].with_name(name + '.next')
         new.write_bytes((inputs/name).read_bytes())
         new.chmod(0o644)
         new.replace(paths[name])
     # Keep the bind-mounted tunnel inode. Caddy loads it only on restart.
     paths['Tunnel.Caddyfile'].write_bytes((inputs/'Tunnel.Caddyfile').read_bytes())
-    switch.sudo('docker','restart',API,TUNNEL)
-    time.sleep(2)
-    for name in [API,TUNNEL]:
-        check(details(name)['State']['Running'], name+' failed to start')
+    switch.sudo('docker','restart',TUNNEL)
+    switch.sudo('systemctl','restart',WORKER)
 
 
 def release(action, folder, pack, service, providers):
@@ -81,12 +110,20 @@ def release(action, folder, pack, service, providers):
         probe('127.0.0.1',18769,local,folder,pack,edge=True)
         request = client('127.0.0.1',18769,local)
         request('/api/terrain/v1/jobs',status=401)
+        request('/api/terrain/v1/shares/session',status=404)
+        plain = client('127.0.0.1',80,origin)
+        for kind in ('imagery','datasets'):
+            plain('/terra/v1/'+kind+'/job-'+'a'*32+'/manifest',status=403)
+        request('/terra/v1/imagery/job-'+'a'*32+'/manifest',status=401)
         request('/terra/v1/datasets/job-'+'a'*32+'/manifest',status=401)
     if action == 'public':
         return public()
     if action == 'verify':
         return
     api = mounted(API,'/app')
+    idle()
+    workdir = switch.sudo('systemctl','show','-p','WorkingDirectory','--value',WORKER).strip()
+    check((Path(workdir)/'production').resolve() == api.resolve(), 'Unexpected worker code path')
     paths = {name:api/name for name in FILES}
     paths['Tunnel.Caddyfile'] = mounted(TUNNEL,'/etc/caddy/Caddyfile')
     backup = folder/'regional-before'
@@ -103,7 +140,8 @@ def release(action, folder, pack, service, providers):
                 '-e','EDGE_HOST='+urlsplit(origin).hostname,
                 '-v',str(config)+':/etc/caddy/Caddyfile:ro',details(TUNNEL)['Image'],
                 'caddy','validate','--config','/etc/caddy/Caddyfile','--adapter','caddyfile')
-    for name in FILES:
+    compile((new/'worker.py').read_bytes(),'worker.py','exec')
+    for name in ('api.js','store.js'):
         switch.sudo('docker','run','--rm','--pull','never','--network','none',
                     '-v',str(new)+':/app:ro',details(API)['Image'],'node','--check','/app/'+name)
     backup.mkdir(mode=0o700)

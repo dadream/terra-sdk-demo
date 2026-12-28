@@ -8,64 +8,43 @@ x-readonly: &readonly
   pids_limit: 64
   mem_limit: 256m
   networks: [data]
-x-builder: &builder
-  <<: *readonly
-  image: ${PACK_GATEWAY_IMAGE:?}
-x-native: &native
-  <<: *readonly
-  image: ${TERRAIN_IMAGE:?}
-  mem_limit: 448m
-  command: [
-    --dataset-id, globe, --terrain, /db/terrain, --bind, 0.0.0.0, --port, "8080",
-    --workers, "2", --timeout-ms, "5000", --max-level, "30",
-    --texture-id, blue-marble, --texture-kind, global-geodetic,
-    --texture-manifest, /terra/v1/imagery/blue-marble/manifest,
-    --texture-template, "/terra/v1/imagery/blue-marble/{z}/{x}/{y}.jpg",
-    --texture-level-offset, "0", --texture-max-level, "7"]
 services:
-  srtm:
-    <<: *native
+  native:
+    <<: *readonly
+    image: ${TERRAIN_IMAGE:?}
+    mem_limit: 512m
+    command: [
+      --registry, /registry, --preload, --max-open, "4",
+      --bind, 0.0.0.0, --port, "8080", --workers, "2",
+      --timeout-ms, "30000", --max-level, "30"]
     volumes:
-      - ${SRTM_DIR:?}/global_srtm_tol2.xml:/db/terrain.xml:ro
-      - ${SRTM_DIR:?}/global_srtm_tol2.root:/db/terrain.root:ro
-      - ${SRTM_DIR:?}/global_srtm_tol2.data:/db/terrain.data:ro
-  glo90:
-    <<: *native
-    volumes: ["${GLO90_DIR:?}:/db:ro"]
-  srtm-gw:
-    <<: *builder
-    depends_on: [srtm]
-    volumes: ["${SRTM_DIR:?}:/db:ro", "${SRTM_SNAPSHOT:?}:/snapshot:ro"]
+      - ${PUBLIC_REGISTRY:?}:/registry:ro
+      - ${SRTM_DIR:?}:/srtm:ro
+      - ${SRTM_SNAPSHOT:?}:/snapshot:ro
+      - ${GLO90_DIR:?}:/glo90:ro
+  datasets:
+    <<: *readonly
+    image: ${PACK_GATEWAY_IMAGE:?}
+    depends_on: [native]
+    volumes:
+      - ${PUBLIC_REGISTRY:?}:/registry:ro
+      - ${SRTM_DIR:?}:/srtm:ro
+      - ${SRTM_SNAPSHOT:?}:/snapshot:ro
+      - ${GLO90_DIR:?}:/glo90:ro
+      - ${PS_PACK:?}:/ps:ro
+      - ${BLUE_PACK:?}:/blue:ro
     environment:
-      TERRA_TERRAIN_DB_PREFIX: /db/global_srtm_tol2
-      TERRA_TERRAIN_SNAPSHOT: /snapshot/globe
-      TERRA_TERRAIN_ORIGIN: http://srtm:8080
-  glo90-gw:
-    <<: *builder
-    depends_on: [glo90]
-    volumes: ["${GLO90_DIR:?}:/db:ro"]
-    environment:
-      TERRA_TERRAIN_SNAPSHOT: /db/globe
-      TERRA_TERRAIN_ORIGIN: http://glo90:8080
-  ps-pack:
-    <<: *builder
-    volumes: ["${PS_PACK:?}:/imagery:ro"]
-    environment:
-      TERRA_IMAGERY_DIR: /imagery
+      TERRA_TERRAIN_ORIGIN: http://native:8080
+      TERRA_GATEWAY_REGISTRY: /registry/datasets.json
     networks:
       data: {}
       edge:
         aliases: ["${GATEWAY_ALIAS:?}-ps"]
-  blue-pack:
-    <<: *builder
-    volumes: ["${BLUE_PACK:?}:/imagery:ro"]
-    environment:
-      TERRA_IMAGERY_DIR: /imagery
   demo:
     <<: *readonly
     mem_limit: 384m
     image: ${DEMO_GATEWAY_IMAGE:?}
-    depends_on: [srtm-gw, glo90-gw, blue-pack, ps-pack]
+    depends_on: [datasets]
     networks:
       data: {}
       edge:
@@ -73,11 +52,14 @@ services:
     volumes: ["${SITE_DIR:?}:/srv/site:ro"]
     environment:
       SITE_ROOT: /srv/site
-      TERRA_TERRAIN_ORIGIN: http://srtm-gw:8080
+      TERRA_TERRAIN_ORIGIN: http://${GATEWAY_ALIAS:?}-ps:8080
+      TERRA_SRTM_PREVIOUS_REVISION: ${TERRA_SRTM_PREVIOUS_REVISION:-}
+      TERRA_GLO90_PREVIOUS_REVISION: ${TERRA_GLO90_PREVIOUS_REVISION:-}
+      TERRA_BLUE_MARBLE_PREVIOUS_REVISION: ${TERRA_BLUE_MARBLE_PREVIOUS_REVISION:-}
       TERRA_SRTM_REVISION: ${TERRA_SRTM_REVISION:?}
-      TERRA_GLO90_ORIGIN: http://glo90-gw:8080
+      TERRA_GLO90_ORIGIN: http://${GATEWAY_ALIAS:?}-ps:8080
       TERRA_GLO90_REVISION: ${TERRA_GLO90_REVISION:?}
-      TERRA_IMAGERY_ORIGIN: http://blue-pack:8080
+      TERRA_IMAGERY_ORIGIN: http://${GATEWAY_ALIAS:?}-ps:8080
       TERRA_BLUE_MARBLE_REVISION: ${TERRA_BLUE_MARBLE_REVISION:?}
       TERRA_IMAGERY_DISK_MIB_BLUE_MARBLE: "0"
       TERRA_IMAGERY_PUBLIC_ORIGIN: ${TERRA_IMAGERY_PUBLIC_ORIGIN:?}

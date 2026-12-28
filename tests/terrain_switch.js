@@ -17,7 +17,7 @@ const data = {glo90:'globe-9b03ea07f5f005f9', srtm:'globe-57549e79cf5a5cc4',
 const id = 'a'.repeat(32)
 const datasetId = 'job-' + '6'.repeat(32)
 const mine = '?terrain=mine&job=' + id + '&part=0'
-const ready = {datasetId, publicationId:datasetId.slice(4), revision:'revision', tileIds:['N39E116','N31E121'], publicationStatus:'ready',
+const ready = {datasetId, publicationId:datasetId.slice(4), revision:'globe-feedface12345678', tileIds:['N39E116','N31E121'], publicationStatus:'ready',
   manifestPath:'/terra/v1/datasets/' + datasetId + '/manifest'}
 const job = {id, mode:'globe', status:'succeeded', artifactStatus:'ready', parts:[ready]}
 const preview = 'bj-glo90-07af3004cabdf400'
@@ -78,7 +78,7 @@ async function open(query = '', state = {other:42}, config = {}) {
         return {abort:noop,promise:Promise.resolve({statusCode:200,data:{
           dataset_id:dataset_id === datasetId ? datasetId : 'globe',
           patch_dim:dataset_id === data.srtm ? 64 : 128,
-          content_revision:correct ? dataset_id : data.srtm,
+          content_revision:correct ? (dataset_id === datasetId ? ready.revision : dataset_id) : data.srtm,
           bootstrap:{url:base+'bootstrap.bin'}, availability:{url:base+'availability.bin'},
           endpoints:{root:base+'roots/{i}/{j}/{k}', detail:base+'patches/{i}/{j}/{k}'}
         }})}
@@ -94,6 +94,8 @@ async function open(query = '', state = {other:42}, config = {}) {
   }
   async function fetch(path,opts) {
     requests.push({path,opts})
+    if (path === '/api/terrain/v1/shares/session')
+      return {ok:!config.status, status:config.status, json:async () => config.grant}
     if (path.startsWith('/terra/v1/imagery/blue-marble/')) return {ok:true}
     if (path.startsWith('/terra/v1/imagery/aerial/')) {
       const source = path.split('/').at(-1)
@@ -375,6 +377,33 @@ test('private previews fail closed on expired, foreign, revoked, malformed and i
     const page = await open(query,undefined,{dual:true,failure:/无效/})
     assert.deepEqual(page.requests,[])
   }
+})
+
+test('read-only Globe sharing never fetches jobs, preserves the camera, and strips the shared view on exit',async () => {
+  const grant = {mode:'globe',part:ready,expiresAt:new Date(Date.now()+60000).toISOString()}
+  const query = '?terrain=shared&view='+ready.publicationId
+  const page = await open(query+'&job='+id+'&part=0',undefined,{dual:true,grant})
+  assert.equal(page.urls[0].cacheMode,'no-store')
+  assert.equal(page.channel,undefined)
+  assert.equal(page.node('layer-tasks').hidden,true)
+  assert.deepEqual(page.requests.map(r=>r.path),['/api/terrain/v1/shares/session'])
+  assert.equal(page.options.manifest.content_revision,ready.revision)
+  await page.choose('blue-marble')
+  assert.equal(page.location.search,query+'&imagery=blue-marble')
+  page.camera.setView(orbit)
+  const globe = await page.choose('srtm')
+  assert.equal(globe.location.search,'?terrain=srtm&imagery=blue-marble')
+  assert.deepEqual(globe.camera.getView(),orbit)
+  assert.equal(page.destroyed,true)
+  for (const invalid of [
+    {grant:{...grant,mode:'planar'}}, {grant:{...grant,expiresAt:'2001-02-03'}},
+    {grant:{...grant,part:{...ready,publicationId:id}}}, {status:404}
+  ]) {
+    const denied = await open(query,undefined,{dual:true,...invalid,failure:/分享/})
+    assert.deepEqual(denied.urls,[])
+  }
+  await open(query,undefined,{dual:true,grant,correct:false,failure:/manifest mismatch/})
+  await open(mine,undefined,{dual:true,correct:false,failure:/manifest mismatch/})
 })
 
 test('logout cancels private previews even during wake-up, legitimate sparse terrain misses remain valid', async () => {

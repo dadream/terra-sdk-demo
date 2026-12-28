@@ -222,14 +222,14 @@
     // A simulated S4 request may reach this adapter after its delay expires.
     if (state.destroyed) throw new DOMException('Viewer closed', 'AbortError')
     const task = sdk.transport.browserRequest({...options, url: rewriteLoopbackUrl(options.url),
-      cacheMode: layers?.mine ? 'no-store' : options.cacheMode})
-    if (layers?.mine) {
+      cacheMode: layers?.privateView ? 'no-store' : options.cacheMode})
+    if (layers?.privateView) {
       task.promise.then(response => {
         // Missing private patches are expected outside the selected area.
         // Only the production API's JSON 404 means the publication is gone.
         if ([401,403,410].includes(response.statusCode) || (response.statusCode === 404 &&
             response.header?.['content-type']?.startsWith('application/json')))
-          failLayers(Error('预览授权或发布已失效，请重新打开任务。'))
+          failLayers(Error('预览授权已失效，请重新打开。'))
       }, () => {})
     }
     if (!options.responseType || options.url.endsWith('/bootstrap.bin')) state.manifestRequest = task
@@ -697,7 +697,7 @@
         if (group === 'imagery') return switchImage(id)
         const url = TerraGlobe.urlFor(layers,id,layers.imagery,new URL(window.location.href))
         const view = state.viewer.camera.getView()
-        const previous = layers.mine ? null : layers.name
+        const previous = layers.privateView ? null : layers.name
         window.history.replaceState({...window.history.state, terraTerrainSwitch:{view, orbitView, previous}}, '', url)
         destroy()
         window.location.reload()
@@ -769,7 +769,7 @@
       ? number(hit.longitudeDegrees, 6) + '°, ' + number(hit.latitudeDegrees, 6) + '°'
       : 'X ' + number(hit.x, 2) + ', Y ' + number(hit.y, 2))
     elements.groundPick.textContent = hit ? label + ' · ' + point + ' · ' + number(hit.heightMeters, 1) + ' m' : label
-    if (layers?.mine && hit && !layers.tiles.includes(TerraGrid.tile(hit.longitudeDegrees,hit.latitudeDegrees)))
+    if (layers?.privateView && hit && !layers.tiles.includes(TerraGrid.tile(hit.longitudeDegrees,hit.latitudeDegrees)))
       elements.groundPick.textContent = point + ' · ' + text('demo.layers.outside')
     elements.groundPick.hidden = false
   }
@@ -1039,7 +1039,7 @@
     state.destroyed = true
     state.lifetime.abort()
     state.controls?.close()
-    if (layers?.mine) {
+    if (layers?.privateView) {
       canvas.hidden = true
       state.groundHit = layers.initial = layers.tiles = layers.revision = layers.dataset = null
       elements.groundPick.hidden = elements.debug.hidden = true
@@ -1097,7 +1097,7 @@
 
   async function main() {
     installCanvasAdapter()
-    if (isGlobe && parameters.get('terrain') === 'mine' && !layers)
+    if (isGlobe && ['mine','shared'].includes(parameters.get('terrain')) && !layers)
       throw Error('个人成果需要通过已启用生产服务的 Globe 入口打开。')
     setupBeijing()
     const transfer = state.transfer = takeTerrainSwitch()
@@ -1121,7 +1121,7 @@
     if (beijing && !/^bj-glo90-[0-9a-f]{16}$/.test(previewId)) throw Error(text('demo.beijing.unavailable'))
     const cacheMode = new Map([['cold', 'reload'], ['revalidate', 'no-cache'],
       ['disabled', 'no-store']]).get(parameters.get('cache')) || 'default'
-    if (layers?.mine) await TerraGlobe.prepare(layers,state.lifetime.signal,failLayers)
+    if (layers?.privateView) await TerraGlobe.prepare(layers,state.lifetime.signal,failLayers)
     if (state.destroyed) return
     const dataset = layers?.dataset || (beijing ? previewId : isGlobe ? 'globe' : 'ps-1k')
     const manifestPath = '/terra/v1/datasets/' + dataset + '/manifest'
@@ -1215,7 +1215,10 @@
     if (state.destroyed) return
     showError(error)
     const back = document.createElement('a')
-    if (layers.mine) {
+    if (layers.shared) {
+      back.href = '/demo/globe/'
+      back.textContent = text('demo.layers.title')
+    } else if (layers.privateView) {
       back.href = TerraGlobe.jobs
       back.textContent = text('demo.layers.jobs')
     } else {
@@ -1228,22 +1231,22 @@
     retry.type = 'button'
     retry.textContent = text('demo.layers.retry')
     function go(url) {
-      if (state.transfer && !layers.mine)
+      if (state.transfer && !layers.privateView)
         window.history.replaceState({...window.history.state,terraTerrainSwitch:state.transfer}, '', url)
       else window.history.replaceState(window.history.state, '', url)
       window.location.reload()
     }
     retry.onclick = () => go(window.location.href)
-    if (!layers.mine) back.onclick = event => { event.preventDefault(); go(back.href) }
+    if (!layers.privateView) back.onclick = event => { event.preventDefault(); go(back.href) }
     elements.error.append(retry,back)
     destroy()
   }
 
-  if (layers?.mine) window.addEventListener('pageshow', event => {
+  if (layers?.privateView) window.addEventListener('pageshow', event => {
     if (event.persisted) window.location.reload()
   })
   window.addEventListener('pagehide', event => {
-    if (event.persisted && !layers?.mine) visibilityChanged(event)
+    if (event.persisted && !layers?.privateView) visibilityChanged(event)
     else destroy()
   }, {signal: state.lifetime.signal})
   window.addEventListener('pageshow', visibilityChanged, {signal: state.lifetime.signal})

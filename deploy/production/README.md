@@ -13,7 +13,7 @@
 ssh -o ExitOnForwardFailure=yes -N -L 127.0.0.1:18769:127.0.0.1:18769 cloud-bj
 ```
 
-首次注册提供唯一用户名和 12–128 字符的密码，邮箱和电话可留空。登录后可提交任务、退出、再次登录查看任务。请保管密码，试用版没有密码重置。选择“北京四幅”可对比球面与平面，依次提交。下载包可独立校验。查看地形使用同源私有服务。任务链接和数据集链接不能替代会话。
+首次注册提供唯一用户名和 12–128 字符的密码，邮箱和电话可留空。登录后可提交任务、退出、再次登录查看任务。请保管密码，试用版没有密码重置。选择“北京四幅”可对比球面与平面，依次提交。下载包可独立校验。查看地形使用同源私有服务。任务链接和数据集链接不能替代会话。限时分享可用专用链接换取只读会话，接收方也需要同一安全入口。详见[个人分享和部署记录](../../docs/MULTI_DATASETS.md)。
 
 截至部署时，原站域名 ACME 验证未通过，公网登录尚未开放。HTTPS 可用后，复核证书链、主机名、`PUBLIC_ORIGIN`、登录 Cookie 及任务隔离，再对外发布正式入口。不得将公网反代指向回环端口或信任请求方自行提供的协议头。
 
@@ -32,7 +32,9 @@ npm test
 python3 -B -m unittest discover -s production -p 'test*.py' -v
 ```
 
-## 部署与升级
+## 区域系统基础安装
+
+下列 `activate_site.sh` 为初装单站流程。现行 49 只使用[联合切换](../globe/README.md)，避免覆盖 Globe 路由。
 
 当前根目录为 `/home/ubuntu/terra-production/demo`。每次准备独立的发行目录，包含本站 `production/`、`deploy/production/` 和生成的 `site/`。49 的服务以 UID 1000 运行，API 使用 Node 22.19.0 自带 SQLite，执行器使用宿主 Python 3.12，调用固定容器镜像。服务单元适用于当前主机的 ubuntu 用户，该用户已有非交互 Docker 管理权限。保护用户、应用目录和 systemd 配置。禁止将 Docker socket 或管理权限交给 HTTP 进程。
 
@@ -42,13 +44,15 @@ python3 -B -m unittest discover -s production -p 'test*.py' -v
 | `state/jobs.sqlite` | 用户、派生密码、会话摘要、冻结选区、任务、分区与发布状态。备份用 SQLite 在线备份或停写后连同 WAL 完整备份 |
 | `metadata/` | Builder 管理的版本目录及按版本导出的只读快照，API 只挂载当前导出 |
 | `cache/headers.sqlite` | 入队后实际生产时才更新，由 Builder 独占管理 |
-| `artifacts/<job>/` | 每次任务的输入、各分区完整生产目录和 ZIP。API 只读，服务只读挂载自己的分区 |
+| `artifacts/<job>/` | 每次任务的输入、各分区完整生产目录和 ZIP。API 和个人地形服务只读挂载，个人服务仅装载已登记的分区 |
+| `registry/terrain/`、`registry/imagery/` | 执行器原子更新，两个只读服务分别挂载 |
+| `imagery/` | 由维护者导入的私有只读合包，按任务和分区关联 |
 | `logs/` | 内部构建与校验日志，保留 7 天 |
 | `backups/` | 站点及边缘配置的切换前副本 |
 
 运行配置放在上述根目录，权限 0600，不进入站点目录或 Git。创建 `state`、`cache`、`metadata`、`artifacts`、`logs`、`backups` 等 0700 持久目录。
 
-- `runtime.conf` 设置 `TERRAIN_ROOT`、`BUILDER_IMAGE`、`SERVER_IMAGE`。镜像取自 Builder 的 builder 和 server 目标，使用 `docker image inspect --format '{{.Id}}'` 获取完整 `sha256:` 镜像 ID。此次沿用 49 已核验的 128 原生二进制，离线叠加 Builder 生产脚本、profiles 与清单核验脚本。服务镜像沿用北京预览版本。
+- `runtime.conf` 设置 `TERRAIN_ROOT`、`BUILDER_IMAGE`。生产镜像取自 Builder 的 builder 目标，使用 `docker image inspect --format '{{.Id}}'` 获取完整 `sha256:` 镜像 ID。此次沿用 49 已核验的 128 原生二进制，离线叠加 Builder 生产脚本、profiles 与清单核验脚本。多库读服务使用[独立编排](private.yaml)，按[公私服务手册](../globe/README.md)启用。
 - `edge.env` 设置 `TERRAIN_ROOT`、`CATALOG_PATH`、`PUBLIC_ORIGIN` 和 `EDGE_HOST`。目录使用绝对路径。公网来源填写完整 HTTPS Origin，回环代理的 `EDGE_HOST` 使用旧站 HTTP 虚拟主机名称。只对外提供 Caddy 既有的 80 与 443 端口。内部网络和别名是受信任的部署边界，不允许不受信任的容器接入。
 - 在 Builder 容器执行 `terrain catalog refresh --catalog /metadata --input /inventory` 导入已通过核验的官方 TXT、JSONL 及 report.json。首次导入自动激活。后续更新审核增删改后，用 `terrain catalog activate --catalog /metadata --version <版本>` 和 `terrain catalog export --catalog /metadata --output /metadata/export-<版本>` 导出全新快照。修改 `CATALOG_PATH` 后重建 API。此操作不预热文件头，不改已入队清单。源发生漂移需刷新并重新选区。
 - 更新前查队列，等待生产结束后再切换执行器。中断的运行任务会在重启后回收原容器并标记失败，允许手动重试。已排队的继续按序运行。账户、任务、成果和缓存独立于前端发布。
@@ -72,7 +76,7 @@ bash deploy/production/activate_site.sh "$PWD/site"
 
 ## 运行边界
 
-每人同时最多 1 个排队或运行任务，每小时最多 12 个，全站等待队列上限 20。每次使用 1 个 Builder 进程，1.5 CPU、1400 MiB，30 分钟超时，磁盘剩余空间低于 4 GiB 时停止接续生产。校验时容器断网。预览最多 2 个，每个 0.6 CPU、240 MiB，无公网监听。空闲 10 分钟休眠，24 小时后拒绝新的成果访问并回收文件。历史任务仍在个人列表。
+每人同时最多 1 个排队或运行任务，每小时最多 12 个，全站等待队列上限 20。每次使用 1 个 Builder 进程，1.5 CPU、1400 MiB，30 分钟超时，磁盘剩余空间低于 4 GiB 时停止接续生产。校验时容器断网。个人地形、影像各一实例，无公网监听。最多分别驻留 5 个地形库和 4 个合包，地形空闲 10 分钟关闭句柄。24 小时后拒绝新的成果访问并回收文件。历史任务仍在个人列表。
 
 ```bash
 sudo -n systemctl show terra-regional-worker.service -p ActiveState -p NRestarts

@@ -14,12 +14,16 @@ import subprocess
 import threading
 import time
 import traceback
+from urllib.error import HTTPError
 from urllib.request import build_opener, ProxyHandler
 from zipfile import ZipFile, ZIP_STORED
 
 ROOT = Path(os.environ.get("TERRAIN_ROOT", "/srv/terra-production")).resolve()
 DB = ROOT / "state/jobs.sqlite"
 ARTIFACTS = ROOT / "artifacts"
+TERRAIN_REGISTRY = ROOT / "registry/terrain"
+IMAGERY_REGISTRY = ROOT / "registry/imagery"
+IMAGERY = ROOT / "imagery"
 LABEL = "io.terra.regional"
 TIMEOUT = 1800
 ID = re.compile("[0-9a-f]{32}")
@@ -82,6 +86,8 @@ def inputs(path, rows):
 
 
 def claim(db):
+    if not db.execute("SELECT 1 FROM jobs WHERE status='queued' LIMIT 1").fetchone():
+        return None
     with transaction(db):
         if db.execute("SELECT 1 FROM jobs WHERE started IS NOT NULL AND finished IS NULL").fetchone():
             return None
@@ -223,7 +229,7 @@ def build(db, row):
         at = clock()
         for i, part in enumerate(meta["parts"]):
             db.execute("UPDATE parts SET revision=? WHERE job=? AND ordinal=?", (part["revision"], job, i))
-        db.execute("UPDATE parts SET pub=?,state='starting',touched=? WHERE job=? AND ordinal=0",
+        db.execute("UPDATE parts SET pub=?,state='sleeping',touched=? WHERE job=? AND ordinal=0",
                    (secrets.token_hex(16), at, job))
         db.execute("UPDATE jobs SET finished=?,expires=?,sha256=?,bytes=? WHERE id=?",
                    (at, at + KEEP, checksum, archive.stat().st_size, job))
@@ -273,18 +279,23 @@ def verify_service(address, dataset, directory, planar):
     prefix = "http://" + address + ":8080/terra/v1/datasets/" + dataset + "/"
 
     def fetch(path):
-        with opener.open(prefix + path, timeout=4) as response:
+        with opener.open(prefix + path, timeout=15) as response:
             return response.read()
 
-    for attempt in range(20):
+    deadline = time.monotonic() + 15
+    for attempt in range(4):
         try:
             manifest = json.loads(fetch("manifest"))
             break
-        except OSError:
-            if attempt == 19:
+        except OSError as error:
+            if (isinstance(error, HTTPError) and 400 <= error.code < 500 or
+                    attempt == 3 or time.monotonic() >= deadline):
                 raise
             time.sleep(0.3)
     report = json.loads((directory / "report.json").read_text())
+    require(manifest.get("content_revision") == report["content_revision"], "incorrect preview revision")
+    require(fetch("availability.bin") == next(directory.glob("*.availability.json")).read_bytes(),
+            "availability mismatch")
     transform = manifest["transform"]
     require(manifest["dataset_id"] == dataset and manifest["patch_dim"] == report["patch_dim"]
             and transform["kind"] == ("planar" if planar else "cylindrical")
@@ -296,6 +307,7 @@ def verify_service(address, dataset, directory, planar):
                 fetch("textures/relief") == (directory / "relief.png").read_bytes(), "preview relief mismatch")
     # Compare representative native responses to Builder's verified bootstrap, byte for byte.
     pack = next(directory.glob("*.bootstrap.bin")).read_bytes()
+    require(fetch("bootstrap.bin") == pack, "preview bootstrap mismatch")
     require(pack[:4] == b"TBT1", "invalid bootstrap")
     offset, seen = 8, set()
     for _ in range(struct.unpack_from("<I", pack, 4)[0]):
@@ -309,12 +321,14 @@ def verify_service(address, dataset, directory, planar):
     require(1 in seen and (2 in seen or not report["availability"]["detail_patch_count"]), "preview incomplete")
 
 
-def start_preview(row):
+def register_terrain(row):
+    """Only verified outputs can acquire an internal route. The API owns authorization."""
     pub = row["pub"]
     require(ID.fullmatch(pub) and ID.fullmatch(row["job"]) and 0 <= row["ordinal"] < 4, "invalid part")
     folder = ARTIFACTS / row["job"]
-    directory = folder / ("parts/%02d/output/release" % (row["ordinal"] + 1))
-    require(not directory.is_symlink() and directory.resolve() == directory, "invalid release")
+    relative = Path(row["job"]) / ("parts/%02d/output/release" % (row["ordinal"] + 1))
+    directory = ARTIFACTS / relative
+    require(directory.resolve() == directory and not (folder / "terrain.zip").is_symlink(), "invalid release")
     require(digest(folder / "terrain.zip") == row["sha256"], "archive changed")
     with ZipFile(folder / "terrain.zip") as archive:
         meta = json.loads(archive.read("dataset.json"))
@@ -325,56 +339,86 @@ def start_preview(row):
         checksum, name = line.split()
         require(Path(name).name == name and not (directory / name).is_symlink() and
                 digest(directory / name) == checksum, "invalid file")
-    name = "td-p-" + pub
     dataset = "job-" + pub
     planar = row["mode"] == "planar"
-    args = ["run", "-d", "--name", name, "--label", LABEL + "=p", "--network", "terra_regional",
-            "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--memory=240m",
-            "--pids-limit=48", "--cpus=0.6", "-v", str(directory) + ":/data:ro", os.environ["SERVER_IMAGE"],
-            "--terrain", "/data/terrain", "--dataset-id", dataset, "--bind", "0.0.0.0", "--port", "8080",
-            "--workers", "1", "--max-level", "30", "--prefix-closed"]
-    if planar:
-        args.extend(["--texture-id", "relief", "--texture-kind", "planar-single", "--texture-file",
-                     "/data/relief.png", "--texture-template", "/terra/v1/datasets/" + dataset + "/textures/relief",
-                     "--texture-level-offset", "0", "--texture-max-level", "0"])
-    docker(*args)
-    address = docker("inspect", "--format", "{{.NetworkSettings.Networks.terra_regional.IPAddress}}", name)
-    verify_service(address, dataset, directory, planar)
+    snapshot = "glo90-planar" if planar else "globe"
+    require(re.fullmatch(snapshot + "-[0-9a-f]{16}", row["revision"]), "wrong revision")
+    base = Path("/artifacts") / relative
+    config = (f"terrain={base}/terrain\nsnapshot={base}/{snapshot}\nrevision={row['revision']}\n"
+              + ("texture=relief\n" if planar else "texture=none\n"))
+    path = TERRAIN_REGISTRY / (dataset + ".conf")
+    publish_file(path, config)
+    try:
+        address = docker("inspect", "--format", "{{.NetworkSettings.Networks.terra_regional.IPAddress}}",
+                         "td-terrain")
+        verify_service(address, dataset, directory, planar)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+
+
+def publish_file(path, data):
+    """Replace an entry atomically in a mounted directory, without rewriting unchanged files."""
+    if path.is_file() and not path.is_symlink() and path.read_text() == data:
+        return
+    stage = path.with_suffix(".next")
+    with stage.open("w") as out:
+        out.write(data)
+        out.flush()
+        os.fsync(out.fileno())
+    stage.replace(path)
+
+
+def sync_imagery(rows):
+    # A trusted operator may install a complete, immutable pack for a specific
+    # job part. No source path or layer name comes from a web request.
+    packs = []
+    for row in rows:
+        job, pub = row["job"], row["pub"]
+        require(ID.fullmatch(job) and ID.fullmatch(pub) and 0 <= row["ordinal"] < 4, "invalid part")
+        relative = Path(job) / ("%02d" % (row["ordinal"] + 1))
+        folder = IMAGERY / relative
+        metadata = folder / "imagery.json"
+        if not metadata.is_file():
+            continue
+        try:
+            require(metadata.resolve() == metadata and metadata.stat().st_size < 65536, "invalid imagery path")
+            revision = json.loads(metadata.read_text())["revision"]
+            require(re.fullmatch("img-[0-9a-f]{24}", revision), "invalid pack revision")
+            packs.append(dict(id="job-" + pub, dir=str(Path("/imagery") / relative), revision=revision))
+        except (OSError, ValueError, KeyError, TypeError):
+            print("invalid private imagery metadata for part", row["ordinal"], flush=True)
+    publish_file(IMAGERY_REGISTRY / "datasets.json", json.dumps(dict(imagery=packs), sort_keys=True) + "\n")
 
 
 def reconcile(db, sweep):
     at = clock()
     db.execute("UPDATE parts SET state='expired' WHERE state!='expired' AND job IN "
                "(SELECT id FROM jobs WHERE expires<=?)", (at,))
-    db.execute("UPDATE parts SET state='sleeping' WHERE state='ready' AND touched<=?", (at - 600,))
     rows = db.execute("""SELECT p.*,j.mode,j.sha256 FROM parts p JOIN jobs j ON p.job=j.id
-                         WHERE p.state IN ('starting','ready') AND j.expires>?
-                         ORDER BY p.touched DESC, p.state='starting' DESC, j.seq DESC, p.ordinal""", (at,)).fetchall()
-    for row in rows[2:]:
-        db.execute("UPDATE parts SET state='sleeping' WHERE pub=? AND state IN ('starting','ready')",
-                   (row["pub"],))
-    wanted = {"td-p-" + p["pub"] for p in rows[:2] if p["state"] == "ready"}
-    running = set(wanted)
-    if sweep or any(row["state"] == "starting" for row in rows):
-        running = set(docker("ps", "--filter", "label=" + LABEL + "=p", "--format", "{{.Names}}").splitlines())
-        for unused in owned("p") - (wanted & running):
-            stop("p", unused)
-    for row in rows[:2]:
-        name = "td-p-" + row["pub"]
-        if row["state"] == "ready":
-            if name not in running:
-                db.execute("UPDATE parts SET state='sleeping' WHERE pub=? AND state='ready'", (row["pub"],))
+                         WHERE p.state IN ('starting','ready') AND j.status='succeeded' AND j.expires>?
+                         ORDER BY j.seq,p.ordinal""", (at,)).fetchall()
+    for row in rows:
+        pub = row["pub"]
+        if row["state"] == "ready" and (TERRAIN_REGISTRY / ("job-" + pub + ".conf")).is_file():
             continue
         try:
-            start_preview(row)
-            changed = db.execute("UPDATE parts SET state='ready',touched=? WHERE pub=? AND state='starting'",
-                                 (clock(), row["pub"])).rowcount
-            if not changed:
-                stop("p", name)
+            register_terrain(row)
+            db.execute("""UPDATE parts SET state='ready',touched=? WHERE pub=? AND state='starting'
+                          AND job IN (SELECT id FROM jobs WHERE expires>? AND status='succeeded')""",
+                       (clock(), pub, clock()))
         except Exception:
             traceback.print_exc()
-            stop("p", name)
-            db.execute("UPDATE parts SET state='failed' WHERE pub=? AND state='starting'", (row["pub"],))
+            db.execute("UPDATE parts SET state='failed' WHERE pub=? AND state IN ('starting','ready')", (pub,))
+    # Re-read after starting. A concurrent revoke or expiry always wins.
+    live = db.execute("""SELECT job,ordinal,pub FROM parts JOIN jobs ON job=id
+                         WHERE state='ready' AND status='succeeded' AND expires>? ORDER BY pub""",
+                      (clock(),)).fetchall()
+    wanted = {"job-" + p["pub"] + ".conf" for p in live}
+    for file in TERRAIN_REGISTRY.glob("job-*.conf"):
+        if file.name not in wanted and re.fullmatch(r"job-[a-f0-9]{32}\.conf", file.name):
+            file.unlink(missing_ok=True)
+    sync_imagery(live)
     if not sweep:
         return
     for row in db.execute("""SELECT id FROM jobs WHERE cleaned=0 AND
@@ -385,6 +429,8 @@ def reconcile(db, sweep):
         if folder.exists():
             shutil.rmtree(folder)
         db.execute("UPDATE jobs SET cleaned=1 WHERE id=?", (job,))
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='shares'").fetchone():
+        db.execute("DELETE FROM shares WHERE expires<=?", (at,))
     db.execute("DELETE FROM sessions WHERE expires<=?", (at,))
     db.execute("DELETE FROM selections WHERE created<=? AND NOT EXISTS "
                "(SELECT 1 FROM jobs WHERE selection=selections.id)", (at - KEEP,))
@@ -395,8 +441,9 @@ def reconcile(db, sweep):
 
 def main():
     os.umask(0o077)
-    for key in ("BUILDER_IMAGE", "SERVER_IMAGE"):
-        require(re.fullmatch(r"sha256:[0-9a-f]{64}", os.environ[key]), "expected immutable image identifier")
+    for directory in (TERRAIN_REGISTRY, IMAGERY_REGISTRY, IMAGERY):
+        directory.mkdir(parents=True, exist_ok=True)
+    require(re.fullmatch(r"sha256:[0-9a-f]{64}", os.environ["BUILDER_IMAGE"]), "expected immutable image identifier")
     with (ROOT / "worker.lock").open("a") as lock, contextlib.closing(connect()) as db:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         db.execute("SELECT id FROM jobs LIMIT 1")
@@ -408,7 +455,14 @@ def main():
             active = tuple(db.execute("SELECT pub,state FROM parts WHERE state IN ('starting','ready') ORDER BY pub"))
             sweep = active != last_active or bool(active and clock() >= next_sweep) or clock() >= next_sweep + 30
             last_active = active
-            reconcile(db, sweep)
+            try:
+                reconcile(db, sweep)
+            except Exception:
+                # An unavailable preview service must never restart the active builder.
+                traceback.print_exc()
+                last_active = None
+                time.sleep(3)
+                continue
             if sweep:
                 next_sweep = clock() + 30
             time.sleep(2)

@@ -132,6 +132,10 @@ def probe(host, port, origin, folder, release, *, providers=False, edge=False):
     read = client(host, port, origin)
     local = (Path(folder)/'site/assets/release.json').read_bytes()
     info = json.loads(local)['globeDatasets']
+    catalog = json.loads(read('/api/datasets/v1/catalog')[0])
+    check([t['revision'] for t in catalog['terrain']] == [info['srtm'],info['glo90']]
+          and catalog['imagery'][0]['revision'] == info['blueMarble']
+          and 'job-' not in json.dumps(catalog), 'Wrong public registry')
     html = read('/demo/globe/')[0]
     check(all(value.encode() in html for value in info.values()) and b'bing-aerial' in html and
           b'esri-world-imagery' in html, 'Wrong Globe release or providers')

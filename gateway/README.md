@@ -2,6 +2,8 @@
 
 这里维护静态产品页的同源入口和可选影像服务。地形清单、索引与浅层包由独立的地形服务提供。本进程只转发固定的地形路径，既不挂载地形库，也不编译 SDK。
 
+双地形模式通过 `GET /api/datasets/v1/catalog` 提供公共球面来源和图源配置，不包含个人任务。可选上一版修订和多库部署参见[部署手册](../deploy/globe/README.md)。私有地形及影像请求由边缘在通用影像匹配之前转给区域 API，不能直接映射到公共网关。
+
 ## 本地运行
 
 先从仓库根目录构建静态站点，再进入本目录运行。需要 Node.js 22.15 或更新版本，无需安装 npm 依赖。
@@ -40,7 +42,7 @@ SITE_ROOT="$PWD/../dist/site" HOST=127.0.0.1 PORT=18766 \
 | `TERRA_UPSTREAM_ORIGIN` | 工作站单上游模式，仅供本机 HTTP 回环访问。与下列直连图源独立 |
 | `SITE_ROOT` | 可选的静态站点目录，留空时只提供 API |
 | `TERRA_TERRAIN_ORIGIN` | 地形网关或基础服务的 HTTP origin，默认 `http://terrain-gateway:8080` |
-| `TERRA_SRTM_REVISION`、`TERRA_GLO90_REVISION`、`TERRA_GLO90_ORIGIN` | 双地形部署时三项一起填写。两个不同的 16 位小写十六进制修订，SRTM 使用原地形上游和 `globe` 别名，GLO-90 使用另一只读快照服务。分别校验 64、128 网格和实际修订，拒绝未知版本 |
+| `TERRA_SRTM_REVISION`、`TERRA_GLO90_REVISION`、`TERRA_GLO90_ORIGIN` | 双地形部署时三项一起填写。多库服务可复用同一上游，内容修订必须不同。两个不同的 16 位小写十六进制修订，SRTM 使用原地形上游和 `globe` 别名，GLO-90 使用另一只读快照服务。分别校验 64、128 网格和实际修订，拒绝未知版本 |
 | `TERRA_BLUE_MARBLE_REVISION` | 全球合包修订 `img-<24hex>`。清单、GET 和批流按同一版本取片，兼容无版本别名。固定版本时关闭该图层的逐片磁盘缓存 |
 | `TERRA_IMAGERY_TUNNEL_ORIGIN` | 可选的同机 SSH 隧道入口，仅允许 `http://localhost:<端口>`。必须配置保留实际 Host 的隧道代理，来源头与该入口逐一匹配 |
 | `TERRA_PLANAR_ORIGIN` | 可选的内网 HTTP 服务，提供 ps-1k 地形记录和同源 L0 至 L2 纹理瓦片 |

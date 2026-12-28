@@ -382,4 +382,84 @@ function terrainDemo() {
   catalog()
 }
 
-terrainDemo()
+// A shared view never initializes the production form or reads the owner's
+// account and jobs. The one-hour link is exchanged only in a POST body.
+async function sharedView(fragment, expected) {
+  const here = window.location
+  const path = '/shares/session'
+  if (fragment) window.history.replaceState(null,'',here.pathname)
+  document.querySelector('main').hidden = document.querySelector('.account').hidden = true
+  document.querySelector('.jobs-link').hidden = true
+  $('shared').hidden = false
+  const status = message => { $('shared-status').textContent = message }
+  const life = new AbortController()
+  const preview = TerraPreview.create(TerraGrid)
+  let timer, poll, version
+  function close() {
+    life.abort()
+    clearTimeout(poll)
+    clearTimeout(timer)
+    preview.close()
+  }
+  function fail() {
+    if (life.signal.aborted) return
+    close()
+    status('分享已失效或暂不可用，请确认使用安全入口和最新链接。')
+  }
+  window.addEventListener('pagehide', close, {once:true})
+  window.addEventListener('pageshow', event => { if (event.persisted) here.reload() })
+  $('preview').addEventListener('close', () => {
+    if (life.signal.aborted) return
+    close()
+    status('预览已关闭。可在分享有效期内刷新页面重新打开。')
+  })
+  try {
+    if (!window.isSecureContext) throw Error()
+    let token = fragment.slice('#share='.length)
+    if (fragment ? !/^[0-9a-f]{64}$/.test(token) : !/^[0-9a-f]{32}$/.test(expected)) throw Error()
+    status('正在验证分享链接…')
+    const read = () => call(path,'GET',undefined,{signal:life.signal})
+    let view = fragment ? await call(path,'POST',{token},{signal:life.signal}) : await read()
+    token = fragment = ''
+    const pub = view.part.publicationId
+    if (life.signal.aborted || !/^[0-9a-f]{32}$/.test(pub) || (expected && pub !== expected)) throw Error()
+    if (view.mode === 'globe' && document.body.dataset.globeDemo === 'true') {
+      here.replace('/demo/globe/?terrain=shared&view='+pub+'&imagery=none')
+      return
+    }
+    window.history.replaceState(null,'',here.pathname+'?shared='+pub)
+    const ends = Date.parse(view.expiresAt)
+    if (!Number.isFinite(ends) || ends <= Date.now()) throw Error()
+    timer = setTimeout(fail,ends-Date.now())
+    status('正在加载分享的地形…')
+    for (let n=0; n<30 && view.part.publicationStatus === 'starting'; n++) {
+      await new Promise(resolve => { poll = setTimeout(resolve,1500) })
+      view = await read()
+      if (view.part.publicationId !== pub) throw Error()
+    }
+    if (life.signal.aborted || view.part.publicationStatus !== 'ready') throw Error()
+    version = view.part.revision
+    document.addEventListener('visibilitychange', async () => {
+      if (document.hidden) return
+      try {
+        const {part} = await read()
+        if (part.publicationId !== pub || part.revision !== version || part.publicationStatus !== 'ready') fail()
+      } catch { fail() }
+    }, {signal:life.signal})
+    status('只读预览，有效至 '+new Date(ends).toLocaleString('zh-CN')+'。')
+    $('preview').querySelector('.close').onclick = () => $('preview').close()
+    await preview.open({mode:view.mode,shared:true},view.part)
+  } catch { fail() }
+}
+
+window.addEventListener('hashchange', () => {
+  if (window.location.hash.startsWith('#share=')) window.location.reload()
+})
+function enter() {
+  const fragment = window.location?.hash || ''
+  const shared = new URLSearchParams(window.location?.search).get('shared')
+  if (fragment.startsWith('#share=')) return sharedView(fragment,null)
+  if (shared !== null) return sharedView('',shared)
+  terrainDemo()
+}
+enter()

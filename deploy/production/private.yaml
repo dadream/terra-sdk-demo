@@ -1,0 +1,39 @@
+name: terra-private
+x-private: &private
+  user: "1000:1000"
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [regional]
+  pids_limit: 64
+services:
+  td-terrain:
+    <<: *private
+    container_name: td-terrain
+    image: ${TERRAIN_IMAGE:?}
+    command: [
+      --registry, /registry, --max-open, "5", --idle-seconds, "600",
+      --bind, 0.0.0.0, --port, "8080", --workers, "2",
+      --timeout-ms, "15000", --max-level, "30"]
+    mem_limit: 384m
+    cpus: 1
+    volumes:
+      - ${TERRAIN_ROOT:?}/registry/terrain:/registry:ro
+      - ${TERRAIN_ROOT:?}/artifacts:/artifacts:ro
+  td-imagery:
+    <<: *private
+    container_name: td-imagery
+    image: ${PACK_GATEWAY_IMAGE:?}
+    mem_limit: 192m
+    cpus: 0.6
+    volumes:
+      - ${TERRAIN_ROOT:?}/registry/imagery:/registry:ro
+      - ${TERRAIN_ROOT:?}/imagery:/imagery:ro
+    environment:
+      TERRA_GATEWAY_REGISTRY: /registry/datasets.json
+      TERRA_GATEWAY_PRIVATE: "1"
+networks:
+  regional:
+    external: true
+    name: terra_regional

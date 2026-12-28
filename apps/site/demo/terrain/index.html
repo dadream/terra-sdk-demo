@@ -105,7 +105,7 @@
           <button id="refresh" disabled>刷新</button>
         </div>
       </div>
-      <p class="small">所有用户按入队顺序逐个生产。关闭页面后任务继续运行。</p>
+      <p class="small">所有用户按入队顺序逐个生产。关闭页面后任务继续运行。成果默认私有，可按分区创建限时只读分享。</p>
       <p id="job-status" role="status"></p>
       <div id="list"></div>
       <div id="pages" class="controls" hidden>
@@ -135,10 +135,27 @@
   <dialog id="review" aria-labelledby="review-title">
     <div class="row"><h2 id="review-title">确认生产</h2><button class="close" aria-label="关闭">×</button></div>
     <p id="review-detail"></p>
-    <p class="small">成果仅本人可查看和下载，保留 24 小时。预览空闲 10 分钟后休眠，可在有效期内唤醒。</p>
+    <p class="small">成果保留 24 小时。仅本人可下载 ZIP。预览按需启动，分享链接最长有效 1 小时，可提前撤销。</p>
     <p id="review-status" role="alert"></p>
     <button id="confirm" class="primary">确认加入队列</button>
   </dialog>
+  <dialog id="share" aria-labelledby="share-title">
+    <div class="row">
+      <h2 id="share-title">限时分享预览</h2>
+      <button class="close" aria-label="关闭分享">×</button>
+    </div>
+    <p id="share-info" class="small"></p>
+    <p class="small">持有链接的人无需登录即可查看此分区，不能下载 ZIP 或管理任务。请仅发送给可信的人。</p>
+    <p id="share-tunnel" class="small" hidden>接收者也需先建立到同一服务器的本地安全隧道。</p>
+    <input id="share-link" aria-label="限时分享链接" readonly autocomplete="off" spellcheck="false">
+    <button id="share-copy" class="primary">复制链接</button>
+    <p id="share-status" role="status" class="small"></p>
+  </dialog>
+  <section id="shared" hidden aria-label="只读预览">
+    <h1>分享的地形</h1>
+    <p id="shared-status" role="status"></p>
+    <a class="download" href="/demo/terrain/">进入地形生产</a>
+  </section>
   <dialog id="preview" aria-labelledby="preview-title">
     <div class="row">
       <h2 id="preview-title">查看地形</h2>

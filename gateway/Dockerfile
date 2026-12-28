@@ -3,6 +3,7 @@ FROM ${NODE_IMAGE}
 WORKDIR /app
 COPY *.js ./
 COPY lib/ ./lib/
+RUN chmod -R a+rX /app
 USER 1000:1000
 EXPOSE 8080
 ENTRYPOINT ["node", "server.js"]

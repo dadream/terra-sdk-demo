@@ -1,5 +1,5 @@
     # BEGIN terra-production
-    @production path /api/terrain/v1/* /terra/v1/datasets/job-*
+    @production path /api/terrain/v1/* /terra/v1/datasets/job-* /terra/v1/imagery/job-*
     handle @production {
         request_body {
             max_size 8KB

@@ -1,0 +1,6 @@
+# Optional overlay. Retained releases must use immutable, separate paths.
+services:
+  native:
+    volumes: ["${PREVIOUS_ROOT:?}:/previous:ro"]
+  datasets:
+    volumes: ["${PREVIOUS_ROOT:?}:/previous:ro"]

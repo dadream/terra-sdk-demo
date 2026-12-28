@@ -160,6 +160,7 @@
     'demo.layers.glo90': ['全球 GLO-90', 'Global GLO-90'],
     'demo.layers.srtm': ['全国 SRTM', 'China SRTM'],
     'demo.layers.mine': ['我的地形 · 分区', 'My terrain · Part'],
+    'demo.layers.shared': ['分享的地形 · 只读', 'Shared terrain · Read only'],
     'demo.layers.none': ['无', 'None'],
     'demo.layers.blue': ['Blue Marble', 'Blue Marble'],
     'demo.layers.tdtC': ['天地图 · 经纬度', 'Tianditu · 4490'],

@@ -13,10 +13,12 @@ const TerraGlobe = (() => {
 
   function select(data, params) {
     const value = params.get('terrain')
-    const mine = value === 'mine'
-    const name = mine ? value : value === '1' ? 'srtm' : terrain.find(([id]) => id === value)?.[0] || 'glo90'
-    const fallback = mine || value === '1' ? 'none' : 'blue-marble'
-    return {name, mine, dataset: data[name], patchDim: name === 'srtm' ? 64 : 128,
+    const mine = value === 'mine', shared = value === 'shared'
+    const privateView = mine || shared
+    const name = privateView ? value : value === '1' ? 'srtm' : terrain.find(([id]) => id === value)?.[0] || 'glo90'
+    const fallback = privateView || value === '1' ? 'none' : 'blue-marble'
+    return {name, privateView, shared, view: shared ? params.get('view') : null,
+      dataset: data[name], patchDim: name === 'srtm' ? 64 : 128,
       blue: data.blueMarble, imagery: imagery.find(([id]) => id === params.get('imagery'))?.[0] || fallback,
       job: mine ? params.get('job') : null, part: mine ? params.get('part') : null}
   }
@@ -31,6 +33,7 @@ const TerraGlobe = (() => {
       url.searchParams.set('job', selection.job)
       url.searchParams.set('part', selection.part)
     }
+    if (name === 'shared') url.searchParams.set('view', selection.view)
     url.searchParams.set('imagery', image)
     return url
   }
@@ -45,12 +48,14 @@ const TerraGlobe = (() => {
   }
 
   function checkManifest(selection, manifest) {
-    const {dataset, mine, patchDim} = selection
+    const {dataset, privateView, patchDim} = selection
     const base = '/terra/v1/datasets/' + dataset + '/'
-    if (manifest.dataset_id !== (mine ? dataset : 'globe') || manifest.patch_dim !== patchDim ||
+    const revision = privateView ? selection.revision : dataset
+    if (manifest.dataset_id !== (privateView ? dataset : 'globe') || manifest.patch_dim !== patchDim ||
         manifest.endpoints?.root !== base + 'roots/{i}/{j}/{k}' ||
         manifest.endpoints?.detail !== base + 'patches/{i}/{j}/{k}' ||
-        (!mine && (manifest.content_revision !== dataset || manifest.bootstrap?.url !== base + 'bootstrap.bin' ||
+        ((!privateView || selection.shared || manifest.content_revision !== undefined || manifest.bootstrap) &&
+          (manifest.content_revision !== revision || manifest.bootstrap?.url !== base + 'bootstrap.bin' ||
           manifest.availability?.url !== base + 'availability.bin')))
       throw Error('Terrain manifest mismatch · ' + selection.name)
   }
@@ -71,6 +76,17 @@ const TerraGlobe = (() => {
   }
 
   async function readPart(selection, signal, wake) {
+    if (selection.shared) {
+      if (!/^[0-9a-f]{32}$/.test(selection.view)) throw Error('分享地址无效。')
+      const response = await fetch('/api/terrain/v1/shares/session',{credentials:'same-origin',mode:'same-origin',
+        cache:'no-store',referrerPolicy:'no-referrer',redirect:'error',signal})
+      if (!response.ok) throw Error('分享不可用，请重新打开有效的分享链接。')
+      const {mode,part,expiresAt} = await response.json()
+      if (mode !== 'globe' || part?.publicationId !== selection.view ||
+          !['starting','ready'].includes(part.publicationStatus) || !(Date.parse(expiresAt) > Date.now()))
+        throw Error('分享已失效或发生变化，请重新打开分享链接。')
+      return {...part,expiresAt}
+    }
     const {job:id, part:index} = selection
     if (!/^[0-9a-f]{32}$/.test(id) || !/^[0-3]$/.test(index)) throw Error('任务或分区编号无效。')
     const path = '/api/terrain/v1/jobs/' + id + (wake ? '/publications' : '')
@@ -81,7 +97,7 @@ const TerraGlobe = (() => {
     const response = await fetch(path, options)
     if (response.status === 401) throw Error('请先登录，然后从我的任务打开地形。')
     if ([403,404].includes(response.status)) throw Error('任务不存在或当前账号无权查看。')
-    if (response.status === 409) throw Error('发布状态已变化，请返回我的任务。')
+    if (response.status === 409) throw Error('预览状态已变化，请返回我的任务。')
     if (!response.ok) throw Error('任务服务不可用（HTTP ' + response.status + '）。')
     const {job} = await response.json()
     if (job?.id !== id || job.mode !== 'globe' || job.status !== 'succeeded')
@@ -91,9 +107,9 @@ const TerraGlobe = (() => {
     if (job.artifactStatus === 'expired' || part.publicationStatus === 'expired' || Date.parse(job.expiresAt) <= Date.now())
       throw Error('成果已过期，请重新生产。')
     if (job.artifactStatus !== 'ready') throw Error('成果仍在整理，请稍后重试。')
-    const reasons = {revoked:'已撤销', failed:'发布失败', unpublished:'未发布'}
+    const reasons = {revoked:'已撤销', failed:'加载失败', unpublished:'未启用预览'}
     if (!['ready','starting','sleeping'].includes(part.publicationStatus))
-      throw Error('分区' + (reasons[part.publicationStatus] || '不可用') + '，请返回我的任务重新发布。')
+      throw Error('分区' + (reasons[part.publicationStatus] || '不可用') + '，请返回我的任务重新启用预览。')
     return {...part, expiresAt:job.expiresAt}
   }
 
@@ -103,21 +119,21 @@ const TerraGlobe = (() => {
     // Reach ready within one bounded window including network time. A revoked
     // publication is never recreated by following a previously shared URL.
     const signal = AbortSignal.any([lifetime, AbortSignal.timeout(60000)])
-    if (window.BroadcastChannel) {
+    if (window.BroadcastChannel && !selection.shared) {
       const channel = new BroadcastChannel('terra-terrain-session')
       channel.onmessage = () => onInvalid(Error('登录状态已变化，请重新打开任务。'))
       lifetime.addEventListener('abort', () => channel.close(), {once:true})
     }
     let part = await readPart(selection, signal)
     const publication = part.publicationId
-    if (!/^[0-9a-f]{32}$/.test(publication)) throw Error('任务发布编号无效。')
+    if (!/^[0-9a-f]{32}$/.test(publication)) throw Error('预览编号无效。')
     if (part.publicationStatus === 'sleeping') part = await readPart(selection, signal, publication)
     while (part.publicationStatus === 'starting') {
       await wait(signal)
       part = await readPart(selection, signal)
     }
     if (part.publicationStatus !== 'ready') throw Error('分区未能唤醒，请返回任务重试。')
-    if (part.datasetId !== 'job-' + publication) throw Error('发布状态已变化，请重新打开任务。')
+    if (part.datasetId !== 'job-' + publication) throw Error('预览状态已变化，请重新打开。')
     TerraPreview.manifestPath(part)
     if (!Array.isArray(part.tileIds) || !part.tileIds.length || part.tileIds.length > 4 ||
         !part.tileIds.every(id => TerraGrid.corner(id))) throw Error('任务分幅无效。')
@@ -127,7 +143,8 @@ const TerraGlobe = (() => {
     selection.initial = TerraPreview.globeView(part.tileIds, TerraGrid)
     const expires = Date.parse(part.expiresAt)
     if (Number.isFinite(expires)) {
-      const timer = setTimeout(() => onInvalid(Error('成果已过期，请重新生产。')), Math.max(0,expires - Date.now()))
+      const timer = setTimeout(() => onInvalid(Error(selection.shared ? '分享已到期。' : '成果已过期，请重新生产。')),
+        Math.max(0,expires - Date.now()))
       lifetime.addEventListener('abort', () => clearTimeout(timer), {once:true})
     }
     document.addEventListener('visibilitychange', async () => {
@@ -135,7 +152,7 @@ const TerraGlobe = (() => {
       try {
         const current = await readPart(selection, AbortSignal.any([lifetime, AbortSignal.timeout(15000)]))
         if (current.publicationStatus !== 'ready' || current.datasetId !== selection.dataset)
-          throw Error('发布状态已变化，请重新打开任务。')
+          throw Error('预览状态已变化，请重新打开。')
       } catch (error) { if (!lifetime.aborted) onInvalid(error) }
     }, {signal:lifetime})
   }
@@ -147,7 +164,7 @@ const TerraGlobe = (() => {
       node.dataset.i18n = key
       node.textContent = text(key)
     }
-    const terrains = selection.mine ? [...terrain,['mine','demo.layers.mine']] : terrain
+    const terrains = selection.privateView ? [...terrain,[selection.name,'demo.layers.'+selection.name]] : terrain
     const group = (name, entries, selected, label) => {
       const field = document.createElement('fieldset'), legend = document.createElement('legend')
       localize(legend,label)
@@ -171,7 +188,7 @@ const TerraGlobe = (() => {
     }
     group('terrain', terrains, selection.name, 'demo.layers.terrain')
     group('imagery', imagery, selection.imagery, 'demo.imagery')
-    if (selection.mine) {
+    if (selection.name === 'mine') {
       $('layer-tasks').href = jobs
       $('layer-tasks').hidden = false
     }
@@ -182,7 +199,7 @@ const TerraGlobe = (() => {
     aside.setAttribute('aria-label',text('demo.layers.title'))
     $('globe-layers').hidden = false
     function refresh() {
-      const source = selection.mine ? selection.revision : selection.dataset
+      const source = selection.privateView ? selection.revision : selection.dataset
       $('layer-revision').textContent = (selection.name === 'srtm' ? 'SRTM' : 'Copernicus DEM GLO-90') +
         ' · ' + selection.patchDim + (source ? '\n' + source : '') +
         (selection.imagery === 'blue-marble' ? '\n' + selection.blue : '')

@@ -34,3 +34,21 @@ CREATE TABLE IF NOT EXISTS parts(
     tiles TEXT NOT NULL, revision TEXT, pub TEXT UNIQUE, state TEXT NOT NULL DEFAULT 'unpublished',
     touched INTEGER, PRIMARY KEY(job,ordinal)
 );
+-- One active share per private preview. Revoking or replacing a link removes
+-- its read-only sessions without affecting the owner's login or download.
+CREATE TABLE IF NOT EXISTS shares(
+    pub TEXT PRIMARY KEY NOT NULL REFERENCES parts(pub) ON DELETE CASCADE,
+    digest TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS share_expiry ON shares(expires);
+CREATE TABLE IF NOT EXISTS share_sessions(
+    digest TEXT PRIMARY KEY, share_digest TEXT NOT NULL REFERENCES shares(digest) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS share_grants ON share_sessions(share_digest);
+-- An older worker or API may still change the part directly during rollback.
+-- A new preview ID must never inherit an old link or its browser grants.
+CREATE TRIGGER IF NOT EXISTS invalidate_part_shares AFTER UPDATE OF pub,state ON parts
+WHEN OLD.pub IS NOT NULL AND (NEW.pub IS NOT OLD.pub OR NEW.state IN ('revoked','expired'))
+BEGIN
+    DELETE FROM shares WHERE pub=OLD.pub;
+END;

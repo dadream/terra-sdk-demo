@@ -106,6 +106,10 @@ dialog form label { display: grid; gap: 7px; margin-top: 12px; }
 dialog input { width: 100%; }
 dialog .primary, #review p, #preview p { margin-top: 14px; }
 #switch { text-align: center; width: 100%; margin-top: 10px; }
+#shared { max-width: 680px; margin: 12vh auto; padding: 24px; }
+#shared-status { margin: 16px 0 28px; }
+#share .small { margin: 12px 0; }
+#share-link { min-width: 0; font: 13px var(--mono); }
 #preview { width: min(1240px, 96vw); }
 .scene { position: relative; margin: 14px 0; height: clamp(260px, 61dvh, 810px); background: #050806; overflow: hidden; border-radius: 6px; }
 #scene-status:not(:empty), #attribution:not(:empty) { position: absolute; padding: 5px 10px; background: #050806d0; font-size: 12px; pointer-events: none; }

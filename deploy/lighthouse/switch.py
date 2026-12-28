@@ -47,7 +47,7 @@ def replace_routes(text, alias, beijing=None, beijing128=None, *, packed=False):
             header_up -Authorization
         }}
     }}
-    @gateway path /terra/v1/datasets/globe/* /terra/v1/datasets/globe-* /terra/v1/imagery/* /demo/globe/ /demo/globe/index.html
+    @gateway path /api/datasets/v1/catalog /terra/v1/datasets/globe/* /terra/v1/datasets/globe-* /terra/v1/imagery/* /demo/globe/ /demo/globe/index.html
     handle @gateway {{
         header Access-Control-Expose-Headers "ETag, X-Terra-Format-Version, X-Terra-Checksum, X-Terra-No-Descendants, X-Terra-Imagery-Stream"
         reverse_proxy {alias}:8080 {{
@@ -136,6 +136,12 @@ def switch(folder, origin, verify):
     info = json.loads((folder/'site/assets/release.json').read_text())
     candidate = replace_routes(original, folder.name, info.get('beijingDataset'),
                                info.get('beijing128Dataset'), packed=bool(info.get('globeDatasets')))
+    if info.get('globeDatasets'):
+        private = '    @production path /api/terrain/v1/* /terra/v1/datasets/job-*'
+        candidate = candidate.replace(private + '\n', private + ' /terra/v1/imagery/job-*\n')
+        require(candidate.count(private + ' /terra/v1/imagery/job-*\n') == 1 and
+                candidate.index(private) < candidate.index('# BEGIN terra-gateway'),
+                'Missing private routes ahead of the public imagery matcher')
     require(candidate != original and site != str(folder/'site'), 'Candidate already in use')
     config = folder/'Caddyfile.next'
     config.write_text(candidate)

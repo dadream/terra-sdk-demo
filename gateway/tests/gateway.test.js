@@ -444,3 +444,52 @@ test('same-origin tunnel and public batch pin the Blue Marble archive without fo
   assert.ok(calls.length)
   for (const c of calls) assert.deepEqual(c,[prefix+'0/0/0.jpg',undefined,undefined])
 })
+
+test('one upstream serves a public-only catalog and pinned current/previous revisions', async t => {
+  const first = '1'.repeat(16), second = '2'.repeat(16), previous = '3'.repeat(16)
+  const current = 'img-' + 'c'.repeat(24), old = 'img-' + 'a'.repeat(24)
+  const calls = []
+  const server = http.createServer((req,res) => {
+    calls.push(req.url)
+    if (req.url.startsWith(image)) {
+      res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public, max-age=60'})
+      return res.end(png)
+    }
+    const revision = req.url.split('/')[4]
+    res.end(JSON.stringify({dataset_id:'globe',patch_dim:revision.endsWith(first) ? 64 : 128,
+      content_revision:revision}))
+  })
+  const upstream = await listen(t,{server,stop:()=>server.close()})
+  const env = {TERRA_TERRAIN_ORIGIN:upstream,TERRA_GLO90_ORIGIN:upstream,TERRA_SRTM_REVISION:first,
+    TERRA_GLO90_REVISION:second,TERRA_GLO90_PREVIOUS_REVISION:previous,
+    TERRA_BLUE_MARBLE_REVISION:current,TERRA_BLUE_MARBLE_PREVIOUS_REVISION:old,
+    TERRA_IMAGERY_ORIGIN:upstream,TERRA_IMAGERY_PUBLIC_ORIGIN:'http://example.test'}
+  await assert.rejects(createGateway({...env,TERRA_GLO90_PREVIOUS_REVISION:first}),/distinct/)
+  const root = await listen(t,await createGateway(env))
+  const cat = await request(root + '/api/datasets/v1/catalog')
+  const body = await cat.text()
+  assert.deepEqual(JSON.parse(body).terrain.map(t=>t.patchDim),[64,128])
+  assert.ok(!body.includes('job-') && !body.includes(upstream) && !body.includes(old))
+  assert.equal((await fetch(root+'/api/datasets/v1/catalog',{headers:{'if-none-match':cat.headers.get('etag')}})).status,304)
+  for (const id of [first,second,previous]) {
+    const res = await request(root+'/terra/v1/datasets/globe-'+id+'/manifest')
+    assert.equal((await res.json()).content_revision,'globe-'+id)
+  }
+  for (const id of [old,current]) {
+    const url = image+'blue-marble/revisions/'+id+'/'
+    const headers = {host:'example.test',origin:'http://example.test'}
+    const get = (path, method='GET') => new Promise((resolve,reject) => {
+      const call = http.request(root+url+path,{method,headers:method==='POST' ?
+        {...headers,'content-type':contentType,'content-length':12} : headers},res=>{
+        const chunks=[]
+        res.on('data',bytes=>chunks.push(bytes)).on('end',()=>resolve([res.statusCode,Buffer.concat(chunks)]))
+      })
+      call.on('error',reject)
+      call.end(method==='POST' ? Buffer.alloc(12) : undefined)
+    })
+    assert.equal(JSON.parse((await get('manifest'))[1]).revision,id)
+    assert.equal((await get('batch','POST'))[0],200)
+    assert.equal((await get('0/0/0.jpg','HEAD'))[0],200)
+    assert.ok(calls.includes(url+'0/0/0.jpg'))
+  }
+})

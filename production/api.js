@@ -71,9 +71,13 @@ function download(req, res, row, root) {
   pipeline(fs.createReadStream(file, {start, end}), res, () => {})
 }
 
-function preview(req, res, name, path) {
-  // Both target and path are derived from the matched route. Never forward credentials.
-  const proxy = http.get({hostname: 'td-p-' + name, port: 8080, path, timeout: 12000,
+const terrainPath = /^\/terra\/v1\/datasets\/job-([0-9a-f]{32})\/(?:manifest|availability\.bin|bootstrap\.bin|textures\/relief|(?:roots|patches)(?:\/-?\d{1,10}){3})$/
+const imageryPath = /^\/terra\/v1\/imagery\/job-([0-9a-f]{32})\/(?:revisions\/img-[0-9a-f]{24}\/)?(?:manifest|([0-7])\/(0|[1-9]\d{0,2})\/(0|[1-9]\d{0,2})\.jpg)$/
+
+function preview(req, res, hostname, path, upstreamRequest) {
+  // Only internal services and exact paths are valid. Never forward cookies,
+  // arbitrary request headers, URL parameters or upstream cache policies.
+  const proxy = upstreamRequest({hostname, port: 8080, path, method: req.method, timeout: 12000,
     headers: req.headers['if-none-match'] ? {'If-None-Match': req.headers['if-none-match']} : {}}, upstream => {
     for (const [key, val] of Object.entries(upstream.headers)) {
       if (['content-type', 'content-length', 'etag'].includes(key) || key.startsWith('x-terra-'))
@@ -91,9 +95,10 @@ function preview(req, res, name, path) {
     else res.destroy()
   })
   res.on('close', () => { if (!res.writableFinished) proxy.destroy() })
+  proxy.end()
 }
 
-function server({store, inventory, artifacts, origin, localOrigin}) {
+function server({store, inventory, artifacts, origin, localOrigin, upstreamRequest = http.request}) {
   const rates = new Map()
   function throttle(key, max, seconds) {
     let item = rates.get(key)
@@ -149,12 +154,36 @@ function server({store, inventory, artifacts, origin, localOrigin}) {
       return exportInputs(res, inventory.select(body).rows, body.format)
     }
     const name = local ? 'terra_local' : '__Host-terra'
-    const token = (headers.cookie || '').split(/;\s*/).find(c => c.startsWith(name + '='))?.slice(name.length + 1)
-    const cookie = (value, age) => res.setHeader('Set-Cookie', name + '=' + value +
+    const shareName = name + '_view'
+    const cookies = (headers.cookie || '').split(/;\s*/)
+    const getCookie = key => cookies.find(c => c.startsWith(key + '='))?.slice(key.length + 1)
+    const token = getCookie(name), view = getCookie(shareName)
+    const cookie = (value, age, key = name) => res.appendHeader('Set-Cookie', key + '=' + value +
       '; Path=/; Max-Age=' + age + '; HttpOnly; SameSite=Strict' + (local ? '' : '; Secure'))
-    const user = secure ? store.me(token) : null
-    if (get && path === '/me') return send(res, 200, {user})
+    const clearView = () => {
+      if (!view) return
+      store.run('DELETE FROM share_sessions WHERE digest=?', sha(view))
+      cookie('', 0, shareName)
+    }
+    if (get && path === '/me') return send(res, 200, {user: secure ? store.me(token) : null})
     check(secure, 403, 'https', '请通过 HTTPS 或安全隧道登录')
+    if (path === '/shares/session') {
+      if (get) return send(res, 200, store.shared(view))
+      if (!post) missing()
+      throttle('share:' + ip, 30, 60)
+      const body = await read(req)
+      const grant = store.exchange(body.token, view)
+      cookie(grant.cookie, Date.parse(grant.view.expiresAt) / 1000 - now(), shareName)
+      return send(res, 200, grant.view)
+    }
+    if (get && full.startsWith('/terra/v1/')) {
+      const terrain = terrainPath.exec(full), imagery = imageryPath.exec(full)
+      if (!terrain && !imagery) missing()
+      if (imagery && imagery[2] && (+imagery[3] >= 2 ** (+imagery[2] + 1) || +imagery[4] >= 2 ** +imagery[2]))
+        missing()
+      store.authorize((terrain || imagery)[1], token, view)
+      return preview(req, res, terrain ? 'td-terrain' : 'td-imagery', full, upstreamRequest)
+    }
     if (post && (path === '/users' || path === '/session')) {
       throttle('auth:' + ip, 24, 600)
       const body = await read(req)
@@ -163,19 +192,17 @@ function server({store, inventory, artifacts, origin, localOrigin}) {
         throttle('login:' + sha(body.username.normalize('NFKC').trim().toLowerCase()), 10, 300)
       const result = await store.signIn(path === '/users', body, token)
       cookie(result.token, sessionLife)
+      clearView()
       return send(res, path === '/users' ? 201 : 200, {user: result.user})
     }
+    const data = get ? null : await read(req)
+    const user = store.me(token)
     check(user, 401, 'login', '请先登录')
     const owner = user.id
-    const record = /^\/terra\/v1\/datasets\/job-([0-9a-f]{32})\/(?:manifest|textures\/relief|(?:roots|patches)(?:\/-?\d{1,10}){3})$/.exec(full)
-    if (get && record) {
-      store.publication(owner, record[1])
-      return preview(req, res, record[1], full)
-    }
-    const data = get ? null : await read(req)
     if (del && path === '/session') {
       store.logout(token)
       cookie('', 0)
+      clearView()
       return send(res, 200, {user: null})
     }
     if (post && path === '/selections') {
@@ -193,14 +220,21 @@ function server({store, inventory, artifacts, origin, localOrigin}) {
     const result = (key, code = 200) => send(res, code, {job: store.describe(store.owned(owner, key))})
     if (post && path === '/jobs')
       return result(store.enqueue(owner, data.selectionId, data.mode, headers['idempotency-key'], inventory.version), 202)
-    const pub = /^\/publications\/([a-f0-9]{32})$/.exec(path)
-    if (del && pub) return result(store.publication(owner, pub[1], true))
-    const m = /^\/jobs\/([a-f0-9]{32})(?:\/(download|cancel|retry|publications))?$/.exec(path)
+    const pub = /^\/publications\/([a-f0-9]{32})(\/share)?$/.exec(path)
+    if (del && pub) return result(store.revoke(owner, pub[1], Boolean(pub[2])))
+    const m = /^\/jobs\/([a-f0-9]{32})(?:\/(download|cancel|retry|publications|shares))?$/.exec(path)
     if (!m) missing()
     const [, job, action] = m
     const row = store.owned(owner, job)
     if (get && !action) return result(job)
     if (get && action === 'download') return download(req, res, row, artifacts)
+    if (post && (action === 'shares' || action === 'publications'))
+      check(Object.keys(data).every(key => key === 'part' || key === 'expectedPublicationId'),
+        422, 'private_only', '个人成果仅允许私有预览和限时分享')
+    if (post && action === 'shares') {
+      const share = store.share(owner, job, data.part, data.expectedPublicationId)
+      return send(res, 201, {share, job: store.describe(row)})
+    }
     if (post && action === 'cancel') store.cancel(owner, job)
     else if (post && action === 'retry') {
       check(['failed', 'cancelled'].includes(row.status), 409, 'retry', '只能重试失败或已取消的任务')

@@ -10,6 +10,16 @@ const now = () => Math.floor(Date.now() / 1000)
 const iso = value => value ? new Date(value * 1000).toISOString() : undefined
 const active = "('queued','preparing','building','validating','packaging','cancelling')"
 const sessionLife = 7 * 86400
+const shareLife = 3600
+const shareMissing = [404, 'not_found', '分享已失效或不存在']
+
+function describePart(p, expired = false) {
+  const dataset = p.pub && 'job-' + p.pub
+  return {tileIds: JSON.parse(p.tiles), revision: p.revision || undefined,
+    publicationId: p.pub || undefined, publicationStatus: expired ? 'expired' : p.state,
+    datasetId: dataset || undefined,
+    manifestPath: !expired && p.state === 'ready' ? '/terra/v1/datasets/' + dataset + '/manifest' : undefined}
+}
 
 class Store {
   constructor(dir) {
@@ -135,17 +145,14 @@ class Store {
   }
   describe(row) {
     const expired = row.expires && row.expires <= now()
-    const parts = this.all('SELECT * FROM parts WHERE job=? ORDER BY ordinal', row.id).map(p => {
-      const dataset = p.pub && 'job-' + p.pub
-      return {tileIds: JSON.parse(p.tiles), revision: p.revision || undefined,
-        publicationId: p.pub || undefined, publicationStatus: expired ? 'expired' : p.state,
-        datasetId: dataset || undefined,
-        manifestPath: !expired && p.state === 'ready' ? '/terra/v1/datasets/' + dataset + '/manifest' : undefined}
-    })
+    const parts = this.all(`SELECT p.*, s.expires AS share_expires FROM parts p
+      LEFT JOIN shares s ON s.pub=p.pub AND s.expires>? WHERE p.job=? ORDER BY p.ordinal`,
+    now(), row.id).map(p => ({...describePart(p, expired), shareExpiresAt: expired ? undefined : iso(p.share_expires)}))
     return {id: row.id, mode: row.mode, tileIds: parts.flatMap(p => p.tileIds).sort(), parts,
       status: row.status, createdAt: iso(row.created), startedAt: iso(row.started), finishedAt: iso(row.finished),
       expiresAt: iso(row.expires), error: row.error || undefined, bytes: row.bytes || undefined,
-      sha256: row.sha256 || undefined, artifactStatus: expired ? 'expired' : row.sha256 ? 'ready' : 'staging',
+      sha256: row.sha256 || undefined, artifactStatus: expired ? 'expired' : row.sha256 ? 'ready' :
+        ['failed','cancelled'].includes(row.status) ? 'absent' : 'staging',
       ahead: row.status === 'queued' ?
         this.get('SELECT count(*) n FROM jobs WHERE seq<? AND status IN ' + active, row.seq).n : 0}
   }
@@ -170,38 +177,91 @@ class Store {
       }
     })
   }
+  // Internal publication IDs address a private preview only. Neither these
+  // IDs nor the job IDs grant access. Creation and sharing must be atomic.
+  preparePreview(owner, job, part, expectedPublicationId, sharing) {
+    const row = this.owned(owner, job)
+    check(row.status === 'succeeded', 409, 'not_ready', '任务尚未成功')
+    check(row.expires > now(), 410, 'expired', '成果已过期')
+    check(Number.isInteger(part) && part >= 0 && part < 4)
+    const p = this.get('SELECT * FROM parts WHERE job=? AND ordinal=?', job, part)
+    check(p)
+    if (expectedPublicationId !== undefined)
+      check(typeof expectedPublicationId === 'string' && /^[0-9a-f]{32}$/.test(expectedPublicationId))
+    if (expectedPublicationId !== undefined || sharing) {
+      const first = sharing && !p.pub && p.state === 'unpublished' && expectedPublicationId === undefined
+      check(first || (p.pub === expectedPublicationId && ['sleeping','starting','ready'].includes(p.state)),
+        409, 'publication_changed', '预览状态已变化，请刷新任务。')
+    }
+    const pub = !p.pub || p.state === 'revoked' ? id() : p.pub
+    if (p.state !== 'ready' && p.state !== 'starting')
+      this.run("UPDATE parts SET state='starting',pub=?,touched=? WHERE job=? AND ordinal=?", pub, now(), job, part)
+    return {pub, expires: row.expires}
+  }
   publish(owner, job, part, expectedPublicationId) {
-    this.tx(() => {
-      const row = this.owned(owner, job)
-      check(row.status === 'succeeded', 409, 'not_ready', '任务尚未成功')
-      check(row.expires > now(), 410, 'expired', '成果已过期')
-      check(Number.isInteger(part) && part >= 0 && part < 4)
-      const p = this.get('SELECT * FROM parts WHERE job=? AND ordinal=?', job, part)
-      check(p)
-      if (expectedPublicationId !== undefined) {
-        check(typeof expectedPublicationId === 'string' && /^[0-9a-f]{32}$/.test(expectedPublicationId))
-        // Only a manual publish may create a new publication. A stale wake
-        // cannot undo a revoke, even if it races a different browser tab.
-        check(p.pub === expectedPublicationId && ['sleeping','starting','ready'].includes(p.state),
-          409, 'publication_changed', '发布状态已变化，请刷新任务。')
-      }
-      const pub = !p.pub || p.state === 'revoked' ? id() : p.pub
-      this.run("UPDATE parts SET state=?,pub=?,touched=? WHERE job=? AND ordinal=?",
-        p.state === 'ready' ? 'ready' : 'starting', pub, now(), job, part)
+    this.tx(() => this.preparePreview(owner, job, part, expectedPublicationId, false))
+  }
+  ownedPreview(owner, pub) {
+    const p = this.get('SELECT p.job, j.expires FROM parts p JOIN jobs j ON p.job=j.id WHERE j.owner=? AND p.pub=?',
+      owner, pub)
+    check(p, 404, 'not_found', '找不到预览')
+    check(p.expires > now(), 410, 'expired', '成果已过期')
+    return p.job
+  }
+  revoke(owner, pub, shareOnly) {
+    return this.tx(() => {
+      const job = this.ownedPreview(owner, pub)
+      this.run('DELETE FROM shares WHERE pub=?', pub)
+      if (!shareOnly) this.run("UPDATE parts SET state='revoked' WHERE pub=?", pub)
+      return job
     })
   }
-  publication(owner, pub, revoke = false) {
+  share(owner, job, part, expectedPublicationId) {
     return this.tx(() => {
-      const p = this.get('SELECT * FROM parts JOIN jobs ON job=id WHERE owner=? AND pub=?', owner, pub)
-      check(p, 404, 'not_found', '找不到预览')
-      check(p.expires > now(), 410, 'expired', '成果已过期')
-      if (revoke) this.run("UPDATE parts SET state='revoked' WHERE pub=?", pub)
-      else {
-        check(p.state === 'ready', 404, 'not_found', '预览未启动')
-        if (p.touched < now() - 5) this.run('UPDATE parts SET touched=? WHERE pub=?', now(), pub)
-      }
-      return p.job
+      const preview = this.preparePreview(owner, job, part, expectedPublicationId, true)
+      const token = randomBytes(32).toString('hex')
+      const expires = Math.min(preview.expires, now() + shareLife)
+      this.run('DELETE FROM shares WHERE expires<=?', now())
+      this.run('DELETE FROM shares WHERE pub=?', preview.pub)
+      this.run('INSERT INTO shares(pub,digest,expires) VALUES(?,?,?)', preview.pub, sha(token), expires)
+      return {token, expiresAt: iso(expires)}
     })
+  }
+  exchange(token, previous) {
+    check(typeof token === 'string' && /^[0-9a-f]{64}$/.test(token), ...shareMissing)
+    return this.tx(() => {
+      const digest = sha(token)
+      const link = this.get('SELECT expires FROM shares WHERE digest=? AND expires>?', digest, now())
+      check(link, ...shareMissing)
+      if (previous) this.run('DELETE FROM share_sessions WHERE digest=?', sha(previous))
+      const cookie = randomBytes(32).toString('hex')
+      this.run('INSERT INTO share_sessions(digest,share_digest) VALUES(?,?)', sha(cookie), digest)
+      return {cookie, view: this.shared(cookie)}
+    })
+  }
+  shared(cookie) {
+    check(cookie, ...shareMissing)
+    const row = this.get(`SELECT p.*, j.mode, min(s.expires,j.expires) AS valid_until
+      FROM share_sessions a JOIN shares s ON s.digest=a.share_digest JOIN parts p ON p.pub=s.pub
+      JOIN jobs j ON j.id=p.job WHERE a.digest=? AND s.expires>? AND j.expires>?
+      AND j.status='succeeded' AND p.state IN ('starting','ready')`, sha(cookie), now(), now())
+    check(row, ...shareMissing)
+    return {mode: row.mode, part: describePart(row), expiresAt: iso(row.valid_until)}
+  }
+  // One read-only authorization for every private record, including HEAD
+  // and conditional requests. Native dataset handles manage their own LRU.
+  authorize(pub, session, cookie) {
+    check(session || cookie, 401, 'login', '请登录或打开有效的分享链接')
+    const at = now()
+    const row = this.get(`SELECT j.expires,p.state FROM parts p JOIN jobs j ON j.id=p.job
+      WHERE p.pub=? AND j.status='succeeded' AND
+       (EXISTS(SELECT 1 FROM sessions WHERE digest=? AND owner=j.owner AND expires>?)
+       OR EXISTS(SELECT 1 FROM share_sessions a JOIN shares s ON s.digest=a.share_digest
+                 WHERE a.digest=? AND s.pub=p.pub AND s.expires>?))`,
+    pub, session ? sha(session) : null, at, cookie ? sha(cookie) : null, at)
+    check(row, 404, 'not_found', '找不到预览')
+    check(row.expires > at, 410, 'expired', '成果已过期')
+    check(row.state === 'ready', 404, 'not_found', '预览未启动')
   }
 }
 

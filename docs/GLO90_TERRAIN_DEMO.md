@@ -1,5 +1,7 @@
 # GLO-90 区域地形生产 Demo 方案
 
+> 现行权限及 API 以[多数据集服务与个人预览](MULTI_DATASETS.md)为准。文中的 publication 指内部预览登记，禁止个人成果公开发布。
+
 2026-12-29 · 区域生产试用版 · [部署、回滚与验收记录](../deploy/production/README.md) · [站点说明](../SITE.md)
 
 ## 决策
@@ -24,7 +26,7 @@
 3. **选择球面或平面。** 球面默认 128，平面固定 64。明确显示将生成的库数、预览形式、有效范围及保留期限。可复用同一选区分别提交两种任务。除模式外，首版生产参数采用受控配置。
 4. **注册并提交。** 首次点击“提交生产”时，如未登录，保留已选区域、目录版本和模式，提示注册或登录。登录后复核选区并由用户确认提交。返回任务号和前方等待数。
 5. **我的任务。** 按提交时间倒序展示本人任务，可按状态筛选。每行显示任务号、分幅、模式、提交时间、当前阶段、排队位置或耗时、成果到期时间及可用操作。等待中的任务可取消。关闭页面或退出登录后任务继续，回来后从后台恢复列表。缺少可信进度时只报阶段和已耗时。
-6. **交付。** 独立校验、打包成功后可下载并自动发布第一个分区。服务就绪后通过“查看地形”进行缩放、旋转、拾取和接缝检查。可撤销、重发或唤醒单个分区。发布失败仍可下载，重试发布不重新生产。
+6. **交付。** 独立校验、打包成功后可下载，按需启用预览或限时分享。服务就绪后通过“查看地形”进行缩放、旋转、拾取和接缝检查。可撤销、重发或唤醒单个分区。发布失败仍可下载，重试发布不重新生产。
 
 ### 交互约定
 
@@ -131,7 +133,7 @@ Node.js API 容器运行 [api.js](../production/api.js)，Python 执行器 [work
 - 密码派生参数为 `N=32768, r=8, p=3`。限流按入口 IP 及规范用户名执行。账号不存在和密码错误返回相同提示。参考 [OWASP 密码存储](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)。
 - 随机会话有效期 7 天，数据库只存会话摘要。Cookie 使用 `Path=/`、`HttpOnly`、`SameSite=Strict`。HTTPS 另用 `__Host-` 前缀和 `Secure`，回环入口使用独立 Cookie。退出撤销当前会话。参考 [OWASP 会话管理](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)。
 - 用户名、联系方式、密码和会话不进入 Builder 参数、分幅文件、下载包和预览地址。前端不把凭据写入浏览器存储。
-- 所有个人接口从服务端会话取得 `user_id`。列表按该 ID 查询，详情、取消、重试、发布、下载和地形记录逐请求核对任务所有者，含 HEAD、Range 和条件请求。先鉴权再命中缓存。其他用户只能影响前方等待数量，不能看到对方的身份、区域或任务。参考 [OWASP 对象授权检查](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html#validate-the-permissions-on-every-request)。
+- 管理接口从服务端会话取得 `user_id`。列表按该 ID 查询，详情、取消、重试、启用预览和下载逐请求核对任务所有者。预览记录允许本人或当前分区的有效分享会话，含 HEAD、Range 和条件请求。先鉴权再命中缓存。其他用户只能影响前方等待数量，不能看到对方的身份、区域或任务。参考 [OWASP 对象授权检查](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html#validate-the-permissions-on-every-request)。
 
 ### 入队和恢复
 
@@ -143,7 +145,7 @@ Node.js API 容器运行 [api.js](../production/api.js)，Python 执行器 [work
 | --- | --- | --- |
 | 任务 | `queued → preparing → building → validating → packaging → succeeded` | 校验与打包均成功后才可下载。异常进入 `failed`，取消经过 `cancelling → cancelled` |
 | 成果 | `staging → ready → expired` | 独立校验、生成包和外层摘要后原子登记。过期先停止新访问，等待活动传输结束 |
-| 发布 | `unpublished → starting → ready → sleeping` | 空闲可休眠，再次打开按原修订唤醒。独立支持 `failed` 重试、`revoked` 和 `expired` |
+| 预览 | `unpublished / sleeping → starting → ready` | 生产成功不预热数据库。空闲关闭句柄后仍保持 ready。独立支持 `failed` 重试、`revoked` 和 `expired` |
 
 ### 同源接口
 
@@ -162,7 +164,7 @@ Node.js API 容器运行 [api.js](../production/api.js)，Python 执行器 [work
 | `GET /jobs`、`GET /jobs/{id}` | 本人分页、按状态筛选和任务详情，含前方数量、阶段、分区、摘要、到期时间及脱敏错误 |
 | `POST /jobs/{id}/cancel`、`POST /jobs/{id}/retry` | 取消或对同版可恢复错误创建新尝试，保留历史。源变化需重新选择 |
 | `GET /jobs/{id}/download` | 校验归属后流式下载，支持 HEAD、Range、ETag 和包 SHA-256 |
-| `POST /jobs/{id}/publications`、`DELETE /publications/{id}` | 按已校验成果发布、唤醒或撤销。返回 `publicationId`、`datasetId`、`manifestPath`、修订和有效期 |
+| `POST /jobs/{id}/publications`、`DELETE /publications/{id}` | 仅启用或撤销个人预览。返回 `publicationId`、`datasetId`、`manifestPath`、修订和有效期 |
 
 北京四幅可用以下请求体创建选区。示例中的版本用服务端返回的值替换。选择时只传短编号，最终生产输入仍是官方 TXT 与版本清单。
 
@@ -179,7 +181,7 @@ Node.js API 容器运行 [api.js](../production/api.js)，Python 执行器 [work
 {"selectionId": "<选区 ID>", "mode": "globe"}
 ```
 
-版本冲突返回 409，成果过期返回 410，选区或模式无效返回 422，超限返回 429。已登录用户访问其他用户的对象统一返回 404。每人最多一个排队或运行任务、每小时 12 个任务，全站最多等待 20 个。成果保留 24 小时。最多 2 个预览实例，空闲 10 分钟休眠。
+版本冲突返回 409，成果过期返回 410，选区或模式无效返回 422，超限返回 429。已登录用户访问其他用户的对象统一返回 404。每人最多一个排队或运行任务、每小时 12 个任务，全站最多等待 20 个。成果保留 24 小时。地形和影像各用一个私有多库服务。空闲 10 分钟回收地形句柄，预览授权保持有效。
 
 ## 3. 两种生产模式
 
@@ -227,15 +229,9 @@ README.txt                               数据来源和校验说明
 
 平面多分区从 `01` 顺序编号。下载包不含原始 TIFF、任务日志或服务凭据。解压后对每个分区执行 `terrain validate --input parts/01/release`，无需业务数据库。
 
-### 服务如何发布
+### 服务如何预览和分享
 
-1. **首版复用 Builder 原生服务。** 为每个可展示的版本分配唯一、不复用的 `job-<随机发布标识>`，限制为安全的字母、数字、短横线或下划线，总长不超过 64。用 `terra-terrain-server` 以该 `--dataset-id` 和只读 `--terrain /data/terrain` 启动，`--max-level` 与校验结果匹配，按小库预算启用 `--prefix-closed`。内部容器只挂载本修订，禁止客户端选择容器地址。平面分区各自独立注册，可按需切换。
-2. **同源路径固定，注册表动态。** 在 [Caddy 生产路由](../deploy/production/Edge.Caddyfile) 中一次增加受控的任务路由，所有后续站点发布都保留该规则。`/terra/v1/datasets/job-<id>/manifest`、`roots/{i}/{j}/{k}`、`patches/{i}/{j}/{k}` 和 `textures/relief` 均经 Demo 校验授权、有效期与登记映射。只允许规定的 GET 和 HEAD。限制路径及记录大小，正确传递 ETag、校验头和缺失语义。个人响应使用 `Cache-Control: private, no-store`，切换账号后销毁旧 Viewer 和内存缓存。无需每次生成页面或重载 Caddy，原有 Globe、PS 和北京地址保持不变。
-3. **接通 SDK。** 在生产页预览对话框用 `mode`、同源 `serviceOrigin` 和 `manifestPath` 创建 Viewer，按模式取对应运行时。使用 HTTPS 或回环开发地址。球面使用支持 128 的整套发行物，不能混用 [北京预览与默认版](../scripts/build_site.js) 的 Worker 和 Wasm。平面设置 `--texture-id relief --texture-kind planar-single --texture-level-offset 0 --texture-max-level 0`，配上本地 `--texture-file` 与 `--texture-template /terra/v1/datasets/job-<id>/textures/relief`。以 `datasetId` 隔离缓存，平台另存成果修订、发布 ID、分区与容器映射。
-4. **标记就绪。** 核对包摘要、各分区修订及文件摘要，读取真实 manifest，将根及代表性细节响应与启动包逐字节比对。平面另核对边界和 PNG。失败保留下载。撤销或过期立即拒绝新访问，后台回收实例。
-5. **后续快照优化。** 现有 [Demo 转发](../gateway/terrain_relay.js) 及 [缓存](../gateway/terrain_cache.js) 只识别固定 PS 与 Globe 路线。Builder 的 `gateway/terrain_gateway.js` 也限制了 ID、平面范围和 SRS。原生直连可读清单与记录，不提供在线 bootstrap 文件端点。首版下载包保留首屏包。若需加速在线预览，由 Builder 扩展快照网关并验证动态 ID、修订 URL、平面变换、启动包和缺块提示，Demo 只做授权和映射。
-
-达到 2 个实例时，按最近使用时间保留预览。休眠保留成果，用户可按原修订唤醒。过期后须重新生产。
+[多数据集实现与验收](MULTI_DATASETS.md)覆盖个人地形、私有影像、授权和撤销。执行器为本人启用的分区维护登记，不再逐个启动容器。空闲时只释放资源，已登记的预览号与修订不变。个人成果没有公开访问选项。
 
 ## 5. 验收清单
 

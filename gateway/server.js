@@ -95,14 +95,46 @@ async function createGateway(env, clients = {}) {
   const planarOrigin = relay || origin(env.TERRA_PLANAR_ORIGIN, 'TERRA_PLANAR_ORIGIN')
   const srtm = env.TERRA_SRTM_REVISION, glo90 = env.TERRA_GLO90_REVISION
   const secondary = origin(env.TERRA_GLO90_ORIGIN, 'TERRA_GLO90_ORIGIN')
-  let registry
+  let registry, catalog
   if (srtm || glo90 || secondary) {
-    if (!secondary || terrainOrigin === secondary || srtm === glo90 ||
+    if (!secondary || srtm === glo90 ||
         ![srtm,glo90].every(id => /^[a-f0-9]{16}$/.test(id)))
-      throw Error('Expected distinct SRTM and GLO-90 origins and revisions')
+      throw Error('Expected SRTM and GLO-90 origins with distinct revisions')
     const primary = {origin:terrainOrigin, revision:'globe-' + srtm, dim:64}
     const global = {origin:secondary, revision:'globe-' + glo90, dim:128}
     registry = new Map([['globe',primary],[primary.revision,primary],[global.revision,global]])
+    for (const [id, current] of [[env.TERRA_SRTM_PREVIOUS_REVISION, primary],
+                                 [env.TERRA_GLO90_PREVIOUS_REVISION, global]]) {
+      if (!id) continue
+      const revision = 'globe-' + id
+      if (!/^[a-f0-9]{16}$/.test(id) || registry.has(revision))
+        throw Error('Expected distinct retained terrain revisions')
+      registry.set(revision, {...current,revision})
+    }
+    // Public descriptors are an explicit allowlist. Never enumerate a private
+    // registry, a user job, credentials or upstream URLs in the public catalog.
+    const terrain = [primary,global].map(({revision,dim},i) => ({
+      sourceId:i ? 'glo90' : 'srtm',mode:'globe',revision,patchDim:dim,
+      manifestPath:'/terra/v1/datasets/' + revision + '/manifest',
+      capabilities:{availability:true,bootstrap:'TBT1',prefixClosed:true}
+    }))
+    const imagery = []
+    const revision = env.TERRA_BLUE_MARBLE_REVISION
+    if (blue && revision) imagery.push({sourceId:'blue-marble',revision,srs:'EPSG:4326',
+      manifestPath:'/terra/v1/imagery/blue-marble/revisions/' + revision + '/manifest',batch:1})
+    if (env.TIANDITU_TOKEN || cSource) imagery.push({sourceId:'tianditu-img-c',srs:'EPSG:4490',
+      manifestPath:'/terra/v1/imagery/tianditu-img-c/manifest',batch:1})
+    if (env.TIANDITU_TOKEN) imagery.push({sourceId:'tianditu-img-w',srs:'EPSG:3857',
+      manifestPath:'/terra/v1/imagery/tianditu-img-w/manifest',batch:2})
+    if (env.BING_MAPS_KEY || env.TERRA_BING_AERIAL_GENERATION) imagery.push({sourceId:'bing-aerial',
+      discoveryPath:'/terra/v1/imagery/aerial/bing-aerial',srs:'EPSG:3857',batch:2})
+    if (env.TERRA_ESRI_MAPSERVER) imagery.push({sourceId:'esri-world-imagery',
+      discoveryPath:'/terra/v1/imagery/aerial/esri-world-imagery',srs:'EPSG:3857',batch:2})
+    const generation = require('node:crypto').createHash('sha256').update(JSON.stringify([terrain,imagery]))
+      .digest('hex').slice(0,24)
+    catalog = {etag:'"' + generation + '"',body:Buffer.from(JSON.stringify({
+      schema:'terra.public-catalog.v1',generation,terrain,imagery
+    }) + '\n')}
   }
   const onRequest = () => observer.count()
   const terrain = terrainRelay(terrainOrigin, upstream, Number(env.TERRA_TERRAIN_CONCURRENCY || 12),
@@ -119,6 +151,13 @@ async function createGateway(env, clients = {}) {
     const pathname = req.url.split('?')[0]
     if (imagery && imagery.accepts(req)) return imagery.handle(req, res)
     if (req.method !== 'GET' && req.method !== 'HEAD') return status(res, 405)
+    if (catalog && req.url === '/api/datasets/v1/catalog') {
+      res.setHeader('Cache-Control','public, no-cache')
+      res.setHeader('ETag',catalog.etag)
+      if (req.headers['if-none-match'] === catalog.etag) return res.writeHead(304).end()
+      res.writeHead(200, {'Content-Type':'application/json', 'Content-Length':catalog.body.length})
+      return res.end(req.method === 'HEAD' ? undefined : catalog.body)
+    }
     if (terrain.handle(req, res)) return
     if (aerial && pathname.startsWith(aerial.root)) {
       if (req.url !== pathname) return status(res,400)
