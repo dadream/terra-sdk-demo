@@ -1,0 +1,47 @@
+name: terra-regional
+services:
+  api:
+    image: node:22.19.0-bookworm-slim
+    restart: unless-stopped
+    user: "1000:1000"
+    command: ["node", "/app/api.js"]
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 420m
+    cpus: 0.9
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?}
+      TUNNEL_ORIGIN: http://localhost:18769
+    volumes:
+      - ../../production:/app:ro
+      - ${CATALOG_PATH:?}:/catalog:ro
+      - ${TERRAIN_ROOT:?}/state:/state
+      - ${TERRAIN_ROOT:?}/artifacts:/artifacts:ro
+    networks:
+      regional: {}
+      edge:
+        aliases: [td-api]
+  tunnel:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    cap_drop: ["ALL"]
+    cap_add: ["NET_BIND_SERVICE"]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: [/config, /data, /tmp]
+    environment:
+      EDGE_HOST: ${EDGE_HOST:?}
+    ports:
+      - "127.0.0.1:18769:8080"
+    volumes:
+      - ./Tunnel.Caddyfile:/etc/caddy/Caddyfile:ro
+    networks: [edge]
+networks:
+  regional:
+    name: terra_regional
+    internal: true
+  edge:
+    external: true
+    name: terra_default

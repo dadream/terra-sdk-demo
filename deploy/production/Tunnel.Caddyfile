@@ -1,0 +1,25 @@
+{
+    admin off
+    auto_https off
+}
+:8080 {
+    @wrong not host localhost
+    respond @wrong 403
+    @production path /api/terrain/v1/* /terra/v1/datasets/job-*
+    handle @production {
+        request_body {
+            max_size 8KB
+        }
+        reverse_proxy td-api:8080 {
+            header_up X-Terra-Entry tunnel
+            header_up X-Terra-Client {remote_host}
+        }
+    }
+    handle {
+        reverse_proxy terra-edge-1:80 {
+            header_up Host {$EDGE_HOST}
+            header_up -Cookie
+            header_up -Authorization
+        }
+    }
+}

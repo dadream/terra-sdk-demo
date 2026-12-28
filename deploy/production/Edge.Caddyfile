@@ -1,0 +1,13 @@
+    # BEGIN terra-production
+    @production path /api/terrain/v1/* /terra/v1/datasets/job-*
+    handle @production {
+        request_body {
+            max_size 8KB
+        }
+        header -Access-Control-Allow-Origin
+        reverse_proxy td-api:8080 {
+            header_up X-Terra-Entry {scheme}
+            header_up X-Terra-Client {remote_host}
+        }
+    }
+    # END terra-production

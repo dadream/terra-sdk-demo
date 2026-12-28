@@ -1,0 +1,18 @@
+[Unit]
+Description=Terra regional production and private terrain previews
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=simple
+User=ubuntu
+UMask=0077
+WorkingDirectory=/home/ubuntu/terra-production/demo/current
+EnvironmentFile=/home/ubuntu/terra-production/demo/runtime.conf
+ExecStart=/usr/bin/python3 -B -u production/worker.py
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

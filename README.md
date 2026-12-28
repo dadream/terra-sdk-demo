@@ -8,7 +8,7 @@
 | terra-builder | GeoTIFF 构建、只读地形服务、版本化快照 | Terra v1 HTTP，或两个镜像和数据目录 |
 | terra-sdk-demo | 产品页、Demo、同源入口、可选影像批流与代理 | 静态站点和 Node.js 服务 |
 
-[GLO-90 区域地形生产 Demo 方案](docs/GLO90_TERRAIN_DEMO.md)记录了拟新增的按需文件头缓存、选区、简化注册、个人任务列表、成果下载与预览服务，以及和 Builder 的交接方式。
+[GLO-90 区域地形生产 Demo 方案](docs/GLO90_TERRAIN_DEMO.md)已实现按需文件头缓存、1–4 幅选区、用户名与密码登录、个人任务、球面与平面生产、下载和私有预览。启用方式、访问限制和实测结果见[生产部署说明](deploy/production/README.md)。
 
 ## 构建与查看
 
