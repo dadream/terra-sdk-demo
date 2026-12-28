@@ -10,7 +10,7 @@ const grid = require('../apps/site/demo/terrain/grid')
 const preview = require('../apps/site/demo/terrain/preview')
 const read = file => readFileSync(join(__dirname,'../apps/site/demo/terrain',file),'utf8')
 const html = read('index.html')
-const tiles = ['N39E115','N39E116','N40E115','N40E116','N85E012']
+const tiles = ['N39E115','N39E116','N40E115','N40E116','N85E012','N31E121']
 const datasetId = 'job-'+'6'.repeat(32)
 const manifestPath = '/terra/v1/datasets/'+datasetId+'/manifest'
 
@@ -49,6 +49,9 @@ test('preview accepts only the assigned private manifest and centers across the 
   const target = preview.globeView(['N65E179','N65W180'],grid).target
   assert.equal(target.longitudeDegrees,-180)
   assert.equal(target.latitudeDegrees,65.5)
+  const sparse = preview.globeView(['N39E116','N31E121'],grid).target
+  assert.equal(sparse.longitudeDegrees,116.5)
+  assert.equal(sparse.latitudeDegrees,39.5)
 })
 
 const node = () => ({
@@ -65,11 +68,11 @@ const text = el => [el.textContent,...el.children.map(text)].join(' ')
 
 test('private viewer loads all assets from staged runtime, uses default planar relief and tears down', async () => {
   const el = controls(), options = []
-  let destroyed = 0, bindings = 0
+  let destroyed = 0, bindings = 0, focused
   const mock = {viewer:{
     TerraViewer:{async create(settings) {
       options.push(settings)
-      return {on() {},off() {},getSceneState:() => ({coverage:{available:true}}),async destroy() { destroyed++ }}
+      return {on() {},off() {},camera:{setView(view) { focused = view.target }},getSceneState:() => ({coverage:{available:true}}),async destroy() { destroyed++ }}
     }},
     bindInteraction() { bindings++; return {destroy() { bindings-- }} }
   }}
@@ -88,7 +91,14 @@ test('private viewer loads all assets from staged runtime, uses default planar r
     assert.equal(next.wasmUrl,'/assets/preview-test/terra_sdk.wasm')
     assert.equal(next.imagery,mode === 'globe' ? false : undefined)
     assert.equal(bindings,1)
+    assert.equal(el.preview.open,true)
+    if (mode === 'globe') {
+      el['preview-tiles'].children.at(-1).click()
+      assert.equal(focused.longitudeDegrees,116.5)
+      assert.equal(focused.latitudeDegrees,40.5)
+    } else assert.equal(el['preview-tiles'].hidden,true)
     viewer.close()
+    assert.equal(el.preview.open,false)
     assert.equal(bindings,0)
   }
   const creating = viewer.open({mode:'globe'},{tileIds:[tiles[0]],datasetId,manifestPath})
@@ -114,6 +124,8 @@ async function page({browser=true,server=true}={}) {
     assert.ok(url.startsWith('/api/terrain/v1/'))
     assert.equal(options.cache,'no-store')
     assert.equal(options.credentials,'same-origin')
+    assert.equal(options.mode,'same-origin')
+    assert.equal(options.referrerPolicy,'same-origin')
     const path = url.slice('/api/terrain/v1'.length).split('?')[0]
     const data = options.body && JSON.parse(options.body)
     requests.push({path,data,options})
@@ -127,7 +139,7 @@ async function page({browser=true,server=true}={}) {
       case '/me': return reply({user:null})
       case '/tiles': {
         const ids = new URL(url,'https://test.invalid').searchParams.get('ids').split(',')
-        return reply({tiles:ids.map(id=>({id,bytes:2048,lastModified:'2026-01-01'})),bytes:ids.length*2048,parts:[ids]})
+        return reply({tiles:ids.map(id=>({id,bytes:2048,lastModified:'2026-01-01'})),bytes:ids.length*2048,parts:ids.includes('N31E121') ? ids.map(id=>[id]) : [ids]})
       }
       case '/users':
       case '/session': return reply({user:{username:data.username,id:'actor'}})
@@ -268,4 +280,25 @@ test('private task publishes a partition, polls startup, verifies before viewing
   assert.ok(find('重新发布'))
   assert.ok(find('↓ 下载'))
   assert.equal(scheduled.size,0)
+})
+
+test('disjoint regions stay in one globe library and split for planar output after password login', async () => {
+  assert.ok(html.includes('<meta name="referrer" content="same-origin">'))
+  const {el,events,requests,fields,radio} = await page()
+  events.select(['N39E116','N31E121'],false)
+  await tick()
+  assert.match(el.summary.textContent,/1 个地形库/)
+  el.submit.click()
+  fields.username.value = '已有账号'
+  fields.password.value = 'aaaaaaaaaaaa'
+  await el.credentials.onsubmit({preventDefault() {}})
+  assert.ok(requests.find(row => row.path === '/session' && row.options.method === 'POST'))
+  assert.equal(el.review.open,true)
+  assert.match(el['review-detail'].textContent,/分区 1 · N39E116 \/ N31E121/)
+  el.review.close()
+  radio.value='planar'
+  radio.onchange()
+  assert.match(el.summary.textContent,/2 个地形库/)
+  el.submit.click()
+  assert.match(el['review-detail'].textContent,/分区 2 · N31E121/)
 })

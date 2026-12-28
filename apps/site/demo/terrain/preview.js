@@ -15,6 +15,9 @@ const TerraPreview = (() => {
     const ys = corners.map(([,y]) => y)
     const west = Math.min(...xs), east = Math.max(...xs) + 1
     const south = Math.min(...ys), north = Math.max(...ys) + 1
+    // A sparse globe can include widely separated regions. Looking at the
+    // bounding-box center would put the camera over an unselected tile.
+    if ((east-west)*(north-south) !== ids.length) return globeView([ids[0]],grid)
     const target = {longitudeDegrees:grid.wrap((west+east)/2), latitudeDegrees:(south+north)/2, heightMeters:0}
     return {mode:'globe', target, rangeMeters:190000 * Math.max(north-south, east-west),
       tiltDegrees:20, headingDegrees:0}
@@ -35,6 +38,8 @@ const TerraPreview = (() => {
         session.viewer.destroy().catch(() => {})
       }
       $('canvas-holder').replaceChildren()
+      $('preview-tiles').replaceChildren()
+      $('preview-tiles').hidden = true
       for (const id of ['scene-status','pick','view-info','attribution']) $(id).textContent = ''
       $('copy').onclick = null
     }
@@ -113,6 +118,19 @@ const TerraPreview = (() => {
         const viewer = await sdk.TerraViewer.create(options)
         if (active !== session) return await viewer.destroy()
         session.viewer = viewer
+        if (globe && part.tileIds.length > 1) {
+          const tiles = $('preview-tiles')
+          tiles.hidden = false
+          tiles.append('定位分幅')
+          for (const id of part.tileIds) {
+            const focus = document.createElement('button')
+            focus.textContent = id
+            focus.onclick = () => {
+              if (active === session) viewer.camera.setView(globeView([id],grid))
+            }
+            tiles.append(focus)
+          }
+        }
         session.render = () => {
           if (active !== session) return
           const scene = viewer.getSceneState()

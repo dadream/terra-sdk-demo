@@ -21,7 +21,9 @@ function bytes(size) {
 }
 
 async function call(path, method='GET', data, {key,signal,blob}={}) {
-  const options = {method, cache:'no-store', credentials:'same-origin', redirect:'error', mode:'same-origin'}
+  // Keep Origin on same-origin POST/DELETE for server-side request checks.
+  const options = {method, cache:'no-store', credentials:'same-origin', redirect:'error',
+    mode:'same-origin', referrerPolicy:'same-origin'}
   if (method !== 'GET') {
     options.headers = {'Content-Type':'application/json', 'X-Terra-Request':'1'}
     if (key) options.headers['Idempotency-Key'] = key
@@ -79,14 +81,18 @@ function terrainDemo() {
     }
   }
 
+  // The globe uses one sparse library. Only planar datasets are split into
+  // the continuous rectangles returned by the tile metadata endpoint.
+  const parts = () => mode() === 'globe' ? [ids] : details.parts
   function controls() {
     const polar = mode() === 'planar' && !planarAllowed()
     $('submit').disabled = !secure || !details || polar || submitting
     $('submit').textContent = !secure || owner ? '提交生产' : '登录并提交'
     $('zip').disabled = $('txt').disabled = !details || exporting
     $('clear').disabled = !ids.length
+    if (details) $('summary').textContent = '源文件共 '+bytes(details.bytes)+' · '+parts().length+' 个地形库'
     $('parts').textContent = polar ? '平面地形支持南纬 85° 至北纬 85°，此选区请使用球面。' :
-      (details ? details.parts.length+' 个分区 · ' : '') +
+      (details ? parts().length+' 个分区 · ' : '') +
       (mode() === 'globe' ? '仅地形光照' : '局部米制坐标 · 地形晕渲') + ' · 成果保留 24 小时'
   }
   function renderTiles() {
@@ -139,7 +145,6 @@ function terrainDemo() {
       const result = await call('/tiles?'+query,'GET',undefined,{signal:controller.signal})
       if (controller.signal.aborted) return
       details = result
-      $('summary').textContent = '源文件共 '+bytes(details.bytes)+' · '+details.parts.length+' 个地形库'
       renderTiles()
     } catch (error) {
       if (controller.signal.aborted) return
@@ -219,7 +224,7 @@ function terrainDemo() {
     if (!secure || owner || signingIn || !$('auth').open) return
     const fields = $('credentials').elements
     const data = {username:fields.username.value.trim(),password:fields.password.value}
-    if (!data.username || [...data.password].length < 12 || [...data.password].length > 128) {
+    if (!data.username || !data.password.trim() || [...data.password].length < 12 || [...data.password].length > 128) {
       $('auth-status').textContent = '请输入用户名和 12–128 个字符的密码。'
       return
     }
@@ -263,9 +268,9 @@ function terrainDemo() {
   function showReview() {
     if ($('submit').disabled) return
     if (!owner) return authenticate(true)
-    const parts = details.parts.map((part,index) => '分区 '+(index+1)+' · '+part.join(' / '))
+    const divisions = parts().map((part,index) => '分区 '+(index+1)+' · '+part.join(' / '))
     $('review-detail').textContent = (mode() === 'globe' ? '球面 · 128' : '平面 · 64')+
-      ' · '+bytes(details.bytes)+'\n'+parts.join('\n')+'\n目录版本 '+version
+      ' · '+bytes(details.bytes)+'\n'+divisions.join('\n')+'\n目录版本 '+version
     $('review-status').textContent = ''
     $('review').showModal()
   }

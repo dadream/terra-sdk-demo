@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="referrer" content="no-referrer">
+  <meta name="referrer" content="same-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <title>地形生产 · GLO-90 | Terra SDK</title>
   <link rel="stylesheet" href="/styles.css?rev=__TERRA_ASSET_REVISION__">
@@ -80,7 +80,7 @@
           <button id="txt" disabled>↓ tileList.txt</button>
           <button id="zip" disabled>↓ 输入包 ZIP</button>
         </div>
-        <p class="small">ZIP 内含 tileList.txt、sources.jsonl 和选区信息。</p>
+        <p class="small">ZIP 内含 tileList.txt 和源文件版本清单 sources.jsonl。</p>
         <fieldset>
           <legend>生产模式</legend>
           <div class="modes">
@@ -154,6 +154,7 @@
       <button id="tilt">倾斜</button><button id="top">俯视</button>
       <button id="copy">复制服务地址</button>
     </div>
+    <div id="preview-tiles" class="controls" aria-label="定位球面分幅" hidden></div>
     <p id="view-info" class="small"></p>
     <p id="pick" role="status">点击地形拾取高程。拖动平移，按住 Shift 拖动旋转。</p>
   </dialog>
