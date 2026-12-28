@@ -11,10 +11,10 @@ const planarTile = /^\/terra\/v1\/imagery\/ps-1k\/([0-2])\/([0-3])\/([0-3])\.jpg
 const responseHeaders = ['content-type','content-length','x-terra-format-version','x-terra-checksum',
   'x-terra-no-descendants','retry-after','cache-control','age','etag','last-modified']
 
-function terrainRelay(origin, upstream, concurrency, planarOrigin, {onRequest, maxBytes}) {
+function terrainRelay(origin, upstream, concurrency, planarOrigin, {registry, onRequest, maxBytes}) {
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 64)
     throw Error('Invalid terrain concurrency')
-  const globe = terrainCache(origin, upstream, {onRequest, concurrency, maxBytes})
+  const globe = terrainCache(origin, upstream, {registry, onRequest, concurrency, maxBytes})
   const agent = new http.Agent({keepAlive:true, maxSockets:concurrency, maxFreeSockets:4, timeout:750})
   function handle(req, res) {
     if (globe.handle(req, res)) return true

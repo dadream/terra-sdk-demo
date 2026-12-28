@@ -9,7 +9,7 @@ const route = /^\/terra\/v1\/datasets\/(globe(?:-[a-f0-9]{16})?)\/(manifest|avai
 const checksum = bytes => 'fnv1a64:' + fnv1a64(bytes)
 const maxPack = 4 * 1024 * 1024
 
-function terrainCache(origin, upstream, {onRequest, concurrency, maxBytes}) {
+function terrainCache(origin, upstream, {registry, onRequest, concurrency, maxBytes}) {
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 64 ||
       !Number.isInteger(maxBytes) || maxBytes < 0 || maxBytes > 256 * 1024 * 1024)
     throw Error('Invalid terrain gateway budget')
@@ -19,7 +19,7 @@ function terrainCache(origin, upstream, {onRequest, concurrency, maxBytes}) {
   // A matching versioned URL may be used after fetching the globe alias.
   const dimensions = new Map()
   function recordLimit(dataset, path) {
-    const n = dimensions.get(dataset) || 64
+    const n = registry?.get(dataset)?.dim || dimensions.get(dataset) || 64
     if (n === 64) return 72 * 1024
     const side = n + (path.startsWith('roots/') ? 1 : 0)
     return side * side * 16 + 4096
@@ -62,6 +62,8 @@ function terrainCache(origin, upstream, {onRequest, concurrency, maxBytes}) {
     const parts = route.exec(req.url)
     if (!parts) return false
     const [, dataset, path] = parts
+    const pin = registry?.get(dataset)
+    if (registry && !pin) { send(req, res, error(404)); return true }
     onRequest?.()
     const key = req.url
     const cached = cache.get(key)
@@ -82,7 +84,7 @@ function terrainCache(origin, upstream, {onRequest, concurrency, maxBytes}) {
       if (closed || pending.size >= 256) { send(req, res, error(503)); return true }
       const headers = {accept: '*/*', 'user-agent': 'TerraTerrainGateway/1'}
       if (condition) headers['if-none-match'] = condition
-      const request = http.get(origin + key, {agent, headers})
+      const request = http.get((pin?.origin || origin) + key, {agent, headers})
       ++reads
       upstream.add(request)
       job = {clients: new Map(), request}
@@ -127,6 +129,8 @@ function terrainCache(origin, upstream, {onRequest, concurrency, maxBytes}) {
           if (path === 'manifest' && code === 200) {
             let value
             try { value = JSON.parse(body) } catch { /* Preserve opaque legacy replies. */ }
+            if (pin && (value?.dataset_id !== 'globe' || value.content_revision !== pin.revision ||
+                value.patch_dim !== pin.dim)) return fail()
             const n = value?.dataset_id === 'globe' && [128, 256].includes(value.patch_dim)
               ? value.patch_dim : 64
             dimensions.set(dataset, n)

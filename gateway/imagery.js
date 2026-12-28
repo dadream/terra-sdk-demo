@@ -92,7 +92,12 @@ function tiandituTile(reply) {
 function imageryGateway(origin, outstanding, concurrency = 32, {aerial, env = {}, onRequest, tiandituClient} = {}) {
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 64)
     throw Error('Invalid imagery concurrency')
-  const cache = tileCache(env)
+  const pin = env.TERRA_BLUE_MARBLE_REVISION
+  if (pin && (!origin || !/^img-[0-9a-f]{24}$/.test(pin)))
+    throw Error('Invalid TERRA_BLUE_MARBLE_REVISION')
+  const prefix = pin ? blue + 'revisions/' + pin + '/' : blue
+  const cache = tileCache(pin ? {...env, TERRA_IMAGERY_REVISION_BLUE_MARBLE:pin,
+    TERRA_IMAGERY_DISK_MIB_BLUE_MARBLE:'0'} : env)
   const relay = env.TERRA_UPSTREAM_ORIGIN
   const cOrigin = relay || env.TERRA_TIANDITU_C_ORIGIN
   const wmts = !relay && env.TIANDITU_TOKEN && (tiandituClient || httpsClient(outstanding,new Set()))
@@ -162,7 +167,7 @@ function imageryGateway(origin, outstanding, concurrency = 32, {aerial, env = {}
       }}
     }
     if (!geodetic(path,route.max)) return {status:400}
-    const url = new URL(route.prefix + path, origin)
+    const url = new URL(prefix + path, origin)
     return {run(signal,bypass) {
       onRequest?.()
       return cache.read(route.id,url.href,s => readTile(url,agent,outstanding,s),signal,bypass)
@@ -228,18 +233,22 @@ function imageryGateway(origin, outstanding, concurrency = 32, {aerial, env = {}
   }
 
   function handle(req, res) {
-    const manifest = manifestRoute.exec(req.url)
-    const publicOrigin = relay ? 'http://' + req.headers.host : env.TERRA_IMAGERY_PUBLIC_ORIGIN
+    const publicOrigin = aerial.requestOrigin(req)
     const reject = code => { req.resume(); res.writeHead(code, {'Cache-Control':'no-store'}); res.end() }
     if (!aerial.allowed(req)) return reject(403)
-    if (manifest && accepts(req)) {
+    const versioned = req.url.startsWith(blue + 'revisions/')
+    if (versioned && (!pin || !req.url.startsWith(prefix))) return reject(404)
+    const url = versioned ? blue + req.url.slice(prefix.length) : req.url
+    const manifest = manifestRoute.exec(url)
+    if (manifest && accepts(req) && req.method !== 'POST') {
       const profile = profiles.get(manifest[1])
       if (!profile) return reject(404)
-      return sendImageryManifest(res, profile, publicOrigin, req.method === 'HEAD')
+      return sendImageryManifest(res, profile, publicOrigin, req.method === 'HEAD',
+        profile === BLUE_MARBLE ? pin : undefined, req.headers['if-none-match'])
     }
     const route = routeFor(req), post = req.method === 'POST'
     if (!route || !accepts(req)) return reject(404)
-    const path = req.url.slice(route.prefix.length)
+    const path = url.slice(route.prefix.length)
     if (post) {
       if (path !== 'batch') return reject(404)
       if (!req.headers.host || req.headers['content-type'] !== route.type ||

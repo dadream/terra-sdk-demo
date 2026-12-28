@@ -131,6 +131,8 @@ function sendTile(req, res, tile, version, shareable = version === '1') {
     // Aerial URLs are scoped to this deployment's authorization.
     const scope = shareable ? 'public' : 'private'
     headers['Cache-Control'] = scope + ', max-age=' + Math.max(0, Math.floor((tile.expiry - Date.now()) / 1000))
+    if (req.url.startsWith('/terra/v1/imagery/blue-marble/') && !req.url.includes('/revisions/'))
+      headers['Cache-Control'] = 'public, no-cache'
     if (req.headers['if-none-match'] === headers.ETag) return send(res,304,empty,headers)
   }
   headers['Content-Length'] = String(tile.data.length)
@@ -138,7 +140,14 @@ function sendTile(req, res, tile, version, shareable = version === '1') {
 }
 
 function aerialGateway(env, upstream, injectedClient) {
-  const origin = env.TERRA_IMAGERY_PUBLIC_ORIGIN
+  const tunnel = env.TERRA_IMAGERY_TUNNEL_ORIGIN
+  if (tunnel && (!/^http:\/\/localhost:[1-9][0-9]{0,4}$/.test(tunnel) || new URL(tunnel).origin !== tunnel))
+    throw Error('Invalid TERRA_IMAGERY_TUNNEL_ORIGIN')
+  const trusted = new Map([env.TERRA_IMAGERY_PUBLIC_ORIGIN, tunnel].filter(Boolean)
+    .map(value => [new URL(value).host, value]))
+  function requestOrigin(req) {
+    return relay ? 'http://' + req.headers.host : trusted.get(req.headers.host)
+  }
   const root = '/terra/v1/imagery/aerial/'
   const relay = env.TERRA_UPSTREAM_ORIGIN
   const sources = relay ? relaySources(relay, root) : aerialSources(env, root)
@@ -156,9 +165,10 @@ function aerialGateway(env, upstream, injectedClient) {
   function allowed(req, page = false) {
     if (closed) return false
     if (relay) return loopback(req)
+    const origin = requestOrigin(req)
     if (!origin) return false
-    const {host, referer, 'sec-fetch-site':site} = req.headers
-    return host === new URL(origin).host && (page ||
+    const {referer, 'sec-fetch-site':site} = req.headers
+    return (page ||
       (!req.headers.origin || req.headers.origin === origin) &&
       (!referer || referer.startsWith(origin + '/')) &&
       (!site || site === 'same-origin' || site === 'none'))
@@ -307,7 +317,7 @@ function aerialGateway(env, upstream, injectedClient) {
   }
   const batch = relay ? (id, body, type, res, signal) =>
     client.batch(id, body, type, res, signal, perSource[id], ready.get(id)) : undefined
-  return {root, options, handle, close, allowed, prepare, batch, enabled, modes, perSource}
+  return {root, options, handle, close, requestOrigin, allowed, prepare, batch, enabled, modes, perSource}
 
 }
 

@@ -369,3 +369,78 @@ test('large terrain records are limited to the grid advertised for this revision
   assert.equal((await request(detail + '1')).status, 502)
   assert.equal((await request(detail.replace(revision, 'globe-1123456789abcdef') + '0')).status, 502)
 })
+
+test('fixed terrain registry separates both globe revisions, rejects wrong manifests and unknown revisions', async t => {
+  const first = 'a'.repeat(16), second = 'b'.repeat(16)
+  let wrong = false
+  async function source(id, dim) {
+    const server = http.createServer((req, res) => {
+      if (req.url.endsWith('manifest')) return res.end(JSON.stringify({
+        dataset_id:'globe', patch_dim:dim, content_revision:'globe-' + (wrong ? first : id)}))
+      res.end(id)
+    })
+    return listen(t, {server,stop:() => server.close()})
+  }
+  const env = {TERRA_SRTM_REVISION:first, TERRA_GLO90_REVISION:second,
+    TERRA_TERRAIN_ORIGIN:await source(first,64), TERRA_GLO90_ORIGIN:await source(second,128)}
+  await assert.rejects(createGateway({...env,TERRA_SRTM_REVISION:second}),/distinct/)
+  const root = await listen(t,await createGateway(env)) + '/terra/v1/datasets/globe'
+  for (const [suffix,id] of [['',first],['-'+first,first],['-'+second,second]]) {
+    const path = root + suffix + '/'
+    assert.equal((await (await request(path+'manifest')).json()).content_revision,'globe-'+id)
+    for (const file of ['availability.bin','bootstrap.bin','roots/0/1/2','patches/0/1/2'])
+      assert.equal(await (await request(path+file)).text(),id)
+  }
+  assert.equal((await request(root+'-'+'0'.repeat(16)+'/manifest')).status,404)
+  wrong = true
+  assert.equal((await request(root+'-'+second+'/manifest')).status,502)
+})
+
+test('same-origin tunnel and public batch pin the Blue Marble archive without forwarding credentials', async t => {
+  const pin = 'img-'+'d'.repeat(24), alias = image+'blue-marble/', prefix = alias+'revisions/'+pin+'/'
+  const calls = []
+  const server = http.createServer((req,res) => {
+    calls.push([req.url, req.headers.cookie,req.headers.authorization])
+    res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public, max-age=60'})
+    res.end(png)
+  })
+  const env = {TERRA_BLUE_MARBLE_REVISION:pin,TERRA_IMAGERY_ORIGIN:await listen(t,{server,stop:()=>server.close()}),
+    TERRA_IMAGERY_PUBLIC_ORIGIN:'http://example.test', TERRA_IMAGERY_TUNNEL_ORIGIN:'http://localhost:18769'}
+  await assert.rejects(createGateway({...env,TERRA_BLUE_MARBLE_REVISION:'bad'}),/REVISION/)
+  await assert.rejects(createGateway({...env,TERRA_IMAGERY_TUNNEL_ORIGIN:'http://example.test:18769'}),/TUNNEL/)
+  const url = await listen(t,await createGateway(env))
+  function call(path, host, method='GET', extra={}) {
+    const origin = 'http://'+host
+    return new Promise((resolve,reject) => {
+      const req = http.request(url + path,{method,signal:AbortSignal.timeout(3000),headers:{host,origin,
+        referer:origin+'/demo/globe/',cookie:'test=1',authorization:'test','sec-fetch-site':'same-origin',
+        'content-type':contentType,...extra}},res=>{
+        const body=[]
+        res.on('data',chunk=>body.push(chunk))
+        res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body:Buffer.concat(body)}))
+      })
+      req.on('error',reject)
+      req.end(method==='POST' ? Buffer.alloc(12) : undefined)
+    })
+  }
+  for (const host of ['example.test','localhost:18769']) {
+    for (const uri of [alias,prefix]) {
+      const reply = await call(uri+'manifest',host)
+      assert.equal(reply.status,200)
+      const info = JSON.parse(reply.body)
+      assert.equal(info.revision,pin)
+      assert.equal(info.url_template,'http://'+host+prefix+'{z}/{x}/{y}.jpg')
+      assert.equal((await call(uri+'manifest',host,'GET',{'if-none-match':reply.headers.etag})).status,304)
+      assert.deepEqual((await call(uri+'0/0/0.jpg',host)).body,png)
+      const batch = await call(uri+'batch',host,'POST')
+      assert.equal(batch.status,200)
+      assert.deepEqual(batch.body.subarray(16),png)
+    }
+    assert.equal((await call(prefix+'batch',host,'POST',{origin:'https://other.test'})).status,403)
+    assert.equal((await call(prefix+'manifest',host,'GET',{referer:'https://other.test/'})).status,403)
+    assert.equal((await call(prefix.replace(pin,'img-'+'e'.repeat(24))+'manifest',host)).status,404)
+  }
+  assert.equal((await call(prefix+'manifest','localhost:18768')).status,403)
+  assert.ok(calls.length)
+  for (const c of calls) assert.deepEqual(c,[prefix+'0/0/0.jpg',undefined,undefined])
+})

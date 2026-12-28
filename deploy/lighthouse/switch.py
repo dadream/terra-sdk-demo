@@ -21,7 +21,7 @@ def sudo(*args, timeout=120):
                           timeout=timeout).stdout.decode()
 
 
-def replace_routes(text, alias, beijing=None, beijing128=None):
+def replace_routes(text, alias, beijing=None, beijing128=None, *, packed=False):
     require(re.fullmatch('tgw-[a-f0-9]{12}', alias), 'Invalid gateway alias')
     begin, end = '# BEGIN terra-gateway', '# END terra-gateway'
     require(not beijing128 or (beijing and beijing != beijing128),
@@ -36,17 +36,24 @@ def replace_routes(text, alias, beijing=None, beijing128=None):
         header Access-Control-Expose-Headers "ETag, X-Terra-Format-Version, X-Terra-Checksum, X-Terra-No-Descendants"
         reverse_proxy {dataset}:8080
     }}"""
+    ps = alias + '-ps' if packed else 'imagery'
     block = f"""{begin}{preview}
     handle /__local/* {{
         respond "" 404
     }}
     handle /terra/v1/imagery/ps-1k/* {{
-        reverse_proxy imagery:8080
+        reverse_proxy {ps}:8080 {{
+            header_up -Cookie
+            header_up -Authorization
+        }}
     }}
     @gateway path /terra/v1/datasets/globe/* /terra/v1/datasets/globe-* /terra/v1/imagery/* /demo/globe/ /demo/globe/index.html
     handle @gateway {{
         header Access-Control-Expose-Headers "ETag, X-Terra-Format-Version, X-Terra-Checksum, X-Terra-No-Descendants, X-Terra-Imagery-Stream"
-        reverse_proxy {alias}:8080
+        reverse_proxy {alias}:8080 {{
+            header_up -Cookie
+            header_up -Authorization
+        }}
     }}
     {end}"""
     if begin in text or end in text:
@@ -128,7 +135,7 @@ def switch(folder, origin, verify):
     original = sudo('cat', CADDY)
     info = json.loads((folder/'site/assets/release.json').read_text())
     candidate = replace_routes(original, folder.name, info.get('beijingDataset'),
-                               info.get('beijing128Dataset'))
+                               info.get('beijing128Dataset'), packed=bool(info.get('globeDatasets')))
     require(candidate != original and site != str(folder/'site'), 'Candidate already in use')
     config = folder/'Caddyfile.next'
     config.write_text(candidate)

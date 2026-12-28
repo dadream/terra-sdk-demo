@@ -106,12 +106,20 @@ function upstreamUrl(tile, token) {
 const BLUE_MARBLE = {...TIANDITU_PROFILE, id: 'blue-marble', srs: 'EPSG:4326',
   matrixLevelOffset: 0, maximumLevel: 7}
 
-function sendImageryManifest(res, profile, origin, head) {
-  const body = Buffer.from(JSON.stringify(imageryManifest(profile, origin)) + '\n')
+function sendImageryManifest(res, profile, origin, head, revision, condition) {
+  const manifest = imageryManifest(profile, origin)
+  if (revision) {
+    manifest.revision = revision
+    manifest.url_template = manifest.url_template.replace('/{z}', '/revisions/' + revision + '/{z}')
+  }
+  const body = Buffer.from(JSON.stringify(manifest) + '\n')
+  const etag = '"' + require('node:crypto').createHash('sha256').update(body).digest('hex') + '"'
+  res.setHeader('ETag', etag)
+  res.setHeader('Cache-Control', revision ? 'public, no-cache' : 'public, max-age=60')
+  if (condition === etag) { res.writeHead(304); return res.end() }
   res.writeHead(200, {
     'Content-Type': 'application/vnd.terra.imagery+json;version=1',
-    'Content-Length': body.length,
-    'Cache-Control': 'public, max-age=60'
+    'Content-Length': body.length
   })
   res.end(head ? undefined : body)
 }

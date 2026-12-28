@@ -82,7 +82,7 @@ async function createGateway(env, clients = {}) {
   // Relay mode uses only the configured gateway, even if a parent process
   // exported provider credentials or an unrelated direct origin.
   if (relay) env = Object.fromEntries(Object.entries(env).filter(([key]) =>
-    key === 'TERRA_UPSTREAM_ORIGIN' || key.startsWith('TERRA_TERRAIN_') ||
+    key === 'TERRA_UPSTREAM_ORIGIN' || key === 'TERRA_BLUE_MARBLE_REVISION' || key.startsWith('TERRA_TERRAIN_') ||
     key.startsWith('TERRA_IMAGERY_') && !key.endsWith('_ORIGIN')))
   const publicOrigin = origin(env.TERRA_IMAGERY_PUBLIC_ORIGIN, 'TERRA_IMAGERY_PUBLIC_ORIGIN', true)
   const blue = relay || origin(env.TERRA_IMAGERY_ORIGIN, 'TERRA_IMAGERY_ORIGIN')
@@ -93,9 +93,20 @@ async function createGateway(env, clients = {}) {
   const upstream = new UpstreamRequests()
   const terrainOrigin = relay || origin(env.TERRA_TERRAIN_ORIGIN || 'http://terrain-gateway:8080','TERRA_TERRAIN_ORIGIN')
   const planarOrigin = relay || origin(env.TERRA_PLANAR_ORIGIN, 'TERRA_PLANAR_ORIGIN')
+  const srtm = env.TERRA_SRTM_REVISION, glo90 = env.TERRA_GLO90_REVISION
+  const secondary = origin(env.TERRA_GLO90_ORIGIN, 'TERRA_GLO90_ORIGIN')
+  let registry
+  if (srtm || glo90 || secondary) {
+    if (!secondary || terrainOrigin === secondary || srtm === glo90 ||
+        ![srtm,glo90].every(id => /^[a-f0-9]{16}$/.test(id)))
+      throw Error('Expected distinct SRTM and GLO-90 origins and revisions')
+    const primary = {origin:terrainOrigin, revision:'globe-' + srtm, dim:64}
+    const global = {origin:secondary, revision:'globe-' + glo90, dim:128}
+    registry = new Map([['globe',primary],[primary.revision,primary],[global.revision,global]])
+  }
   const onRequest = () => observer.count()
   const terrain = terrainRelay(terrainOrigin, upstream, Number(env.TERRA_TERRAIN_CONCURRENCY || 12),
-    planarOrigin, {onRequest, maxBytes:Number(env.TERRA_TERRAIN_MEMORY_MIB ?? 16) * 1024 * 1024})
+    planarOrigin, {registry, onRequest, maxBytes:Number(env.TERRA_TERRAIN_MEMORY_MIB ?? 16) * 1024 * 1024})
   const aerial = sources && aerialGateway(env, upstream, clients.aerial)
   const imagery = sources && imageryGateway(blue, upstream, Number(env.TERRA_IMAGERY_CONCURRENCY || (relay ? 32 : 24)),
     {env, aerial, onRequest, tiandituClient:clients.tianditu})

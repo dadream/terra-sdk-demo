@@ -102,6 +102,16 @@ class Candidate(unittest.TestCase):
         self.assertNotIn(switch.ENV,[arg for call in self.calls for arg in call])
         self.assertNotIn(self.folder/'edge.yaml',[arg for call in self.calls for arg in call])
 
+    def test_globe_packs(self):
+        name = 'tgw-122334455661'
+        pinned = switch.replace_routes(CADDY,name,BJ64,BJ128,packed=True)
+        self.assertIn('reverse_proxy '+name+'-ps:8080',pinned)
+        self.assertIn('reverse_proxy '+name+':8080',pinned)
+        self.assertNotIn('reverse_proxy imagery:8080',pinned)
+        self.assertEqual(pinned.count('header_up -Cookie'),2)
+        self.assertIn('other.test { respond "other" }',pinned)
+        self.assertEqual(switch.replace_routes(pinned,name,BJ64,BJ128,packed=True),pinned)
+
     def test_preview_route(self):
         name = 'tgw-0123456789ab'
         dataset = BJ64
