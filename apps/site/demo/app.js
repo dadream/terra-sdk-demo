@@ -11,9 +11,16 @@
   const production = document.body.dataset.deployment === 'production'
   const offline = isGlobe && (parameters.get('offline') === '1' ||
     (!production && parameters.get('terrain') !== '1' && !parameters.has('imagery')))
-  const highGrid = isGlobe && !offline && parameters.get('terrain') === 'beijing128'
-  const beijing = highGrid || (isGlobe && !offline && parameters.get('terrain') === 'beijing')
-  const previewId = highGrid ? document.body.dataset.beijing128 : document.body.dataset.beijing
+  const previews = [
+    {value:'beijing-dem', terrain:'beijing', imagery:'none', label:'demo.beijing.option'},
+    {value:'beijing128-dem', terrain:'beijing128', imagery:'none', label:'demo.beijing.option128'},
+    {value:'beijing128-img-c', terrain:'beijing128', imagery:'tianditu-img-c', label:'demo.beijing.option128C'}
+  ]
+  const choices = isGlobe && !offline ? previews.filter(item => item.terrain === parameters.get('terrain')) : []
+  const preview = choices.find(item => item.imagery === parameters.get('imagery')) || choices[0]
+  const beijing = Boolean(preview)
+  const highGrid = preview?.terrain === 'beijing128'
+  const previewId = beijing && document.body.dataset[preview.terrain]
   const sdkBase = highGrid && document.body.dataset.beijingSdk || '/assets/'
   const revision = new URL(document.currentScript && document.currentScript.src ||
     document.querySelector('script[src*="app.js"]').src, window.location.href).search
@@ -450,13 +457,12 @@
 
   function setupBeijing() {
     if (!isGlobe || offline) return
-    function addPreview(key, value) {
-      const option = new Option(text(key), value)
-      option.dataset.i18n = key
+    for (const {value, terrain, label} of previews) {
+      if (!document.body.dataset[terrain]) continue
+      const option = new Option(text(label), value)
+      option.dataset.i18n = label
       elements.imagery.add(option)
     }
-    if (document.body.dataset.beijing) addPreview('demo.beijing.option', 'beijing-dem')
-    if (document.body.dataset.beijing128) addPreview('demo.beijing.option128', 'beijing128-dem')
     if (!beijing) return
     for (const [key, label] of Object.entries({
       'flight.kicker': 'source', 'flight.title': 'title', 'flight.description': 'coverage',
@@ -676,18 +682,16 @@
       if (!isGlobe || offline) return
       const name = elements.imagery.value
       const revision = ++imageryRevision
-      // A viewer owns its terrain manifest and caches for its full lifetime.
-      const target = name === 'beijing128-dem' ? 'beijing128' : name === 'beijing-dem' ? 'beijing' : null
-      if (beijing || target) {
-        const url = new URL(window.location.href)
-        url.searchParams.delete('terrain')
+      const target = previews.find(item => item.value === name)
+      const source = target?.imagery || name
+      const url = new URL(window.location.href)
+      if (target && source === 'none') url.searchParams.delete('imagery')
+      else url.searchParams.set('imagery', source)
+      // Keep the current viewer and its terrain cache for texture-only switches.
+      if (preview?.terrain !== target?.terrain || (beijing && !state.viewer)) {
         url.searchParams.delete('scenario')
-        if (target) {
-          url.searchParams.set('terrain', target)
-          url.searchParams.delete('imagery')
-        } else {
-          url.searchParams.set('imagery', name)
-        }
+        if (target) url.searchParams.set('terrain', target.terrain)
+        else url.searchParams.delete('terrain')
         const view = state.viewer?.camera.getView() || transfer?.view
         if (!view) {
           window.location.assign(url.href)
@@ -702,17 +706,16 @@
       try {
         elements.error.hidden = true
         liveReadouts.write(elements.runtime, text('demo.status.loading'))
-        const imagery = await loadImagery(name)
+        const imagery = await loadImagery(source)
         if (state.destroyed || revision !== imageryRevision) return
         state.viewer.imagery.setSource(imagery)
         // Attribution follows the source actually published by the SDK.
-        const url = new URL(window.location.href)
-        url.searchParams.set('imagery', name)
-        window.history.replaceState(null, '', url)
+        window.history.replaceState(window.history.state, '', url)
       } catch (error) {
         if (state.destroyed || revision !== imageryRevision) return
         const status = state.viewer.getStatus()
-        elements.imagery.value = status.requestedImageryId || status.imageryId
+        const previous = status.requestedImageryId || status.imageryId
+        elements.imagery.value = choices.find(item => item.imagery === previous)?.value || preview?.value || previous
         showError(error)
       }
     })
@@ -919,7 +922,8 @@
         scenarioPhase('motion')
         const host = {
           signal: controller.signal, input: 'DOM wheel', frame: cb => requestAnimationFrame(cb), cancelFrame: id => cancelAnimationFrame(id),
-          now: () => performance.now(), fault: state.fault, firstSource: imageryProfile(elements.imagery.value),
+          now: () => performance.now(), fault: state.fault, firstSource: imageryProfile(
+            choices.find(item => item.value === elements.imagery.value)?.imagery || elements.imagery.value),
           get restore() { return !state.destroyed },
           wheel: delta => canvas.dispatchEvent(new WheelEvent('wheel', {deltaY:delta, clientX:canvas.clientWidth/2, clientY:canvas.clientHeight/2, cancelable:true})),
           restoreContext
@@ -1058,8 +1062,8 @@
     const fallback = production && parameters.get('terrain') !== '1' ? 'blue-marble' : 'none'
     const valid = ['blue-marble', 'none', 'tianditu-img-c', 'tianditu-img-w'].includes(requested) ||
       localNames.has(requested)
-    const requestedImagery = offline ? 'grid' : beijing ? 'none' : (valid ? requested : fallback)
-    elements.imagery.value = beijing ? (highGrid ? 'beijing128-dem' : 'beijing-dem') : isGlobe ? requestedImagery : 'ps-1k'
+    const requestedImagery = offline ? 'grid' : preview?.imagery || (valid ? requested : fallback)
+    elements.imagery.value = isGlobe ? (preview?.value || requestedImagery) : 'ps-1k'
     if (beijing && !/^bj-glo90-[0-9a-f]{16}$/.test(previewId)) throw Error(text('demo.beijing.unavailable'))
     const cacheMode = new Map([['cold', 'reload'], ['revalidate', 'no-cache'],
       ['disabled', 'no-store']]).get(parameters.get('cache')) || 'default'
@@ -1096,7 +1100,7 @@
     if (['mini', 'mobile', 'desktop'].includes(profile)) options.profile = profile
     if (profile === 'mini' || parameters.get('execution') === 'direct') options.workerUrl = null
     if (isGlobe) {
-      if (!offline && !beijing && parameters.get('transport') !== 'get')
+      if (!offline && (!beijing || highGrid) && parameters.get('transport') !== 'get')
         options.configureImageTransport = window.TerraDemoImagery
       if (parameters.get('bootstrap') === '0') options.terrainBootstrap = false
       if (transfer) options.initialView = transfer.view

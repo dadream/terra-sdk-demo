@@ -224,6 +224,7 @@
     'demo.tiandituW': ['天地图 img_w · EPSG:3857', 'Tianditu img_w · EPSG:3857'],
     'demo.beijing.option': ['北京 GLO-90 · 64 · 无影像', 'Beijing GLO-90 · 64 · no imagery'],
     'demo.beijing.option128': ['北京 GLO-90 · 128 · 无影像', 'Beijing GLO-90 · 128 · no imagery'],
+    'demo.beijing.option128C': ['北京 128 · 天地图 EPSG:4490', 'Beijing 128 · Tianditu EPSG:4490'],
     'demo.beijing.reset': ['山区', 'Hills'],
     'demo.beijing.title': ['北京西山 · 90 米地形', 'Beijing hills · 90 m DEM'],
     'demo.beijing.coverage': ['东经 115–117°，北纬 39–41°。范围外为零高程。点“山区”定位西山，点击地表查看高程。', '115–117° E, 39–41° N. Zero elevation outside. Select Hills to locate the test area. Click the terrain for height.'],

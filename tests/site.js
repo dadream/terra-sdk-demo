@@ -69,6 +69,14 @@ assert.equal(globePage.includes('src="/assets/terra_browser_bundle.js'), !high)
 assert.ok(!read('demo/planar/index.html').includes('data-beijing'))
 if (high) {
   const {base, files} = info.beijing128Runtime
+  const self = {}
+  new Script(read(base + 'terra_browser_bundle.js')).runInNewContext({self, URL})
+  const source = self.TerraWebSdk.imagery.resolveImageryProfile('tianditu-img-c', '',
+    'tianditu-img-c', 'http://127.0.0.1')
+  assert.equal(source.texture.crs, 'EPSG:4490')
+  assert.equal(source.resolveTile({level:0, matrix:1, column:0, row:0}),
+    'http://127.0.0.1/terra/v1/imagery/tianditu/img-c/0/0/0.jpg')
+  assert.ok(catalog.includes("'demo.beijing.option128C':"))
   assert.match(base, /^\/assets\/preview-[0-9a-f]{16}\/$/)
   assert.ok(globePage.includes('data-beijing128="' + info.beijing128Dataset + '"'))
   assert.ok(globePage.includes('data-beijing-sdk="' + base + '"'))

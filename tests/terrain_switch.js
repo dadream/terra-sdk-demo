@@ -26,7 +26,7 @@ async function open(query = '', state = {other:42}) {
   const nodes = new Map()
   function node(id) {
     if (!nodes.has(id)) nodes.set(id, {dataset:{}, hidden:true, value:'1', setAttribute:noop,
-      add:noop, replaceChildren:noop, querySelector:node, removeEventListener:noop,
+      items:[], add(option) { this.items.push(option) }, replaceChildren:noop, querySelector:node, removeEventListener:noop,
       addEventListener(type, fn) { this[type] = fn },
       getBoundingClientRect:() => ({width:900, height:600})})
     return nodes.get(id)
@@ -64,11 +64,11 @@ async function open(query = '', state = {other:42}) {
     TerraLightweightScenarios:{faultControl:request => ({request})},
     TerraViewerStatus:{observe:noop, setText:write, preserveText:() => ({write, destroy:noop})}}
   app.runInNewContext({window, document, location, history, URL, URLSearchParams, AbortController, setTimeout,
-    Option:class { dataset = {} }, ResizeObserver:class { observe() {} }})
+    Option:class { dataset = {}; constructor(text, value) { this.value = value } }, ResizeObserver:class { observe() {} }})
   await tick()
   assert.ok(window.__terraProductDemo, node('error-message').textContent || 'Demo failed')
   const select = node('imagery-profile')
-  return {node, camera, history, options, select, get imagery() { return imagery },
+  return {node, camera, history, location, options, select, get imagery() { return imagery },
     async change(value) {
       select.value = value
       await select.change()
@@ -138,4 +138,44 @@ test('Beijing 128 selects a matched SDK and retains the view across 64 and globa
   const globe = await again.change('none')
   assert.equal(globe.options.manifest.dataset_id, 'globe')
   assert.deepEqual(structuredClone(globe.options.initialView), orbit)
+})
+
+test('Beijing 128 has its own Tianditu C link, separate from the global layer', async () => {
+  const page = await open('?terrain=beijing128&imagery=tianditu-img-c')
+  assert.equal(page.options.manifest.dataset_id, high)
+  assert.equal(page.select.value, 'beijing128-img-c')
+  assert.ok(page.select.items.some(item => item.value === page.select.value &&
+    item.dataset.i18n === 'demo.beijing.option128C'))
+  assert.equal(page.options.workerUrl, previewRoot + 'terra_worker.js?rev=abc')
+  assert.equal(page.imagery.id, 'tianditu-img-c')
+  assert.equal(page.camera.getView().target.longitudeDegrees, 115.8)
+  assert.equal(page.camera.getView().target.latitudeDegrees, 40.1)
+  const globe = await page.change('tianditu-img-c')
+  assert.equal(globe.options.manifest.dataset_id, 'globe')
+  assert.equal(globe.imagery.id, 'tianditu-img-c')
+  assert.deepEqual(globe.camera.getView(), page.camera.getView())
+})
+
+test('switching just the 128 texture retains the viewer, view and history', async () => {
+  const globe = await open('?transport=get')
+  globe.camera.setView(orbit)
+  const page = await globe.change('beijing128-img-c')
+  assert.equal(page.options.manifest.dataset_id, high)
+  assert.equal(page.options.configureImageTransport, undefined)
+  assert.equal(page.location.searchParams.get('terrain'), 'beijing128')
+  assert.equal(page.location.searchParams.get('imagery'), 'tianditu-img-c')
+  assert.deepEqual(page.camera.getView(), orbit)
+  assert.equal(await page.change('beijing128-dem'), page)
+  assert.equal(page.imagery, false)
+  assert.equal(page.location.searchParams.has('imagery'), false)
+  assert.equal(page.location.searchParams.get('terrain'), 'beijing128')
+  assert.equal(await page.change('beijing128-img-c'), page)
+  assert.equal(page.imagery.id, 'tianditu-img-c')
+  assert.equal(page.location.searchParams.get('imagery'), 'tianditu-img-c')
+  assert.deepEqual(page.history.state, {other:42})
+  assert.deepEqual(page.camera.getView(), orbit)
+  const small = await page.change('beijing-dem')
+  assert.equal(small.imagery, false)
+  assert.equal(small.options.manifest.dataset_id, preview)
+  assert.deepEqual(small.camera.getView(), orbit)
 })
