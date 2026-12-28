@@ -206,7 +206,7 @@ function server({store, inventory, artifacts, origin, localOrigin}) {
       check(['failed', 'cancelled'].includes(row.status), 409, 'retry', '只能重试失败或已取消的任务')
       return result(store.enqueue(owner, row.selection, row.mode, headers['idempotency-key'] || 'retry-' + job,
         inventory.version, job), 202)
-    } else if (post && action === 'publications') store.publish(owner, job, data.part)
+    } else if (post && action === 'publications') store.publish(owner, job, data.part, data.expectedPublicationId)
     else missing()
     return result(job)
   }

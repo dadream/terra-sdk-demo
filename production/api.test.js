@@ -125,7 +125,20 @@ test('session, owner scoping, same-origin writes, idempotency and private downlo
   const published = (await a('POST', '/jobs/' + second + '/publications', 200, {part: 0})).job.parts[0]
   await b('DELETE', '/publications/' + published.publicationId, 404)
   await b('GET', '/terra/v1/datasets/' + published.datasetId + '/manifest', 404)
+  const publish = '/jobs/' + second + '/publications'
+  const wake = {part:0,expectedPublicationId:published.publicationId}
+  await a('POST',publish,422,{part:0,expectedPublicationId:null})
+  await b('POST',publish,404,wake)
+  store.run("UPDATE parts SET state='sleeping' WHERE pub=?",published.publicationId)
+  const started = (await a('POST',publish,200,wake)).job.parts[0]
+  assert.equal(started.publicationId,published.publicationId)
+  assert.equal(started.publicationStatus,'starting')
   await a('DELETE', '/publications/' + published.publicationId, 200)
+  await a('POST',publish,409,wake)
+  assert.equal((await a('GET','/jobs/'+second,200)).job.parts[0].publicationStatus,'revoked')
+  const fresh = (await a('POST',publish,200,{part:0})).job.parts[0]
+  assert.notEqual(fresh.publicationId,published.publicationId)
+  await a('POST',publish,409,wake)
   store.run('UPDATE jobs SET expires=? WHERE id=?', now(), second)
   await a('GET', href, 410)
   await a('DELETE', '/session', 200)

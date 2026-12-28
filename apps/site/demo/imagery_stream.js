@@ -26,7 +26,11 @@
     const get = transport.fetch
     transport.fetch = (url, init) => {
       const task = get(url, init)
-      const root = roots.find(p => url.startsWith(p))
+      let root = roots.find(p => url.startsWith(p))
+      if (root?.endsWith(blue)) {
+        const version = /^revisions\/img-[0-9a-f]{24}\//.exec(url.slice(root.length))
+        if (version) root += version[0]
+      }
       if (!root || streams.has(root)) return task
       const tile = coordinates(url,root), aerial = isProvider(root)
       if (tile && tile[0] <= (aerial ? 1 : 0)) task.promise.then(response => {
@@ -45,8 +49,12 @@
     }
   }
 
+  function isBlue(root) {
+    return root.endsWith(blue) || /\/terra\/v1\/imagery\/blue-marble\/revisions\/img-[0-9a-f]{24}\/$/.test(root)
+  }
+
   function isProvider(root) {
-    return !root.endsWith(route) && !root.endsWith(blue)
+    return !root.endsWith(route) && !isBlue(root)
   }
 
   function coordinates(url, root) {
@@ -64,7 +72,7 @@
     if (!/^(0|[1-9]\d?)\/(0|[1-9]\d{0,8})\/(0|[1-9]\d{0,8})$/.test(path)) return
     const [z,x,y] = path.split('/').map(Number)
     if (wmts && (z < 1 || z > 18)) return
-    if (z <= (aerial ? 28 : root.endsWith(blue) ? 7 : 17) &&
+    if (z <= (aerial ? 28 : isBlue(root) ? 7 : 17) &&
         x < 2 ** (z + (aerial ? 0 : 1)) && y < 2 ** z) return [z,x,y]
   }
 

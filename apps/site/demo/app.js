@@ -19,12 +19,14 @@
   const choices = isGlobe && !offline ? previews.filter(item => item.terrain === parameters.get('terrain')) : []
   const preview = choices.find(item => item.imagery === parameters.get('imagery')) || choices[0]
   const beijing = Boolean(preview)
-  const highGrid = preview?.terrain === 'beijing128'
+  const data = document.body.dataset
+  const layers = isGlobe && !offline && !beijing && data.globeSdk ? TerraGlobe.select(data,parameters) : null
+  const highGrid = preview?.terrain === 'beijing128' || layers?.patchDim === 128
   const previewId = beijing && document.body.dataset[preview.terrain]
-  const sdkBase = highGrid && document.body.dataset.beijingSdk || '/assets/'
+  const sdkBase = highGrid && (data.globeSdk || data.beijingSdk) || '/assets/'
   const revision = new URL(document.currentScript && document.currentScript.src ||
     document.querySelector('script[src*="app.js"]').src, window.location.href).search
-  if (document.body.dataset.beijingSdk) {
+  if (data.globeSdk || data.beijingSdk) {
     // Never mix the preview bundle, Worker and Wasm with the released SDK.
     await new Promise(resolve => {
       const script = document.createElement('script')
@@ -158,11 +160,11 @@
   function updateStaticLabels() {
     if (!elements.groundPick.hidden) renderPickedGround()
     if (state.scenarioPhase) liveReadouts.write(elements.scenarioStatus, text('demo.scenario.' + state.scenarioPhase))
-    elements.workspaceTitle.textContent = text(isGlobe ? 'demo.workspace' : 'demo.workspace.planar')
+    elements.workspaceTitle.textContent = text(layers ? 'demo.layers.workspace' : isGlobe ? 'demo.workspace' : 'demo.workspace.planar')
     elements.mode.textContent = isGlobe
       ? text('demo.globe') : text('demo.planar')
     liveReadouts.write(elements.cameraHeightLabel, text(isGlobe ? 'demo.cameraHeight' : 'demo.cameraRange'))
-    const resetLabel = text(beijing ? 'demo.beijing.reset' : isGlobe ? 'demo.globe' : 'demo.reset')
+    const resetLabel = text(layers ? 'demo.layers.reset' : beijing ? 'demo.beijing.reset' : isGlobe ? 'demo.globe' : 'demo.reset')
     elements.reset.textContent = resetLabel
     elements.reset.title = resetLabel
     elements.reset.setAttribute('aria-label', resetLabel)
@@ -175,6 +177,7 @@
   }
 
   document.body.dataset.embed = embedded ? 'true' : 'false'
+  if (layers) elements.debugToggle.hidden = parameters.get('debug') !== '1'
   updateStaticLabels()
   window.addEventListener('terra-language-change', () => {
     updateStaticLabels()
@@ -218,8 +221,17 @@
   function browserRequest(options) {
     // A simulated S4 request may reach this adapter after its delay expires.
     if (state.destroyed) throw new DOMException('Viewer closed', 'AbortError')
-    const task = sdk.transport.browserRequest(Object.assign({}, options,
-      {url: rewriteLoopbackUrl(options.url)}))
+    const task = sdk.transport.browserRequest({...options, url: rewriteLoopbackUrl(options.url),
+      cacheMode: layers?.mine ? 'no-store' : options.cacheMode})
+    if (layers?.mine) {
+      task.promise.then(response => {
+        // Missing private patches are expected outside the selected area.
+        // Only the production API's JSON 404 means the publication is gone.
+        if ([401,403,410].includes(response.statusCode) || (response.statusCode === 404 &&
+            response.header?.['content-type']?.startsWith('application/json')))
+          failLayers(Error('预览授权或发布已失效，请重新打开任务。'))
+      }, () => {})
+    }
     if (!options.responseType || options.url.endsWith('/bootstrap.bin')) state.manifestRequest = task
     return task
   }
@@ -265,7 +277,8 @@
       return localProfiles.get(name)
     }
     if (name === 'none') return false
-    return sdk.imagery.resolveImageryProfile(name, '', name, sdkOrigin)
+    const source = sdk.imagery.resolveImageryProfile(name, '', name, sdkOrigin)
+    return layers && name === 'blue-marble' ? TerraGlobe.versionedBlue(source,layers.blue) : source
   }
 
   async function loadImagery(name) {
@@ -456,7 +469,7 @@
   }
 
   function setupBeijing() {
-    if (!isGlobe || offline) return
+    if (!isGlobe || offline || layers) return
     for (const {value, terrain, label} of previews) {
       if (!document.body.dataset[terrain]) continue
       const option = new Option(text(label), value)
@@ -658,7 +671,8 @@
         state.flightPhase = 'ready'
         state.flightStaged = false
         viewer.camera.setView(ridgeView())
-      } else if (isGlobe) viewer.camera.showGlobe()
+      } else if (layers?.initial) viewer.camera.setView(layers.initial)
+      else if (isGlobe) viewer.camera.showGlobe()
       else viewer.camera.reset()
     })
     elements.debugToggle.addEventListener('click', () => {
@@ -678,13 +692,31 @@
         state.statusObserver?.refresh()
       } catch (error) { showError(error) }
     }, {signal: state.lifetime.signal})
-    elements.imagery.addEventListener('change', async () => {
-      if (!isGlobe || offline) return
-      const name = elements.imagery.value
+    if (layers) {
+      state.controls = TerraGlobe.mount(layers,text, (group,id) => {
+        if (group === 'imagery') return switchImage(id)
+        const url = TerraGlobe.urlFor(layers,id,layers.imagery,new URL(window.location.href))
+        const view = state.viewer.camera.getView()
+        const previous = layers.mine ? null : layers.name
+        window.history.replaceState({...window.history.state, terraTerrainSwitch:{view, orbitView, previous}}, '', url)
+        destroy()
+        window.location.reload()
+      }, view => {
+        leaveGround()
+        state.viewer.camera.setView(view)
+        elements.groundPick.hidden = true
+      }, state.lifetime.signal)
+    } else {
+      elements.imagery.addEventListener('change', () => switchImage(elements.imagery.value))
+    }
+
+    async function switchImage(name) {
+      if (!isGlobe || offline || state.destroyed) return
       const revision = ++imageryRevision
       const target = previews.find(item => item.value === name)
       const source = target?.imagery || name
-      const url = new URL(window.location.href)
+      const url = layers ? TerraGlobe.urlFor(layers,layers.name,source,new URL(window.location.href))
+        : new URL(window.location.href)
       if (target && source === 'none') url.searchParams.delete('imagery')
       else url.searchParams.set('imagery', source)
       // Keep the current viewer and its terrain cache for texture-only switches.
@@ -709,16 +741,25 @@
         const imagery = await loadImagery(source)
         if (state.destroyed || revision !== imageryRevision) return
         state.viewer.imagery.setSource(imagery)
+        if (layers) {
+          elements.imagery.value = layers.imagery = source
+          state.controls.refresh()
+        }
         // Attribution follows the source actually published by the SDK.
         window.history.replaceState(window.history.state, '', url)
       } catch (error) {
         if (state.destroyed || revision !== imageryRevision) return
+        if (layers) {
+          state.controls.refresh()
+          showError(error)
+          return
+        }
         const status = state.viewer.getStatus()
         const previous = status.requestedImageryId || status.imageryId
         elements.imagery.value = choices.find(item => item.imagery === previous)?.value || preview?.value || previous
         showError(error)
       }
-    })
+    }
   }
 
   function renderPickedGround() {
@@ -728,6 +769,8 @@
       ? number(hit.longitudeDegrees, 6) + '°, ' + number(hit.latitudeDegrees, 6) + '°'
       : 'X ' + number(hit.x, 2) + ', Y ' + number(hit.y, 2))
     elements.groundPick.textContent = hit ? label + ' · ' + point + ' · ' + number(hit.heightMeters, 1) + ' m' : label
+    if (layers?.mine && hit && !layers.tiles.includes(TerraGrid.tile(hit.longitudeDegrees,hit.latitudeDegrees)))
+      elements.groundPick.textContent = point + ' · ' + text('demo.layers.outside')
     elements.groundPick.hidden = false
   }
 
@@ -995,6 +1038,15 @@
     if (state.destroyed) return state.closing
     state.destroyed = true
     state.lifetime.abort()
+    state.controls?.close()
+    if (layers?.mine) {
+      canvas.hidden = true
+      state.groundHit = layers.initial = layers.tiles = layers.revision = layers.dataset = null
+      elements.groundPick.hidden = elements.debug.hidden = true
+      for (const item of [elements.debugText,elements.groundPick,elements.center,elements.cameraHeight,elements.groundHeight])
+        item.textContent = ''
+      delete window.__terraProductDemo
+    }
     state.imageryRequest?.abort()
     state.manifestRequest?.abort()
     if (state.scenarioController) state.scenarioController.abort()
@@ -1045,8 +1097,10 @@
 
   async function main() {
     installCanvasAdapter()
+    if (isGlobe && parameters.get('terrain') === 'mine' && !layers)
+      throw Error('个人成果需要通过已启用生产服务的 Globe 入口打开。')
     setupBeijing()
-    const transfer = takeTerrainSwitch()
+    const transfer = state.transfer = takeTerrainSwitch()
     wireControls(transfer)
     wireFlight()
     wireEnvironmentControls()
@@ -1062,12 +1116,14 @@
     const fallback = production && parameters.get('terrain') !== '1' ? 'blue-marble' : 'none'
     const valid = ['blue-marble', 'none', 'tianditu-img-c', 'tianditu-img-w'].includes(requested) ||
       localNames.has(requested)
-    const requestedImagery = offline ? 'grid' : preview?.imagery || (valid ? requested : fallback)
+    const requestedImagery = offline ? 'grid' : layers?.imagery || preview?.imagery || (valid ? requested : fallback)
     elements.imagery.value = isGlobe ? (preview?.value || requestedImagery) : 'ps-1k'
     if (beijing && !/^bj-glo90-[0-9a-f]{16}$/.test(previewId)) throw Error(text('demo.beijing.unavailable'))
     const cacheMode = new Map([['cold', 'reload'], ['revalidate', 'no-cache'],
       ['disabled', 'no-store']]).get(parameters.get('cache')) || 'default'
-    const dataset = beijing ? previewId : isGlobe ? 'globe' : 'ps-1k'
+    if (layers?.mine) await TerraGlobe.prepare(layers,state.lifetime.signal,failLayers)
+    if (state.destroyed) return
+    const dataset = layers?.dataset || (beijing ? previewId : isGlobe ? 'globe' : 'ps-1k')
     const manifestPath = '/terra/v1/datasets/' + dataset + '/manifest'
     const metadata = offline ? null : browserRequest({url: sdkOrigin + manifestPath,
       maximumResponseBytes: 1024 * 1024, timeout: 15000, cacheMode})
@@ -1077,12 +1133,13 @@
     if (beijing && (response.data.dataset_id !== previewId || response.data.patch_dim !== (highGrid ? 128 : 64) ||
         !response.data.availability?.prefix_closed))
       throw Error(text('demo.beijing.unavailable'))
-    const layers = offline ? {terrain: false} : {serviceOrigin: sdkOrigin, manifest: response.data}
+    if (layers) TerraGlobe.checkManifest(layers,response.data)
+    const source = offline ? {terrain: false} : {serviceOrigin: sdkOrigin, manifest: response.data}
     state.fault = window.TerraLightweightScenarios.faultControl(browserRequest, setTimeout)
     const options = {
       mode,
       canvas,
-      ...layers,
+      ...source,
       cacheMode,
       wasmUrl: sdkBase + 'terra_sdk.wasm',
       fetchTextures: offline ? gridTile : (url, options) => state.destroyed
@@ -1100,10 +1157,16 @@
     if (['mini', 'mobile', 'desktop'].includes(profile)) options.profile = profile
     if (profile === 'mini' || parameters.get('execution') === 'direct') options.workerUrl = null
     if (isGlobe) {
-      if (!offline && (!beijing || highGrid) && parameters.get('transport') !== 'get')
-        options.configureImageTransport = window.TerraDemoImagery
+      if (!offline && (!beijing || highGrid) && parameters.get('transport') !== 'get') {
+        // In HTTP mode the SDK sees the loopback origin. fetchTextures
+        // rewrites both GETs and batches to the same relative gateway path.
+        options.configureImageTransport = publicHttp
+          ? (transport,platform) => window.TerraDemoImagery(transport,platform,sdkOrigin,options)
+          : window.TerraDemoImagery
+      }
       if (parameters.get('bootstrap') === '0') options.terrainBootstrap = false
       if (transfer) options.initialView = transfer.view
+      else if (layers?.initial) options.initialView = layers.initial
       else if (beijing) options.initialView = ridgeView()
       else options.initialTarget = {
         longitudeDegrees: 116.4074,
@@ -1125,7 +1188,8 @@
     state.suspended = document.hidden
     if (state.suspended) viewer.pause()
     wirePointerInteraction()
-    elements.imagery.disabled = !isGlobe || offline
+    elements.imagery.disabled = !isGlobe || offline || Boolean(layers)
+    state.controls?.ready()
     state.resizeObserver = new ResizeObserver(resizeViewport)
     state.resizeObserver.observe(canvas)
     window.addEventListener('resize', resizeViewport, {signal: state.lifetime.signal})
@@ -1147,13 +1211,45 @@
     if (parameters.get('scenario') === 'S6' && parameters.get('profile') === 'mini') await runScenario('S6')
   }
 
+  function failLayers(error) {
+    if (state.destroyed) return
+    showError(error)
+    const back = document.createElement('a')
+    if (layers.mine) {
+      back.href = TerraGlobe.jobs
+      back.textContent = text('demo.layers.jobs')
+    } else {
+      const previous = state.transfer?.previous || layers.name
+      const image = state.transfer?.previous ? layers.imagery : 'none'
+      back.href = TerraGlobe.urlFor(layers,previous,image,new URL(window.location.href)).href
+      back.textContent = text(state.transfer?.previous ? 'demo.layers.previous' : 'demo.terrainOnly')
+    }
+    const retry = document.createElement('button')
+    retry.type = 'button'
+    retry.textContent = text('demo.layers.retry')
+    function go(url) {
+      if (state.transfer && !layers.mine)
+        window.history.replaceState({...window.history.state,terraTerrainSwitch:state.transfer}, '', url)
+      else window.history.replaceState(window.history.state, '', url)
+      window.location.reload()
+    }
+    retry.onclick = () => go(window.location.href)
+    if (!layers.mine) back.onclick = event => { event.preventDefault(); go(back.href) }
+    elements.error.append(retry,back)
+    destroy()
+  }
+
+  if (layers?.mine) window.addEventListener('pageshow', event => {
+    if (event.persisted) window.location.reload()
+  })
   window.addEventListener('pagehide', event => {
-    if (event.persisted) visibilityChanged(event)
+    if (event.persisted && !layers?.mine) visibilityChanged(event)
     else destroy()
   }, {signal: state.lifetime.signal})
   window.addEventListener('pageshow', visibilityChanged, {signal: state.lifetime.signal})
   main().catch(async error => {
     if (state.destroyed || error.message === 'Navigation scenario cancelled') return
+    if (layers && !window.__terraProductDemo) return failLayers(error)
     showError(error)
     if (!window.__terraProductDemo) {
       await destroy()

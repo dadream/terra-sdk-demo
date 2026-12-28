@@ -65,11 +65,38 @@ node tests/site.js
 
 每个模式使用独立输出目录。`TERRA_SITE_DIR` 只放构建产物，避免混入其他可下载文件。部署时传给 Compose 相同的 `TERRA_SITE_DIR`。普通服务器可接独立地形服务和图源，工作站可配置单一数据上游，见[网关说明](gateway/README.md)。
 
+## 双地形与个人球面预览
+
+在生产模式中同时设置以下变量即可构建双地形站点，三项修订缺一会退出。影像修订取自已发布的 Blue Marble 合包，格式为 `img-` 加 24 位小写十六进制字符。运行时目录需包含通过校验的 128 版清单、浏览器脚本、Worker 和 Wasm。全国 SRTM 继续使用发行包的 64 版运行时。
+
+```bash
+export TERRA_DEMO_MODE=production TERRA_TERRAIN_DEMO=1
+export TERRA_GLO90_REVISION=9b03ea07f5f005f9
+export TERRA_SRTM_REVISION=57549e79cf5a5cc4
+export TERRA_BLUE_MARBLE_REVISION="${TERRA_IMAGERY_REVISION_BLUE_MARBLE:?}"
+export TERRA_BEIJING_RUNTIME=/path/to/patch-128/web
+node scripts/build_site.js /path/to/release
+node tests/site.js
+node --test tests/imagery_stream.js tests/terrain_switch.js tests/terrain_demo.js production/api.test.js
+```
+
+| 页面参数 | 行为 |
+| --- | --- |
+| 省略参数 | 全球 GLO-90 与 Blue Marble |
+| `?terrain=srtm&imagery=none` 或 `?terrain=1` | 全国 SRTM，仅地形 |
+| `?terrain=glo90&imagery=tianditu-img-c` | 全球 GLO-90 与天地图经纬度纹理 |
+| `?terrain=mine&job=<jobId>&part=0&imagery=none` | 核对本人已发布的任务后定位至选区，默认关闭纹理 |
+| `?offline=1` | 本地网格和零高程球面 |
+
+两组单选可分别切换。排障时可在 URL 追加参数 `debug=1` 显示调试按钮。影像支持 `none`、`blue-marble`、`tianditu-img-c`、`tianditu-img-w`、`bing-aerial`、`esri-world-imagery`。图源未配置时页面会提示，切换影像时沿用当前查看器，切换地形时保留完整视角。合包的单片和批流均使用 `/terra/v1/imagery/blue-marble/revisions/<img-revision>/`。页面从构建产物读取固定修订，公开访问无需登录。
+
+启用 `TERRA_TERRAIN_DEMO=1` 时，球面任务从“我的任务”跳转到同一页，平面任务保留原弹窗。私有地形使用同源会话且禁用缓存，公共影像仍可使用批流。休眠预览按原发布编号唤醒，最长等待 60 秒。撤销后须回到任务列表手动重新发布。部署时同步更新生产 API 和存储层，并重启 `deploy/production/compose.yaml` 中的 `api` 服务，以便在事务内校验唤醒请求的 `expectedPublicationId`。无需改动数据库结构。
+
 ## 北京测试地形
 
 在有北京 GLO-90 独立数据服务的生产站构建时设置 `TERRA_BEIJING_REVISION`，填入已通过 Builder 校验的 `content_revision` 去掉 `globe-` 后的 16 位小写十六进制后缀。未设置时页面保持原有选项。部署方法见 [Lighthouse 说明](deploy/lighthouse/README.md#北京测试地形)。
 
-启用双版本预览后，可从球面工作台的影像下拉框选择以下组合。
+双地形站点仅在北京验收链接中保留原下拉菜单。以下组合仍可直接访问。
 
 | 入口 | 直达路径 |
 |---|---|

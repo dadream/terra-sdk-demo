@@ -170,7 +170,7 @@ class Store {
       }
     })
   }
-  publish(owner, job, part) {
+  publish(owner, job, part, expectedPublicationId) {
     this.tx(() => {
       const row = this.owned(owner, job)
       check(row.status === 'succeeded', 409, 'not_ready', '任务尚未成功')
@@ -178,6 +178,13 @@ class Store {
       check(Number.isInteger(part) && part >= 0 && part < 4)
       const p = this.get('SELECT * FROM parts WHERE job=? AND ordinal=?', job, part)
       check(p)
+      if (expectedPublicationId !== undefined) {
+        check(typeof expectedPublicationId === 'string' && /^[0-9a-f]{32}$/.test(expectedPublicationId))
+        // Only a manual publish may create a new publication. A stale wake
+        // cannot undo a revoke, even if it races a different browser tab.
+        check(p.pub === expectedPublicationId && ['sleeping','starting','ready'].includes(p.state),
+          409, 'publication_changed', '发布状态已变化，请刷新任务。')
+      }
       const pub = !p.pub || p.state === 'revoked' ? id() : p.pub
       this.run("UPDATE parts SET state=?,pub=?,touched=? WHERE job=? AND ordinal=?",
         p.state === 'ready' ? 'ready' : 'starting', pub, now(), job, part)

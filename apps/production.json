@@ -36,8 +36,8 @@
     "Use these endpoints to evaluate Terra SDK without provisioning a repository. The service is best-effort test infrastructure and has no production availability or retention SLA."
   ],
   "services.globe.body": [
-    "由 SRTM 派生的 CBDAM 记录，用于全球地形评估。",
-    "SRTM-derived CBDAM records for global terrain evaluation."
+    "球面演示提供地形与影像组合，使用 CBDAM 地形记录。",
+    "Explore combinations of imagery and CBDAM terrain in the globe demo."
   ],
   "services.globe.action": [
     "打开球面演示 →",

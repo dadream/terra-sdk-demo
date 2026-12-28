@@ -59,7 +59,7 @@ function terrainDemo() {
   const mode = () => document.querySelector('input[name=mode]:checked').value
   const map = TerraGrid.create({canvas:$('map'),select,message})
   const preview = TerraPreview.create(TerraGrid)
-  const jobs = terrainJobs({$,api,request,element,button,bytes,preview})
+  const jobs = terrainJobs({$,api,request,element,button,bytes,preview,globeDemo:document.body.dataset.globeDemo === 'true'})
   let version, secure = false, available = new Set(), ids = [], details, fetching, exporting = false
   let owner, account = new AbortController(), identityRevision = 0, attempt, signingIn = false
   let registering = false, reviewAfterLogin = false, submitting = false, channel

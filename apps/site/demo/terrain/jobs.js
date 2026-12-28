@@ -1,6 +1,6 @@
 'use strict'
 
-function terrainJobs({$, api, request, element, button, bytes, preview}) {
+function terrainJobs({$, api, request, element, button, bytes, preview, globeDemo}) {
   const stages = {queued:'排队中', preparing:'准备中', building:'构建中', validating:'校验中',
     packaging:'打包中', succeeded:'已完成', failed:'失败', cancelling:'取消中', cancelled:'已取消'}
   const publications = {unpublished:'未发布', starting:'启动中', ready:'已发布', sleeping:'已休眠',
@@ -74,8 +74,13 @@ function terrainJobs({$, api, request, element, button, bytes, preview}) {
       state === 'failed' ? 'warning' : 'small'))
     const buttons = element('div',null,'controls')
     row.append(buttons)
-    const publish = () => action(path+'/publications','POST',{part:index})
-    if (state === 'ready') {
+    const publish = () => action(path+'/publications','POST',{part:index,
+      expectedPublicationId:['ready','sleeping'].includes(state) ? part.publicationId : undefined})
+    if (globeDemo && job.mode === 'globe' && ['ready','sleeping','starting'].includes(state)) {
+      const link = element('a',state === 'sleeping' ? '唤醒并查看' : '查看地形','download')
+      link.href = '/demo/globe/?terrain=mine&job='+encodeURIComponent(job.id)+'&part='+index+'&imagery=none'
+      buttons.append(link)
+    } else if (state === 'ready') {
       // A successful job can outlive its preview. Check for idle teardown
       // before opening an address displayed in an older task list.
       buttons.append(button('查看地形', () => action(path,'GET',undefined, current => {

@@ -85,7 +85,72 @@ if (preview) assert.ok(globePage.includes('data-beijing="' + info.beijingDataset
 const high = process.env.TERRA_BEIJING_128_REVISION
 assert.equal(info.beijing128Dataset, high ? 'bj-glo90-' + high : undefined)
 assert.equal(globePage.includes('data-beijing128='), Boolean(high))
-assert.equal(globePage.includes('src="/assets/terra_browser_bundle.js'), !high)
+const dual = Boolean(process.env.TERRA_GLO90_REVISION)
+assert.equal(globePage.includes('src="/assets/terra_browser_bundle.js'), !high && !dual)
+assert.equal(Boolean(info.globeDatasets), dual)
+assert.equal(globePage.includes('src="/demo/terrain/grid.js'), dual && terrain)
+if (terrain) assert.ok(read('demo/terrain/index.html').includes('data-globe-demo="'+dual+'"'))
+if (dual) {
+  const {base,files} = info.globe128Runtime
+  const expected = {glo90:'globe-'+process.env.TERRA_GLO90_REVISION, srtm:'globe-'+process.env.TERRA_SRTM_REVISION,
+    blueMarble:process.env.TERRA_BLUE_MARBLE_REVISION}
+  assert.deepEqual(info.globeDatasets,expected)
+  for (const [name,value] of Object.entries({'globe-sdk':base,personal:terrain,glo90:expected.glo90,
+    srtm:expected.srtm,'blue-marble':expected.blueMarble})) assert.ok(globePage.includes('data-'+name+'="'+value+'"'))
+  assert.ok(read('services/index.html').includes('/blue-marble/revisions/'+expected.blueMarble+'/'))
+  for (const name of ['terra_browser_bundle.js','terra_worker.js','terra_sdk.wasm'])
+    assert.equal(sha(fs.readFileSync(file(base+name))),files[name])
+  const {versionedBlue, imagery} = require('../apps/site/demo/globe')
+  for (const prefix of [base,'/assets/']) {
+    const self = {}
+    new Script(read(prefix+'terra_browser_bundle.js')).runInNewContext({self,URL})
+    const source = self.TerraWebSdk.imagery.resolveImageryProfile('blue-marble','','blue-marble','http://127.0.0.1')
+    const pinned = versionedBlue(source,expected.blueMarble)
+    const tile = {level:0,matrix:0,column:1,row:0}
+    assert.equal(pinned.texture.crs,'EPSG:4326')
+    assert.equal(pinned.maximumLevel,7)
+    assert.equal(pinned.resolveTile(tile),'http://127.0.0.1/terra/v1/imagery/blue-marble/revisions/'+expected.blueMarble+'/0/1/0.jpg')
+    assert.equal(pinned.urlForTile(tile),pinned.resolveTile(tile))
+    assert.equal(pinned.attribution,source.attribution)
+    // Exercise the actual published Viewer imagery facade and manifest
+    // validation, replacing only the rendering runtime with a local recorder.
+    const sdk = self.TerraWebSdk
+    const scenarios = prefix === base ? [[expected.glo90,128],['job-'+'f'.repeat(32),128]] : [[expected.srtm,64]]
+    for (const [dataset,dimension] of scenarios) {
+      const root = '/terra/v1/datasets/'+dataset+'/'
+      const origin = dataset.startsWith('job-') ? 'http://localhost:18769' : 'http://127.0.0.1'
+      const manifest = sdk.common.validateManifest({schema:'terra.dataset-manifest',schema_version:1,
+        dataset_id:dataset.startsWith('job-') ? dataset : 'globe',patch_dim:dimension,format_version:1,height_scale:1,
+        transform:{kind:'cylindrical',radius:6371000,bounds:[[-180,-90],[180,90]]},
+        endpoints:{root:root+'roots/{i}/{j}/{k}', detail:root+'patches/{i}/{j}/{k}'}},null,true)
+      assert.equal(manifest.patchDimension,dimension)
+      assert.equal(sdk.common.joinServiceUrl(origin,manifest.rootEndpoint),origin+root+'roots/{i}/{j}/{k}')
+      const viewer = new sdk.viewer.TerraViewer({manifest, getView:() => ({}),destroy() {},
+        switchImagerySource(texture) { manifest.texture = texture }},{mode:'globe'})
+      try {
+        for (const [id] of imagery) {
+          if (id === 'none') continue
+          const aerial = id === 'bing-aerial' || id === 'esri-world-imagery'
+          let image = aerial ? sdk.viewer.createXyzImagerySource({id,projection:'EPSG:3857',tileSize:256,
+            url:'/terra/v1/imagery/aerial/'+id+'/{z}/{x}/{y}',minimumLevel:id === 'bing-aerial' ? 1 : 0,maximumLevel:19})
+            : sdk.imagery.resolveImageryProfile(id,'',id,origin)
+          if (id === 'blue-marble') image = versionedBlue(image,expected.blueMarble)
+          viewer.imagery.setSource(image)
+          assert.equal(manifest.texture.id,id)
+          const address = image.resolveTile({level:0,matrix:image.matrixLevelOffset,column:0,row:0})
+          const url = new URL(address,origin)
+          assert.equal(url.origin,origin)
+          const relative = {'tianditu-img-c':'tianditu/img-c/0/0/0.jpg','tianditu-img-w':'tianditu/img-w/1/0/0.jpg',
+            'blue-marble':'blue-marble/revisions/'+expected.blueMarble+'/0/0/0.jpg',
+            'bing-aerial':'aerial/bing-aerial/1/0/0','esri-world-imagery':'aerial/esri-world-imagery/0/0/0'}
+          assert.equal(url.pathname,'/terra/v1/imagery/'+relative[id])
+        }
+        viewer.imagery.setSource(false)
+        assert.equal(manifest.texture.id,'none')
+      } finally { viewer.destroy() }
+    }
+  }
+}
 assert.ok(!read('demo/planar/index.html').includes('data-beijing'))
 if (high) {
   const {base, files} = info.beijing128Runtime

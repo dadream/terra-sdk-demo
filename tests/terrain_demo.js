@@ -116,7 +116,7 @@ async function page({browser=true,server=true}={}) {
     return el.credentials
   }}
   const radio = {...node(),value:'globe'}
-  const document = {getElementById:id => el[id], createElement:node, querySelector:() => radio,
+  const document = {body:{dataset:{}},getElementById:id => el[id], createElement:node, querySelector:() => radio,
     querySelectorAll:key => key === 'input[name=mode]' ? [radio] : [], addEventListener() {}}
   let events, selected, job, retry = true
   const timers = new Set()
@@ -267,6 +267,7 @@ test('private task publishes a partition, polls startup, verifies before viewing
   await find('唤醒').click()
   assert.equal(calls.at(-2).path,'/jobs/id1/publications')
   assert.equal(calls.at(-2).data.part,0)
+  assert.equal(calls.at(-2).data.expectedPublicationId,'p1')
   assert.equal(scheduled.size,1)
   part.publicationStatus='ready'
   await [...scheduled][0]()
@@ -301,4 +302,35 @@ test('disjoint regions stay in one globe library and split for planar output aft
   assert.match(el.summary.textContent,/2 个地形库/)
   el.submit.click()
   assert.match(el['review-detail'].textContent,/分区 2 · N31E121/)
+})
+
+test('only spherical jobs link to the shared Globe when the dataset switcher is enabled',async () => {
+  const el = controls()
+  const job = {id:'6'.repeat(32),tileIds:tiles.slice(0,1),mode:'globe',status:'succeeded',
+    artifactStatus:'ready',parts:[{tileIds:tiles.slice(0,1),publicationStatus:'ready'}],
+    createdAt:new Date().toISOString(),bytes:3000}
+  const source = new Script(read('jobs.js')+'\nterrainJobs(params)')
+  const element = (type,content) => ({...node(),type,textContent:content || ''})
+  const jobs = source.runInNewContext({
+    params:{$:id=>el[id],api:'/prefix',globeDemo:true,request:async () => ({jobs:[job],total:1}),
+      button:label=>element('button',label),element,bytes:n=>n+'B',preview:{close() {}}},
+    AbortController,document:{addEventListener() {}},setTimeout,clearTimeout
+  })
+  const find = (label,target=el.list) => target.textContent.startsWith(label) ? target :
+    target.children.map(child=>find(label,child)).find(Boolean)
+  jobs.identify({id:'actor'})
+  await tick()
+  const href = '/demo/globe/?terrain=mine&job='+job.id+'&part=0&imagery=none'
+  assert.equal(find('查看地形').href,href)
+  job.parts[0].publicationStatus='sleeping'
+  await jobs.refresh()
+  assert.equal(find('唤醒并查看').href,href)
+  job.parts[0].publicationStatus='revoked'
+  await jobs.refresh()
+  assert.equal(find('查看地形'),undefined)
+  assert.ok(find('重新发布'))
+  job.mode='planar'
+  job.parts[0].publicationStatus='ready'
+  await jobs.refresh()
+  assert.equal(find('查看地形').type,'button')
 })

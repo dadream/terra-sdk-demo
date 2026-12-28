@@ -59,11 +59,18 @@ info.runtime = {id: inventory.web_release_id, abi: web.abi,
 const beijing128 = process.env.TERRA_BEIJING_128_REVISION
 const runtime = process.env.TERRA_BEIJING_RUNTIME
 const terrainDemo = process.env.TERRA_TERRAIN_DEMO === '1'
+const glo90 = process.env.TERRA_GLO90_REVISION
+const srtm = process.env.TERRA_SRTM_REVISION
+const blueMarble = process.env.TERRA_BLUE_MARBLE_REVISION
+const globe = Boolean(glo90 || srtm || blueMarble)
+if (globe && (!production || !runtime || !/^[0-9a-f]{16}$/.test(glo90) ||
+    !/^[0-9a-f]{16}$/.test(srtm) || glo90 === srtm || !/^img-[0-9a-f]{24}$/.test(blueMarble)))
+  throw Error('Globe needs distinct GLO90/SRTM revisions, a Blue Marble revision and a patch-128 runtime')
 if (terrainDemo && (!production || !runtime))
   throw Error('Terrain demo needs production mode and a staged patch-128 runtime')
 if (beijing128 && (!beijing || !runtime || beijing === beijing128 || !/^[0-9a-f]{16}$/.test(beijing128)))
   throw Error('Expected distinct Beijing DEM revisions and a staged Web runtime')
-if (runtime && !beijing128 && !terrainDemo)
+if (runtime && !beijing128 && !terrainDemo && !globe)
   throw Error('Unreferenced preview runtime')
 if (runtime) {
   const preview = JSON.parse(fs.readFileSync(path.join(runtime, 'manifest.json')))
@@ -81,6 +88,10 @@ if (runtime) {
     info.beijing128Dataset = 'bj-glo90-' + beijing128
     info.beijing128Runtime = {base, files}
   }
+  if (globe) {
+    info.globeDatasets = {glo90:'globe-' + glo90, srtm:'globe-' + srtm, blueMarble}
+    info.globe128Runtime = {base, files}
+  }
   if (terrainDemo) info.terrainDemo = {base, files}
 }
 write('assets/release.json', JSON.stringify(info, null, 2) + '\n')
@@ -94,6 +105,7 @@ for (const file of ['terra_browser_bundle.js', 'terra_worker.js', 'terra_sdk.was
   write('assets/' + file, bytes)
   revision.update(bytes)
 }
+if (globe) revision.update(JSON.stringify(info.globeDatasets)).update(info.globe128Runtime.base)
 const terrainFiles = ['grid.js', 'preview.js', 'jobs.js', 'app.js', 'terrain.css']
 if (terrainDemo) {
   revision.update(info.terrainDemo.base)
@@ -104,7 +116,7 @@ if (terrainDemo) {
     revision.update(bytes)
   }
 }
-for (const file of ['site.js', 'styles.css', 'demo/app.js', 'demo/viewer_status.js', 'demo/styles.css', 'demo/imagery_stream.js',
+for (const file of ['site.js', 'styles.css', 'demo/app.js', 'demo/globe.js', 'demo/viewer_status.js', 'demo/styles.css', 'demo/imagery_stream.js',
   'demo/navigation_scenarios.js', 'demo/lightweight_scenarios.js', 'demo/oblique-reverse.json']) {
   let bytes = read('apps/site/' + file)
   if (production && file === 'site.js') {
@@ -138,12 +150,30 @@ for (const page of ['', 'services/', 'docs/quickstart/', 'license/', 'downloads/
   if (info.beijingDataset && page === 'demo/globe/') {
     html = html.replace('<body ', '<body data-beijing="' + info.beijingDataset + '" ')
   }
-  if (info.beijing128Dataset && page === 'demo/globe/') {
+  if (globe && page === 'demo/globe/') {
+    const {base} = info.globe128Runtime
+    html = html.replace('<body ', '<body data-globe-sdk="' + base + '" data-glo90="globe-' + glo90 +
+      '" data-srtm="globe-' + srtm + '" data-blue-marble="' + blueMarble + '" data-personal="' + terrainDemo + '" ')
+    if (terrainDemo) {
+      const shared = ['grid', 'preview'].map(name =>
+        '<script src="/demo/terrain/' + name + '.js?rev=' + suffix + '"></script>').join('\n  ')
+      html = html.replace('<script src="/demo/globe.js', shared + '\n  <script src="/demo/globe.js')
+    }
+  }
+  if ((info.beijing128Dataset || globe) && page === 'demo/globe/') {
     // The controller loads exactly one SDK for the selected terrain.
     const script = '<script src="/assets/terra_browser_bundle.js?rev=' + suffix + '"></script>'
     if (!html.includes(script)) throw Error('Missing Globe SDK script')
-    html = html.replace(script, '').replace('<body ', '<body data-beijing128="' +
+    html = html.replace(script, '')
+    if (info.beijing128Dataset) html = html.replace('<body ', '<body data-beijing128="' +
       info.beijing128Dataset + '" data-beijing-sdk="' + info.beijing128Runtime.base + '" ')
+  }
+  if (globe && page === 'services/') {
+    html = html.replace('/terra/v1/datasets/globe/manifest',
+      '/terra/v1/datasets/' + info.globeDatasets.glo90 + '/manifest')
+      .replace('/terra/v1/datasets/globe/patches/{level}/{x}/{y}',
+        '/terra/v1/datasets/' + info.globeDatasets.srtm + '/manifest')
+      .replace('/terra/v1/imagery/blue-marble/{z}', '/terra/v1/imagery/blue-marble/revisions/' + blueMarble + '/{z}')
   }
   if (production) {
     html = html.replace(/(data-i18n="([^"]+)"[^>]*>)[^<]*/g, (match, tag, key) =>
@@ -159,6 +189,7 @@ if (terrainDemo) {
   const html = read('apps/site/demo/terrain/index.html').toString()
     .replaceAll('__TERRA_ASSET_REVISION__', suffix)
     .replaceAll('__TERRA_PREVIEW_BASE__', info.terrainDemo.base)
+    .replace('<body ', '<body data-globe-demo="' + globe + '" ')
   write('demo/terrain/index.html', html)
 }
 write('demo/index.html', '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/demo/globe/"><title>Terra Demo</title>\n')

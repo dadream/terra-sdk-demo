@@ -17,7 +17,9 @@ function instrument(config) {
   addEventListener('unhandledrejection', () => ++errors)
   window.Worker = new Proxy(window.Worker, {
     construct(target, args) {
-      if (new URL(args[0], location.href).pathname === '/assets/terra_worker.js') ++workers
+      const worker = new URL(args[0], location.href)
+      if (worker.origin === location.origin && /^\/assets\/(?:preview-[0-9a-f]{16}\/)?terra_worker\.js$/.test(worker.pathname))
+        ++workers
       return Reflect.construct(target, args)
     }
   })
@@ -220,6 +222,15 @@ function instrument(config) {
     return out
   }
   function switchSource(source) {
+    const radio = [...document.querySelectorAll('#layer-options input[name="imagery"]')]
+      .find(option => option.value === source)
+    if (radio) {
+      if (radio.disabled) throw Error('Imagery control disabled')
+      config.source = source
+      start()
+      radio.click()
+      return true
+    }
     const select = document.getElementById('imagery-profile')
     if (select.disabled) throw Error('Imagery control disabled')
     config.source = source
