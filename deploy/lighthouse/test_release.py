@@ -6,9 +6,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import checks
 import release
 import switch
 
+BJ64 = 'bj-glo90-07af3004cabdf400'
+BJ128 = 'bj-glo90-f1d21af6e7a4e647'
 CADDY = """(terra_routes) {
     handle /terra/v1/datasets/ps-1k/* { reverse_proxy terrain-1k:8080 }
     handle /terra/v1/datasets/globe/* { reverse_proxy terrain-globe:8080 }
@@ -101,7 +104,7 @@ class Candidate(unittest.TestCase):
 
     def test_preview_route(self):
         name = 'tgw-0123456789ab'
-        dataset = 'bj-glo90-07af3004cabdf400'
+        dataset = BJ64
         enabled = switch.replace_routes(CADDY, name, dataset)
         self.assertIn('/datasets/' + dataset + '/*', enabled)
         self.assertIn('reverse_proxy ' + dataset + ':8080', enabled)
@@ -109,6 +112,68 @@ class Candidate(unittest.TestCase):
         self.assertEqual(switch.replace_routes(enabled, name), switch.replace_routes(CADDY, name))
         with self.assertRaises(ValueError):
             switch.replace_routes(CADDY, name, 'globe')
+
+    def test_dual_preview_routes(self):
+        name = 'tgw-0123456789ab'
+        original = switch.replace_routes(CADDY, name, BJ64)
+        enabled = switch.replace_routes(original, name, BJ64, BJ128)
+        for dataset in (BJ64, BJ128):
+            self.assertEqual(enabled.count('/datasets/' + dataset + '/*'), 1)
+            self.assertEqual(enabled.count('reverse_proxy ' + dataset + ':8080'), 1)
+        self.assertEqual(switch.replace_routes(enabled, name, BJ64, BJ128), enabled)
+        self.assertEqual(switch.replace_routes(enabled, name, BJ64), original)
+        for first, second in ((None, BJ128), (BJ64, BJ64), (BJ64, 'invalid')):
+            with self.assertRaises(ValueError):
+                switch.replace_routes(CADDY, name, first, second)
+
+    def test_preview_runtime(self):
+        base = '/assets/preview-0123456789abcdef/'
+        assets = self.site / base[1:]
+        assets.mkdir()
+        files = {}
+        for name in ('terra_browser_bundle.js', 'terra_worker.js', 'terra_sdk.wasm'):
+            (assets/name).write_bytes(name.encode())
+            files[name] = checks.sha(name.encode())
+        info = checks.production(self.site)
+        info.update(beijingDataset=BJ64, beijing128Dataset=BJ128,
+                    beijing128Runtime=dict(base=base, files=files))
+        html = (f'<html data-deployment="production" data-beijing="{BJ64}" '
+                f'data-beijing128="{BJ128}" data-beijing-sdk="{base}">')
+        (self.site/'assets/release.json').write_text(json.dumps(info))
+        (self.site/'demo/globe/index.html').write_text(html)
+        self.assertEqual(checks.production(self.site), info)
+        for attr in ('data-beijing=', 'data-beijing128=', 'data-beijing-sdk='):
+            with self.assertRaises(ValueError):
+                checks.preview_assets(info, html.replace(attr, 'invalid='), lambda url: b'')
+        with self.assertRaisesRegex(ValueError, 'runtime mismatch'):
+            checks.preview_assets(info, html, lambda url: b'wrong version')
+        (assets/'terra_sdk.wasm').write_bytes(b'wrong version')
+        with self.assertRaisesRegex(ValueError, 'terra_sdk.wasm'):
+            release.pack(self.args)
+
+    def test_preview_dimension(self):
+        for dataset, dim in ((BJ64, 64), (BJ128, 128)):
+            prefix = '/terra/v1/datasets/' + dataset + '/'
+            data = dict(root_patch_count=8, detail_patch_count=12,
+                        max_reconstructable_level=14, prefix_closed=True)
+            manifest = dict(dataset_id=dataset, patch_dim=dim, textures=[], availability=data,
+                            endpoints=dict(root=prefix + 'roots/{i}/{j}/{k}',
+                                           detail=prefix + 'patches/{i}/{j}/{k}'))
+            revision = dataset.rsplit('-', 1)[1]
+            folder = self.root/revision
+            folder.mkdir()
+            (folder/'report.json').write_text(json.dumps(dict(
+                content_revision='globe-' + revision, availability=data)))
+            (folder/'globe.bootstrap.bin').write_bytes(b'bootstrap')
+            def read(url):
+                self.assertEqual(url, prefix+'manifest')
+                return json.dumps(manifest), {}
+            with patch.object(checks, 'Path', return_value=self.root), patch.object(
+                    checks, 'check_records') as records:
+                checks.beijing_terrain(read, dataset, dim)
+                records.assert_called_once_with(read, prefix, b'bootstrap')
+                with self.assertRaisesRegex(ValueError, 'Invalid Beijing terrain'):
+                    checks.beijing_terrain(read, dataset, 192 - dim)
 
     def test_switch_restore(self):
         self.stage()

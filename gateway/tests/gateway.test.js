@@ -349,3 +349,23 @@ test('direct provider can split C and W origins, with loopback-only control', as
   assert.equal(control.imagery.perSource['tianditu-img-w'].gets,1)
   assert(!JSON.stringify(control).includes('mock-only'))
 })
+
+test('large terrain records are limited to the grid advertised for this revision', async t => {
+  const revision = 'globe-0123456789abcdef'
+  const server = http.createServer((req, res) => {
+    if (req.url === base + 'manifest')
+      return res.end(JSON.stringify({dataset_id:'globe', patch_dim:128, content_revision:revision}))
+    res.end(Buffer.alloc(req.url.endsWith('/1') ? 128 * 128 * 16 + 4097 : 80 * 1024))
+  })
+  const origin = await listen(t, {server, stop:() => new Promise(resolve => {
+    server.close(resolve)
+    server.closeAllConnections()
+  })})
+  const url = await listen(t, await createGateway({TERRA_TERRAIN_ORIGIN:origin}))
+  const detail = url + base.replace('globe', revision) + 'patches/0/0/'
+  assert.equal((await request(detail + '0')).status, 502)
+  assert.equal((await request(url + base + 'manifest')).status, 200)
+  assert.equal((await request(detail + '0')).status, 200)
+  assert.equal((await request(detail + '1')).status, 502)
+  assert.equal((await request(detail.replace(revision, 'globe-1123456789abcdef') + '0')).status, 502)
+})

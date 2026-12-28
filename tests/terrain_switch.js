@@ -9,6 +9,8 @@ const {Script} = require('node:vm')
 const {setImmediate: tick} = require('node:timers/promises')
 const app = new Script(readFileSync(join(__dirname, '../apps/site/demo/app.js'), 'utf8'))
 const preview = 'bj-glo90-07af3004cabdf400'
+const high = 'bj-glo90-f1d21af6e7a4e647'
+const previewRoot = '/assets/preview-123456789abcdef0/'
 const orbit = {schema:'terra.view-state.v2', mode:'globe', rangeMeters:17436.25,
   tiltDegrees:43, headingDegrees:117, target:{longitudeDegrees:115.93, latitudeDegrees:40.33, heightMeters:714.5}}
 const noop = () => {}
@@ -29,7 +31,15 @@ async function open(query = '', state = {other:42}) {
       getBoundingClientRect:() => ({width:900, height:600})})
     return nodes.get(id)
   }
-  const document = {body:{dataset:{mode:'globe', deployment:'production', beijing:preview}},
+  const document = {body:{dataset:{mode:'globe', deployment:'production', beijing:preview,
+      beijing128:high, beijingSdk:previewRoot}},
+    currentScript:{src:'/demo/app.js?rev=abc'},
+    createElement:() => ({}), head:{appendChild(script) {
+      assert.equal(script.src, (location.searchParams.get('terrain') === 'beijing128'
+        ? previewRoot : '/assets/') + 'terra_browser_bundle.js?rev=abc')
+      window.TerraWebSdk = sdk
+      script.onload()
+    }},
     documentElement:{dataset:{}}, getElementById:node, addEventListener:noop,
     querySelector:key => key.startsWith('meta') ? null : node(key)}
   const write = (element, value) => { element.textContent = value }
@@ -40,7 +50,7 @@ async function open(query = '', state = {other:42}) {
     common:{redactSensitiveText:String}, imagery:{resolveImageryProfile:id => ({id})},
     transport:{browserRequest({url}) {
       const [,dataset_id] = /^\/terra\/v1\/datasets\/([^/]+)\/manifest$/.exec(new URL(url).pathname)
-      return {promise:Promise.resolve({statusCode:200, data:{dataset_id, availability:{prefix_closed:true}}})}
+      return {promise:Promise.resolve({statusCode:200, data:{dataset_id, patch_dim:dataset_id === high ? 128 : 64, availability:{prefix_closed:true}}})}
     }},
     viewer:{bindInteraction:noop, TerraViewer:{create:async args => {
       options = args
@@ -50,7 +60,7 @@ async function open(query = '', state = {other:42}) {
     }}}
   }
   const window = {document, location, history, addEventListener:noop, matchMedia:() => ({matches:false}),
-    TerraWebSdk:sdk, TerraSiteI18n:{t:String}, TerraDemoImagery:noop,
+    TerraSiteI18n:{t:String}, TerraDemoImagery:noop,
     TerraLightweightScenarios:{faultControl:request => ({request})},
     TerraViewerStatus:{observe:noop, setText:write, preserveText:() => ({write, destroy:noop})}}
   app.runInNewContext({window, document, location, history, URL, URLSearchParams, AbortController, setTimeout,
@@ -107,4 +117,25 @@ test('walk mode retains eye position and the orbit to restore on exit', async ()
   assert.deepEqual(structuredClone(local.options.initialView), eye)
   local.node('walk-exit').click()
   assert.deepEqual(local.camera.getView(), orbit)
+})
+
+test('Beijing 128 selects a matched SDK and retains the view across 64 and global switches', async () => {
+  const page = await open('?terrain=beijing128&imagery=blue-marble')
+  assert.equal(page.options.manifest.dataset_id, high)
+  assert.equal(page.select.value, 'beijing128-dem')
+  assert.equal(page.options.workerUrl, previewRoot + 'terra_worker.js?rev=abc')
+  assert.equal(page.options.wasmUrl, previewRoot + 'terra_sdk.wasm')
+  assert.equal(page.imagery, false)
+  assert.equal(page.camera.getView().target.longitudeDegrees, 115.8)
+  page.camera.setView(orbit)
+  const normal = await page.change('beijing-dem')
+  assert.equal(normal.options.manifest.dataset_id, preview)
+  assert.equal(normal.options.workerUrl, '/assets/terra_worker.js?rev=abc')
+  assert.deepEqual(structuredClone(normal.options.initialView), orbit)
+  const again = await normal.change('beijing128-dem')
+  assert.equal(again.options.manifest.dataset_id, high)
+  assert.deepEqual(structuredClone(again.options.initialView), orbit)
+  const globe = await again.change('none')
+  assert.equal(globe.options.manifest.dataset_id, 'globe')
+  assert.deepEqual(structuredClone(globe.options.initialView), orbit)
 })

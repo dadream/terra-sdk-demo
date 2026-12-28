@@ -54,6 +54,27 @@ if (web.schema !== 'terra.web-release.v1' || web.version !== version ||
   throw Error('Inconsistent runtime metadata')
 info.runtime = {id: inventory.web_release_id, abi: web.abi,
   workerProtocol: web.protocol, wasmSha256: web.files['terra_sdk.wasm']}
+// A preview is a complete, independently hashed runtime. Keep the published
+// SDK and all three downloadable archives pinned to the release above.
+const beijing128 = process.env.TERRA_BEIJING_128_REVISION
+const runtime = process.env.TERRA_BEIJING_RUNTIME
+if (beijing128 || runtime) {
+  if (!beijing || !runtime || beijing === beijing128 || !/^[0-9a-f]{16}$/.test(beijing128 || ''))
+    throw Error('Expected distinct Beijing DEM revisions and a staged Web runtime')
+  const preview = JSON.parse(fs.readFileSync(path.join(runtime, 'manifest.json')))
+  if (preview.schema !== web.schema || preview.abi !== web.abi || preview.protocol !== web.protocol)
+    throw Error('Incompatible preview runtime')
+  const files = {}
+  const base = '/assets/preview-' + sha(JSON.stringify(preview)).slice(0, 16) + '/'
+  for (const name of ['terra_browser_bundle.js', 'terra_worker.js', 'terra_sdk.wasm']) {
+    const bytes = fs.readFileSync(path.join(runtime, name))
+    files[name] = sha(bytes)
+    if (files[name] !== preview.files[name]) throw Error('Preview checksum mismatch: ' + name)
+    write(base + name, bytes)
+  }
+  info.beijing128Dataset = 'bj-glo90-' + beijing128
+  info.beijing128Runtime = {base, files}
+}
 write('assets/release.json', JSON.stringify(info, null, 2) + '\n')
 for (const file of ['release_manifest.json', 'SHA256SUMS', spdxFile,
   ...inventory.targets.map(kind => inventory[kind + '_archive'])])
@@ -92,6 +113,13 @@ for (const page of ['', 'services/', 'docs/quickstart/', 'license/', 'downloads/
     .replace(/__TERRA_(WEB|NPM|SOURCE)_SHA256__/g, (_, kind) => info[kind.toLowerCase() + 'Sha256'])
   if (info.beijingDataset && page === 'demo/globe/') {
     html = html.replace('<body ', '<body data-beijing="' + info.beijingDataset + '" ')
+  }
+  if (info.beijing128Dataset && page === 'demo/globe/') {
+    // The controller loads exactly one SDK for the selected terrain.
+    const script = '<script src="/assets/terra_browser_bundle.js?rev=' + suffix + '"></script>'
+    if (!html.includes(script)) throw Error('Missing Globe SDK script')
+    html = html.replace(script, '').replace('<body ', '<body data-beijing128="' +
+      info.beijing128Dataset + '" data-beijing-sdk="' + info.beijing128Runtime.base + '" ')
   }
   if (production) {
     html = html.replace(/(data-i18n="([^"]+)"[^>]*>)[^<]*/g, (match, tag, key) =>

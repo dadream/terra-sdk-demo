@@ -68,3 +68,21 @@ python3 -B release.py rollback
 1. 在目标机单独建立 `/srv/terra/gateways/bj-glo90-07af3004cabdf400/`，放入本目录的 `beijing.yaml` 和 `preview.env`。环境文件每行一个变量，包含 `TERRA_BEIJING_REVISION=07af3004cabdf400` 和 `SERVER_IMAGE=<本机已加载的只读服务镜像 ID>`。在该目录运行 `sudo docker compose --env-file preview.env -f beijing.yaml up -d --pull never`。服务仅加入现有内部网络，挂载只读数据，启动时扫描整库，未对宿主发布端口。
 2. 在 Docker 内网检查 `http://bj-glo90-07af3004cabdf400:8080/terra/v1/datasets/bj-glo90-07af3004cabdf400/manifest`。确认 ID、空影像列表、8 条根记录、2,031 条细节和 L21 重建上限。Web 端直接使用原生服务的可用性信息和根、细节接口。
 3. 在第 1 节的生产构建命令前设置 `export TERRA_BEIJING_REVISION=07af3004cabdf400`，再按第 1 至 3 节发布。只有启用此选项时，激活脚本才添加严格匹配该版本的 Caddy 路由并在切换后核对清单及构建报告，抽查根块、细节块、ETag 与无后代证明。移除时取消变量，重新构建并发布。旧版回退仍需的实例及数据应继续保留。
+
+### 并排保留 64 和 128 两个版本
+
+`/demo/globe/?terrain=beijing` 使用原 64 版。需要检查 128 版时，同时保留原始 64 版服务、数据和站点入口。128 单独使用同版 Builder 导出的数据和与其匹配的服务及 SDK，访问 `/demo/globe/?terrain=beijing128`。
+
+1. 按上面的校验步骤准备第二个只读数据目录 `/srv/terra/data/datasets/bj-glo90/f1d21af6e7a4e647/`。在新目录 `/srv/terra/gateways/bj-glo90-f1d21af6e7a4e647/` 复用 `beijing.yaml`。为这个 Compose 项目单独写 `preview.env`，其中 `TERRA_BEIJING_REVISION=f1d21af6e7a4e647`，`SERVER_IMAGE` 指向支持 128 的镜像 ID。进入此目录执行上述 Compose 命令，使用新目录名作为项目名。核对两个内网清单的 `patch_dim` 分别为 64 和 128。
+2. 回到工作站 Demo 仓根，构建双预览站点。下列三个变量只应用于站点构建。
+
+```bash
+TERRA_DEMO_MODE=production \
+TERRA_BEIJING_REVISION=07af3004cabdf400 \
+TERRA_BEIJING_128_REVISION=f1d21af6e7a4e647 \
+TERRA_BEIJING_RUNTIME=/path/to/staged/web \
+npm run build -- /path/to/release
+```
+
+3. 按第 1 至 3 节打包、验证并切换。站点清单以 `beijingDataset`、`beijing128Dataset` 标识两套数据，`beijing128Runtime.base` 指定独立的 `/assets/preview-<16 位十六进制摘要>/`。打包和上线检查都会核对页面的版本标识，以及该目录下 `terra_browser_bundle.js`、`terra_worker.js`、`terra_sdk.wasm` 的 SHA-256。切换后按各自版本的路由、分块尺寸和构建报告验收两个服务。
+4. 若仅保留 64 版，构建时只设置 `TERRA_BEIJING_REVISION` 和生产模式。关闭全部北京预览时只设置生产模式。先保留旧文件和容器供回退。

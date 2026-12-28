@@ -15,6 +15,15 @@ function terrainCache(origin, upstream, {onRequest, concurrency, maxBytes}) {
     throw Error('Invalid terrain gateway budget')
   const agent = new http.Agent({keepAlive: true, maxSockets: concurrency, maxFreeSockets: 4})
   const cache = new Map(), pending = new Map()
+  // Only a manifest from this pinned upstream can select a larger limit.
+  // A matching versioned URL may be used after fetching the globe alias.
+  const dimensions = new Map()
+  function recordLimit(dataset, path) {
+    const n = dimensions.get(dataset) || 64
+    if (n === 64) return 72 * 1024
+    const side = n + (path.startsWith('roots/') ? 1 : 0)
+    return side * side * 16 + 4096
+  }
   let size = 0, hits = 0, shared = 0, reads = 0, closed = false
   function drop(key) {
     const entry = cache.get(key)
@@ -98,7 +107,7 @@ function terrainCache(origin, upstream, {onRequest, concurrency, maxBytes}) {
       request.on('error', () => finish(error(502)))
       request.on('response', response => {
         const code = response.statusCode, h = response.headers
-        const limit = path === 'bootstrap.bin' ? maxPack : path.includes('/') ? 72 * 1024 : 1024 * 1024
+        const limit = path === 'bootstrap.bin' ? maxPack : path.includes('/') ? recordLimit(dataset, path) : 1024 * 1024
         const fail = () => { finish(error(502)); response.destroy() }
         response.on('error', fail)
         if (Number(h['content-length']) > limit || h['content-encoding'] ||
@@ -115,6 +124,16 @@ function terrainCache(origin, upstream, {onRequest, concurrency, maxBytes}) {
           if (!response.complete || (code === 200 && !length) ||
               ((code === 200 || code === 404) && h['x-terra-checksum'] &&
                 checksum(body) !== h['x-terra-checksum'])) return fail()
+          if (path === 'manifest' && code === 200) {
+            let value
+            try { value = JSON.parse(body) } catch { /* Preserve opaque legacy replies. */ }
+            const n = value?.dataset_id === 'globe' && [128, 256].includes(value.patch_dim)
+              ? value.patch_dim : 64
+            dimensions.set(dataset, n)
+            if (dataset === 'globe' && /^globe-[a-f0-9]{16}$/.test(value?.content_revision))
+              dimensions.set(value.content_revision, n)
+            while (dimensions.size > 32) dimensions.delete(dimensions.keys().next().value)
+          }
           // A damaged pruning proof must never reach the viewer's negative
           // cache, even as a no-store HTTP response.
           if (code === 404 && dataset !== 'globe' && path.startsWith('patches/')) {

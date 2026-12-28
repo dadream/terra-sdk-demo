@@ -29,11 +29,32 @@ def sha_file(path):
     return digest.hexdigest()
 
 
+def preview_assets(info, html, load):
+    original, larger = info.get('beijingDataset'), info.get('beijing128Dataset')
+    runtime = info.get('beijing128Runtime')
+    if original:
+        require(re.fullmatch('bj-glo90-[a-f0-9]{16}', original) and
+                f'data-beijing="{original}"' in html, 'Invalid Beijing preview')
+    if not larger:
+        require(not runtime, 'Orphaned Beijing preview runtime')
+        return
+    require(original and original != larger and re.fullmatch('bj-glo90-[a-f0-9]{16}', larger)
+            and f'data-beijing128="{larger}"' in html and isinstance(runtime, dict),
+            'Invalid Beijing 128 preview')
+    base, files = runtime.get('base'), runtime.get('files')
+    require(isinstance(base, str) and re.fullmatch('/assets/preview-[a-f0-9]{16}/', base)
+            and f'data-beijing-sdk="{base}"' in html and isinstance(files, dict),
+            'Invalid Beijing 128 runtime')
+    for name in ('terra_browser_bundle.js', 'terra_worker.js', 'terra_sdk.wasm'):
+        require(files.get(name) == sha(load(base + name)), 'Preview runtime mismatch: ' + name)
+
+
 def production(site):
     info = json.loads((site / 'assets/release.json').read_bytes())
     html = (site / 'demo/globe/index.html').read_text()
     require(info.get('deployment') == 'production' and 'data-deployment="production"' in html,
             'Build the production site before packaging')
+    preview_assets(info, html, lambda url: (site / url[1:]).read_bytes())
     inventory = json.loads((site / 'downloads/release_manifest.json').read_bytes())
     require(inventory['web_release_id'] == info['runtime']['id'] and
             inventory['sdk_version'] == info['version'] and inventory['targets'] == ['web','npm','source'],
@@ -114,12 +135,13 @@ def check_records(read, path, pack):
     require(read(path+detail[0])[0] == detail[1], 'Detail mismatch')
 
 
-def beijing_terrain(read, dataset):
+def beijing_terrain(read, dataset, dimension=64):
     require(re.fullmatch('bj-glo90-[a-f0-9]{16}', dataset), 'Invalid preview dataset')
     prefix = '/terra/v1/datasets/' + dataset + '/'
     manifest = json.loads(read(prefix + 'manifest')[0])
     data = manifest['availability']
-    require(manifest['dataset_id'] == dataset and not manifest['textures'] and
+    require(manifest['dataset_id'] == dataset and manifest.get('patch_dim') == dimension
+            and not manifest['textures'] and
             manifest['endpoints']['root'] == prefix + 'roots/{i}/{j}/{k}' and
             manifest['endpoints']['detail'] == prefix + 'patches/{i}/{j}/{k}' and
             data['prefix_closed'] and data['root_patch_count'] == 8 and data['detail_patch_count'] > 0,
@@ -152,10 +174,11 @@ def verify(folder, host, port, origin, public=False, activated=False, providers=
     html = read('/demo/globe/')[0]
     require(b'data-deployment="production"' in html, 'Offline demo on production site')
     read('/__local/imagery/status', status=404)
-    if info.get('beijingDataset'):
-        require(('data-beijing="' + info['beijingDataset'] + '"').encode() in html, 'Missing preview')
-        if activated:
-            beijing_terrain(read, info['beijingDataset'])
+    preview_assets(info, html.decode('utf-8'), lambda url: read(url)[0])
+    if activated and info.get('beijingDataset'):
+        beijing_terrain(read, info['beijingDataset'])
+        if info.get('beijing128Dataset'):
+            beijing_terrain(read, info['beijing128Dataset'], dimension=128)
     terrain(read, folder/'snapshot')
     if not public:
         return

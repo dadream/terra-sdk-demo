@@ -62,7 +62,23 @@ const globePage = read('demo/globe/index.html')
 assert.equal(info.beijingDataset, preview ? 'bj-glo90-' + preview : undefined)
 assert.equal(globePage.includes('data-beijing='), Boolean(preview))
 if (preview) assert.ok(globePage.includes('data-beijing="' + info.beijingDataset + '"'))
-assert.ok(!read('demo/planar/index.html').includes('data-beijing='))
+const high = process.env.TERRA_BEIJING_128_REVISION
+assert.equal(info.beijing128Dataset, high ? 'bj-glo90-' + high : undefined)
+assert.equal(globePage.includes('data-beijing128='), Boolean(high))
+assert.equal(globePage.includes('src="/assets/terra_browser_bundle.js'), !high)
+assert.ok(!read('demo/planar/index.html').includes('data-beijing'))
+if (high) {
+  const {base, files} = info.beijing128Runtime
+  assert.match(base, /^\/assets\/preview-[0-9a-f]{16}\/$/)
+  assert.ok(globePage.includes('data-beijing128="' + info.beijing128Dataset + '"'))
+  assert.ok(globePage.includes('data-beijing-sdk="' + base + '"'))
+  for (const name of ['terra_browser_bundle.js', 'terra_worker.js', 'terra_sdk.wasm']) {
+    const bytes = fs.readFileSync(file(base + name))
+    assert.equal(sha(bytes), files[name])
+    if (name.endsWith('.js')) new Script(bytes.toString())
+    else assert.ok(WebAssembly.validate(bytes))
+  }
+}
 assert.equal(info.deployment, process.env.TERRA_DEMO_MODE || 'offline')
 assert.ok(read('demo/globe/index.html').includes('data-deployment="' + info.deployment + '"'))
 assert.equal(read('services/index.html').includes('href="/demo/globe/?terrain=1"'), !production)

@@ -1,7 +1,6 @@
-(function () {
+(async function () {
   'use strict'
 
-  const sdk = window.TerraWebSdk
   const i18n = window.TerraSiteI18n
   const viewerStatus = window.TerraViewerStatus
   const canvas = document.getElementById('terra-canvas')
@@ -12,8 +11,22 @@
   const production = document.body.dataset.deployment === 'production'
   const offline = isGlobe && (parameters.get('offline') === '1' ||
     (!production && parameters.get('terrain') !== '1' && !parameters.has('imagery')))
-  const previewId = document.body.dataset.beijing
-  const beijing = isGlobe && !offline && parameters.get('terrain') === 'beijing'
+  const highGrid = isGlobe && !offline && parameters.get('terrain') === 'beijing128'
+  const beijing = highGrid || (isGlobe && !offline && parameters.get('terrain') === 'beijing')
+  const previewId = highGrid ? document.body.dataset.beijing128 : document.body.dataset.beijing
+  const sdkBase = highGrid && document.body.dataset.beijingSdk || '/assets/'
+  const revision = new URL(document.currentScript && document.currentScript.src ||
+    document.querySelector('script[src*="app.js"]').src, window.location.href).search
+  if (document.body.dataset.beijingSdk) {
+    // Never mix the preview bundle, Worker and Wasm with the released SDK.
+    await new Promise(resolve => {
+      const script = document.createElement('script')
+      script.onload = script.onerror = resolve
+      script.src = sdkBase + 'terra_browser_bundle.js' + revision
+      document.head.appendChild(script)
+    })
+  }
+  const sdk = window.TerraWebSdk
   const publicHttp = !offline && window.location.protocol === 'http:' &&
     !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)
   const sdkOrigin = publicHttp ? 'http://127.0.0.1' : window.location.origin
@@ -436,10 +449,14 @@
   }
 
   function setupBeijing() {
-    if (!isGlobe || offline || !previewId) return
-    const option = new Option(text('demo.beijing.option'), 'beijing-dem')
-    option.dataset.i18n = 'demo.beijing.option'
-    elements.imagery.add(option)
+    if (!isGlobe || offline) return
+    function addPreview(key, value) {
+      const option = new Option(text(key), value)
+      option.dataset.i18n = key
+      elements.imagery.add(option)
+    }
+    if (document.body.dataset.beijing) addPreview('demo.beijing.option', 'beijing-dem')
+    if (document.body.dataset.beijing128) addPreview('demo.beijing.option128', 'beijing128-dem')
     if (!beijing) return
     for (const [key, label] of Object.entries({
       'flight.kicker': 'source', 'flight.title': 'title', 'flight.description': 'coverage',
@@ -660,12 +677,13 @@
       const name = elements.imagery.value
       const revision = ++imageryRevision
       // A viewer owns its terrain manifest and caches for its full lifetime.
-      if (beijing || name === 'beijing-dem') {
+      const target = name === 'beijing128-dem' ? 'beijing128' : name === 'beijing-dem' ? 'beijing' : null
+      if (beijing || target) {
         const url = new URL(window.location.href)
         url.searchParams.delete('terrain')
         url.searchParams.delete('scenario')
-        if (name === 'beijing-dem') {
-          url.searchParams.set('terrain', 'beijing')
+        if (target) {
+          url.searchParams.set('terrain', target)
           url.searchParams.delete('imagery')
         } else {
           url.searchParams.set('imagery', name)
@@ -1041,7 +1059,7 @@
     const valid = ['blue-marble', 'none', 'tianditu-img-c', 'tianditu-img-w'].includes(requested) ||
       localNames.has(requested)
     const requestedImagery = offline ? 'grid' : beijing ? 'none' : (valid ? requested : fallback)
-    elements.imagery.value = beijing ? 'beijing-dem' : isGlobe ? requestedImagery : 'ps-1k'
+    elements.imagery.value = beijing ? (highGrid ? 'beijing128-dem' : 'beijing-dem') : isGlobe ? requestedImagery : 'ps-1k'
     if (beijing && !/^bj-glo90-[0-9a-f]{16}$/.test(previewId)) throw Error(text('demo.beijing.unavailable'))
     const cacheMode = new Map([['cold', 'reload'], ['revalidate', 'no-cache'],
       ['disabled', 'no-store']]).get(parameters.get('cache')) || 'default'
@@ -1052,7 +1070,8 @@
     const [imagery, response] = await Promise.all([loadImagery(requestedImagery), metadata?.promise])
     if (state.destroyed) return
     if (!offline && (response.statusCode !== 200 || !response.data)) throw Error('Terrain manifest unavailable')
-    if (beijing && (response.data.dataset_id !== previewId || !response.data.availability?.prefix_closed))
+    if (beijing && (response.data.dataset_id !== previewId || response.data.patch_dim !== (highGrid ? 128 : 64) ||
+        !response.data.availability?.prefix_closed))
       throw Error(text('demo.beijing.unavailable'))
     const layers = offline ? {terrain: false} : {serviceOrigin: sdkOrigin, manifest: response.data}
     state.fault = window.TerraLightweightScenarios.faultControl(browserRequest, setTimeout)
@@ -1061,13 +1080,11 @@
       canvas,
       ...layers,
       cacheMode,
-      wasmUrl: '/assets/terra_sdk.wasm',
+      wasmUrl: sdkBase + 'terra_sdk.wasm',
       fetchTextures: offline ? gridTile : (url, options) => state.destroyed
         ? Promise.reject(new DOMException('Viewer closed', 'AbortError'))
         : fetch(rewriteLoopbackUrl(url), options),
-      workerUrl: '/assets/terra_worker.js' +
-        new URL(document.currentScript && document.currentScript.src ||
-          document.querySelector('script[src*="app.js"]').src, window.location.href).search,
+      workerUrl: sdkBase + 'terra_worker.js' + revision,
       request: state.fault.request,
       imagery,
       attributionContainer: elements.attribution,
