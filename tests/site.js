@@ -37,7 +37,27 @@ for (const name of ['terra_browser_bundle.js', 'terra_worker.js', 'terra_sdk.was
   }
 }
 const catalog = read('site.js')
-for (const page of ['', 'downloads/', 'license/', 'services/', 'docs/quickstart/', 'demo/globe/', 'demo/planar/']) {
+
+const terrain = process.env.TERRA_TERRAIN_DEMO === '1'
+const pages = ['', 'downloads/', 'license/', 'services/', 'docs/quickstart/', 'demo/globe/', 'demo/planar/']
+assert.equal(Boolean(info.terrainDemo),terrain)
+assert.equal(read('index.html').includes('href="/demo/terrain/"'),terrain)
+if (terrain) {
+  pages.push('demo/terrain/')
+  const {base,files} = info.terrainDemo
+  const html = read('demo/terrain/index.html')
+  assert.match(base,/^\/assets\/preview-[0-9a-f]{16}\/$/)
+  assert.ok(html.includes('data-runtime="'+base+'"'))
+  assert.ok(html.includes('src="'+base+'terra_browser_bundle.js"'))
+  for (const name of ['terra_browser_bundle.js','terra_worker.js','terra_sdk.wasm']) {
+    const bytes = fs.readFileSync(file(base+name))
+    assert.equal(sha(bytes),files[name])
+    if (name.endsWith('.wasm')) assert.ok(WebAssembly.validate(bytes))
+    else new Script(bytes.toString())
+  }
+  assert.equal([...read('index.html').matchAll(/href="\/demo\/terrain\/"/g)].length,2)
+}
+for (const page of pages) {
   const html = read(page + 'index.html')
   assert.ok(!html.includes('__TERRA_'))
   for (const [, key] of html.matchAll(/data-i18n(?:-(?:title|aria-label|content))?="([^"]+)"/g))

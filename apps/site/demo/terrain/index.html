@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <title>地形生产 · GLO-90 | Terra SDK</title>
+  <link rel="stylesheet" href="/styles.css?rev=__TERRA_ASSET_REVISION__">
+  <link rel="stylesheet" href="/demo/terrain/terrain.css?rev=__TERRA_ASSET_REVISION__">
+</head>
+<body data-runtime="__TERRA_PREVIEW_BASE__">
+  <header class="site-header">
+    <a class="brand" href="/">Terra SDK</a>
+    <nav aria-label="主导航">
+      <a href="/demo/globe/">球面演示</a>
+      <a href="/demo/planar/">平面演示</a>
+      <a class="active" aria-current="page" href="/demo/terrain/">地形生产</a>
+      <a class="jobs-link" href="#jobs">我的任务</a>
+    </nav>
+    <div class="account">
+      <span id="username" hidden></span>
+      <button id="login" disabled>登录 / 注册</button>
+      <button id="logout" hidden>退出</button>
+    </div>
+  </header>
+  <main>
+    <div class="intro">
+      <div>
+        <p class="eyebrow">Copernicus DEM &nbsp; / &nbsp; GLO-90</p>
+        <h1>地形生产</h1>
+        <p>选取 1–4 幅高程数据，生成球面或平面地形，下载成果并在线查看。</p>
+      </div>
+      <div class="catalog"><span id="catalog" role="status">读取分幅目录…</span><button id="reload" hidden>重新读取</button></div>
+    </div>
+    <noscript>选择分幅和提交任务需要启用 JavaScript。</noscript>
+    <p class="notice" id="secure" hidden>当前入口只提供选区和清单下载。请通过本站 HTTPS 登录，或建立 SSH 转发后打开 http://localhost:18769/demo/terrain/ 提交任务。</p>
+    <section class="workspace" aria-label="新建任务">
+      <div class="map-side">
+        <div class="toolbar">
+          <form id="search" role="search">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+            <input id="query" autocomplete="off" required maxlength="64" aria-label="分幅编号或经度、纬度" placeholder="N39E116 或 116.4, 39.9">
+            <button>定位</button>
+          </form>
+          <button id="beijing" disabled>北京四幅</button>
+          <button id="world">全球</button>
+        </div>
+        <div class="map-frame">
+          <canvas id="map" tabindex="0" aria-label="GLO-90 分幅地图。方向键平移，回车选取，加减键缩放。" aria-describedby="gestures"></canvas>
+          <div class="tools">
+            <button id="box" aria-pressed="false" title="拖动矩形选取，也可按住 Shift 拖动">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" stroke-dasharray="4 3"/></svg>框选
+            </button>
+            <button id="base" aria-pressed="true" title="切换 NASA Blue Marble 影像底图">影像</button>
+          </div>
+          <div class="zoom">
+            <button id="zoom-in" aria-label="放大">+</button>
+            <button id="zoom-out" aria-label="缩小">−</button>
+          </div>
+          <div class="map-foot">
+            <output id="focus" aria-live="off"></output>
+            <span id="credit">GLO-90 分幅目录</span>
+          </div>
+        </div>
+        <div class="legend">
+          <span><i></i>可选</span><span><i></i>已选</span><span><i></i>无数据</span>
+          <p id="gestures">单击切换分幅 · 拖动平移 · 滚轮缩放 · Shift 拖动框选</p>
+        </div>
+      </div>
+      <aside aria-label="生产设置">
+        <div class="row">
+          <h2>已选分幅 <span id="count">0 / 4</span></h2>
+          <button class="flat" id="clear" disabled>清空</button>
+        </div>
+        <div id="selection"></div>
+        <p id="summary" role="status"></p>
+        <div class="exports">
+          <button id="txt" disabled>↓ tileList.txt</button>
+          <button id="zip" disabled>↓ 输入包 ZIP</button>
+        </div>
+        <p class="small">ZIP 内含 tileList.txt、sources.jsonl 和选区信息。</p>
+        <fieldset>
+          <legend>生产模式</legend>
+          <div class="modes">
+            <label><input type="radio" name="mode" value="globe" checked>球面 <small>128</small></label>
+            <label><input type="radio" name="mode" value="planar">平面 <small>64</small></label>
+          </div>
+        </fieldset>
+        <p id="parts" class="small"></p>
+        <button id="submit" class="primary" disabled>提交生产</button>
+        <p id="notice" role="status"></p>
+      </aside>
+    </section>
+    <section id="jobs" aria-labelledby="jobs-heading">
+      <div class="row">
+        <h2 id="jobs-heading">我的任务</h2>
+        <div class="controls">
+          <select id="filter" aria-label="按任务状态筛选" disabled>
+            <option value="">全部状态</option><option value="queued">排队中</option><option value="preparing">准备中</option>
+            <option value="building">构建中</option><option value="validating">校验中</option><option value="packaging">打包中</option>
+            <option value="succeeded">已完成</option><option value="failed">失败</option><option value="cancelling">取消中</option><option value="cancelled">已取消</option>
+          </select>
+          <button id="refresh" disabled>刷新</button>
+        </div>
+      </div>
+      <p class="small">所有用户按入队顺序逐个生产。关闭页面后任务继续运行。</p>
+      <p id="job-status" role="status"></p>
+      <div id="list"></div>
+      <div id="pages" class="controls" hidden>
+        <button id="previous">上一页</button><span id="page"></span><button id="next">下一页</button>
+      </div>
+    </section>
+    <p class="source">高程数据来自 Copernicus DEM GLO-90 · 每幅覆盖 1° × 1° · 标称分辨率 90 米。底图仅供定位，下载包不含底图影像。</p>
+  </main>
+
+  <dialog id="auth" aria-labelledby="auth-title">
+    <div class="row"><h2 id="auth-title">登录</h2><button class="close" aria-label="关闭">×</button></div>
+    <template id="auth-form">
+      <form id="credentials" method="post">
+        <label>用户名<input name="username" required maxlength="40" autocomplete="username" placeholder="1–40 个字符"></label>
+        <small class="small">中文、字母、数字、点、下划线或短横线。</small>
+        <label>密码<input name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="256" placeholder="12–128 个字符"></label>
+        <fieldset id="optional" hidden>
+          <label>邮箱（选填）<input type="email" name="email" autocomplete="email" maxlength="254"></label>
+          <label>电话（选填）<input type="tel" name="phone" autocomplete="tel" maxlength="32"></label>
+        </fieldset>
+        <p id="auth-status" role="alert"></p>
+        <button id="authenticate" class="primary">登录</button>
+        <button class="flat" id="switch" type="button">首次使用？注册账号</button>
+      </form>
+    </template>
+  </dialog>
+  <dialog id="review" aria-labelledby="review-title">
+    <div class="row"><h2 id="review-title">确认生产</h2><button class="close" aria-label="关闭">×</button></div>
+    <p id="review-detail"></p>
+    <p class="small">成果仅本人可查看和下载，保留 24 小时。预览空闲 10 分钟后休眠，可在有效期内唤醒。</p>
+    <p id="review-status" role="alert"></p>
+    <button id="confirm" class="primary">确认加入队列</button>
+  </dialog>
+  <dialog id="preview" aria-labelledby="preview-title">
+    <div class="row">
+      <h2 id="preview-title">查看地形</h2>
+      <button class="close" aria-label="关闭预览">×</button>
+    </div>
+    <div class="scene">
+      <div id="canvas-holder"></div>
+      <output id="scene-status"></output>
+      <small id="attribution"></small>
+    </div>
+    <div class="controls">
+      <button id="reset">复位</button><button id="view-in">放大</button><button id="view-out">缩小</button>
+      <button id="tilt">倾斜</button><button id="top">俯视</button>
+      <button id="copy">复制服务地址</button>
+    </div>
+    <p id="view-info" class="small"></p>
+    <p id="pick" role="status">点击地形拾取高程。拖动平移，按住 Shift 拖动旋转。</p>
+  </dialog>
+  <script src="__TERRA_PREVIEW_BASE__terra_browser_bundle.js"></script>
+  <script src="/demo/terrain/grid.js?rev=__TERRA_ASSET_REVISION__"></script>
+  <script src="/demo/terrain/preview.js?rev=__TERRA_ASSET_REVISION__"></script>
+  <script src="/demo/terrain/jobs.js?rev=__TERRA_ASSET_REVISION__"></script>
+  <script src="/demo/terrain/app.js?rev=__TERRA_ASSET_REVISION__"></script>
+</body>
+</html>

@@ -11,6 +11,7 @@
     'nav.services': ['服务', 'Services'],
     'nav.downloads': ['下载', 'Downloads'],
     'nav.license': ['协议', 'License'],
+    'nav.terrain': ['地形生产', 'Terrain builder'],
     'nav.globe': ['球面演示', 'Globe Demo'],
     'nav.planar': ['平面演示（需数据）', 'Planar demo (requires data)'],
     'common.desktop': ['桌面 Web', 'Desktop Web'],

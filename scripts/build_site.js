@@ -58,9 +58,14 @@ info.runtime = {id: inventory.web_release_id, abi: web.abi,
 // SDK and all three downloadable archives pinned to the release above.
 const beijing128 = process.env.TERRA_BEIJING_128_REVISION
 const runtime = process.env.TERRA_BEIJING_RUNTIME
-if (beijing128 || runtime) {
-  if (!beijing || !runtime || beijing === beijing128 || !/^[0-9a-f]{16}$/.test(beijing128 || ''))
-    throw Error('Expected distinct Beijing DEM revisions and a staged Web runtime')
+const terrainDemo = process.env.TERRA_TERRAIN_DEMO === '1'
+if (terrainDemo && (!production || !runtime))
+  throw Error('Terrain demo needs production mode and a staged patch-128 runtime')
+if (beijing128 && (!beijing || !runtime || beijing === beijing128 || !/^[0-9a-f]{16}$/.test(beijing128)))
+  throw Error('Expected distinct Beijing DEM revisions and a staged Web runtime')
+if (runtime && !beijing128 && !terrainDemo)
+  throw Error('Unreferenced preview runtime')
+if (runtime) {
   const preview = JSON.parse(fs.readFileSync(path.join(runtime, 'manifest.json')))
   if (preview.schema !== web.schema || preview.abi !== web.abi || preview.protocol !== web.protocol)
     throw Error('Incompatible preview runtime')
@@ -72,8 +77,11 @@ if (beijing128 || runtime) {
     if (files[name] !== preview.files[name]) throw Error('Preview checksum mismatch: ' + name)
     write(base + name, bytes)
   }
-  info.beijing128Dataset = 'bj-glo90-' + beijing128
-  info.beijing128Runtime = {base, files}
+  if (beijing128) {
+    info.beijing128Dataset = 'bj-glo90-' + beijing128
+    info.beijing128Runtime = {base, files}
+  }
+  if (terrainDemo) info.terrainDemo = {base, files}
 }
 write('assets/release.json', JSON.stringify(info, null, 2) + '\n')
 for (const file of ['release_manifest.json', 'SHA256SUMS', spdxFile,
@@ -85,6 +93,16 @@ for (const file of ['terra_browser_bundle.js', 'terra_worker.js', 'terra_sdk.was
   if (sha(bytes) !== web.files[file]) throw Error('Web member checksum mismatch: ' + file)
   write('assets/' + file, bytes)
   revision.update(bytes)
+}
+const terrainFiles = ['grid.js', 'preview.js', 'jobs.js', 'app.js', 'terrain.css']
+if (terrainDemo) {
+  revision.update(info.terrainDemo.base)
+  for (const name of terrainFiles) {
+    const file = 'demo/terrain/' + name
+    const bytes = read('apps/site/' + file)
+    write(file, bytes)
+    revision.update(bytes)
+  }
 }
 for (const file of ['site.js', 'styles.css', 'demo/app.js', 'demo/viewer_status.js', 'demo/styles.css', 'demo/imagery_stream.js',
   'demo/navigation_scenarios.js', 'demo/lightweight_scenarios.js', 'demo/oblique-reverse.json']) {
@@ -111,6 +129,12 @@ for (const page of ['', 'services/', 'docs/quickstart/', 'license/', 'downloads/
     .replaceAll('__TERRA_VERSION__', version)
     .replaceAll('__TERRA_RUNTIME__', 'WebAssembly ABI ' + web.abi + ' · Worker ' + web.protocol)
     .replace(/__TERRA_(WEB|NPM|SOURCE)_SHA256__/g, (_, kind) => info[kind.toLowerCase() + 'Sha256'])
+  if (terrainDemo && !page.startsWith('demo/')) {
+    const link = 'data-i18n="nav.terrain" href="/demo/terrain/">地形生产</a>'
+    html = html.replace('<a class="nav-command"', '<a ' + link + '<a class="nav-command"')
+    if (!page) html = html.replace(/(data-i18n="home.hero.planar"[^<]*<\/a>)/,
+      '$1<a class="secondary-command" ' + link)
+  }
   if (info.beijingDataset && page === 'demo/globe/') {
     html = html.replace('<body ', '<body data-beijing="' + info.beijingDataset + '" ')
   }
@@ -130,6 +154,12 @@ for (const page of ['', 'services/', 'docs/quickstart/', 'license/', 'downloads/
   }
   if (html.includes('__TERRA_')) throw Error('Unresolved marker in ' + page)
   write(page + 'index.html', html)
+}
+if (terrainDemo) {
+  const html = read('apps/site/demo/terrain/index.html').toString()
+    .replaceAll('__TERRA_ASSET_REVISION__', suffix)
+    .replaceAll('__TERRA_PREVIEW_BASE__', info.terrainDemo.base)
+  write('demo/terrain/index.html', html)
 }
 write('demo/index.html', '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/demo/globe/"><title>Terra Demo</title>\n')
 console.log('Terra SDK ' + version + ' (' + deployment + ') → ' + site)

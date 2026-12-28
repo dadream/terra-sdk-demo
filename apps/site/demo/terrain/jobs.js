@@ -1,0 +1,174 @@
+'use strict'
+
+function terrainJobs({$, api, request, element, button, bytes, preview}) {
+  const stages = {queued:'排队中', preparing:'准备中', building:'构建中', validating:'校验中',
+    packaging:'打包中', succeeded:'已完成', failed:'失败', cancelling:'取消中', cancelled:'已取消'}
+  const publications = {unpublished:'未发布', starting:'启动中', ready:'已发布', sleeping:'已休眠',
+    failed:'发布失败', revoked:'已撤销', expired:'已过期'}
+  const retry = {unpublished:'发布', sleeping:'唤醒', failed:'重试发布', revoked:'重新发布'}
+  const format = when => new Date(when).toLocaleString('zh-CN',{hour12:false})
+  const elapsed = job => {
+    const seconds = Math.max(0,Math.floor(((job.finishedAt ? Date.parse(job.finishedAt) : Date.now()) - Date.parse(job.startedAt))/1000))
+    return (seconds >= 60 ? Math.floor(seconds/60)+' 分 ' : '') + seconds%60+' 秒'
+  }
+  let offset = 0, poll, generation = 0, revision = 0, loading, busy = false, signedIn = false
+  const limit = 20
+  const status = value => { $('job-status').textContent = value }
+  function clear() {
+    clearTimeout(poll)
+    loading?.abort()
+    revision++
+  }
+  function controls() {
+    for (const id of ['refresh','filter']) $(id).disabled = !signedIn || busy
+    $('list').inert = $('pages').inert = busy
+  }
+  function identify(user) {
+    generation++
+    clear()
+    preview.close()
+    busy = false
+    signedIn = Boolean(user)
+    offset = 0
+    $('filter').value = ''
+    $('pages').hidden = true
+    $('list').replaceChildren()
+    status('')
+    controls()
+    if (user) refresh()
+    else $('list').append(element('p','登录后可查看、下载和管理自己的地形任务。','empty'))
+  }
+  function submitted(job) {
+    offset = 0
+    $('filter').value = ''
+    $('jobs').scrollIntoView({block:'start'})
+    return refresh('已提交 '+job.id+(job.status === 'queued' ? ' · 前方 '+job.ahead+' 个任务' : ''))
+  }
+  async function action(path, method, data, onSuccess) {
+    if (!signedIn || busy) return
+    clear()
+    busy = true
+    const token = generation
+    controls()
+    status('处理中…')
+    let result
+    try {
+      result = await request(path,method,data)
+    } catch (error) {
+      if (token === generation) status(error.message)
+    } finally {
+      if (token === generation) {
+        busy = false
+        controls()
+      }
+    }
+    if (token !== generation || !result) return
+    if (onSuccess) return onSuccess(result.job)
+    return refresh()
+  }
+
+  function partition(path, job, part, index) {
+    const row = element('div',null,'row part')
+    const state = part.publicationStatus
+    row.append(element('span','分区 '+(index+1)+' · '+part.tileIds.join(' / ')+' · '+publications[state],
+      state === 'failed' ? 'warning' : 'small'))
+    const buttons = element('div',null,'controls')
+    row.append(buttons)
+    const publish = () => action(path+'/publications','POST',{part:index})
+    if (state === 'ready') {
+      // A successful job can outlive its preview. Check for idle teardown
+      // before opening an address displayed in an older task list.
+      buttons.append(button('查看地形', () => action(path,'GET',undefined, current => {
+        const fresh = current.parts[index]
+        if (fresh.publicationStatus === 'ready' && current.artifactStatus === 'ready') {
+          preview.open(current,fresh)
+          return refresh()
+        }
+        if (fresh.publicationStatus === 'sleeping') return publish()
+        return refresh('发布状态已更新，请检查任务。')
+      })))
+    } else if (retry[state]) buttons.append(button(retry[state],publish))
+    if (part.publicationId && ['ready','sleeping','starting'].includes(state)) {
+      buttons.append(button('撤销', () => {
+        if (window.confirm('撤销此分区的在线预览？下载包将保留至到期。'))
+          return action('/publications/'+encodeURIComponent(part.publicationId),'DELETE',{})
+      },'flat'))
+    }
+    return row
+  }
+  function render(job) {
+    const path = '/jobs/'+encodeURIComponent(job.id)
+    const article = element('article'), header = element('div',null,'row')
+    header.append(element('h3',(job.mode === 'globe' ? '球面' : '平面')+' · '+job.tileIds.join(' / ')),
+      element('span',stages[job.status]+(job.status === 'queued' ? ' · 前方 '+job.ahead+' 个任务' : ''),
+        job.status === 'failed' ? 'warning' : 'status'))
+    article.append(header,element('p',job.id+' · '+format(job.createdAt)+' 提交'+
+      (job.startedAt ? ' · 用时 '+elapsed(job) : '')+(job.expiresAt ? ' · '+format(job.expiresAt)+' 到期' : ''),'small'))
+    if (job.error) article.append(element('p',job.error,'warning'))
+    if (job.status === 'succeeded') {
+      if (job.artifactStatus !== 'ready') {
+        article.append(element('p',job.artifactStatus === 'expired' ? '成果已到期' : '成果整理中…','small'))
+      } else {
+        const link = element('a','↓ 下载 ZIP · '+bytes(job.bytes),'download')
+        link.href = api+path+'/download'
+        link.download = ''
+        const links = element('div',null,'controls')
+        links.append(link)
+        if (job.sha256) links.append(element('code','SHA-256 '+job.sha256,'small'))
+        article.append(links)
+        job.parts.forEach((part,index) => article.append(partition(path,job,part,index)))
+      }
+    } else if (job.status !== 'cancelling') {
+      const buttons = element('div',null,'controls')
+      if (['failed','cancelled'].includes(job.status)) {
+        buttons.append(button('重新排队',() => action(path+'/retry','POST',{},submitted)))
+      } else {
+        buttons.append(button('取消任务', () => {
+          if (window.confirm('取消任务 '+job.id+'？')) return action(path+'/cancel','POST',{})
+        }))
+      }
+      article.append(buttons)
+    }
+    return article
+  }
+  function changing(job) {
+    if (['failed','cancelled'].includes(job.status)) return false
+    return job.status !== 'succeeded' || job.artifactStatus === 'staging' ||
+      job.parts.some(part => part.publicationStatus === 'starting')
+  }
+  async function refresh(note='',remaining=240) {
+    if (!signedIn || busy || document.hidden) return
+    clear()
+    const token = revision
+    loading = new AbortController()
+    const filter = $('filter').value
+    try {
+      const query = '?limit='+limit+'&offset='+offset+(filter ? '&status='+encodeURIComponent(filter) : '')
+      const {jobs,total} = await request('/jobs'+query,'GET',undefined,{signal:loading.signal})
+      if (token !== revision) return
+      if (!jobs.length && offset) {
+        offset = 0
+        return refresh(note,remaining)
+      }
+      $('list').replaceChildren(...jobs.map(render))
+      if (!jobs.length) $('list').append(element('p',filter ? '没有此状态的任务。' : '暂无任务。先在地图上选择 1–4 幅地形。','empty'))
+      $('pages').hidden = total <= limit
+      $('previous').disabled = !offset
+      $('next').disabled = offset+limit >= total
+      $('page').textContent = Math.floor(offset/limit)+1+' / '+Math.ceil(total/limit)+' 页 · 共 '+total+' 个任务'
+      status(note)
+      if (jobs.some(changing)) {
+        if (remaining) poll = setTimeout(() => refresh('',remaining-1),5000)
+        else status('自动刷新已暂停，点击“刷新”继续。')
+      }
+    } catch (error) {
+      if (token === revision) status(error.message+' 请点击“刷新”重试。')
+    }
+  }
+  $('filter').onchange = () => { offset=0; refresh() }
+  $('refresh').onclick = () => refresh()
+  $('previous').onclick = () => { offset=Math.max(0,offset-limit); refresh() }
+  $('next').onclick = () => { offset+=limit; refresh() }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) clear() })
+  return {identify, refresh, submitted}
+}
