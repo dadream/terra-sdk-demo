@@ -74,11 +74,25 @@ def compare(sheet, points):
                 fields=['name', 'pgb', 'level'], differences=changes)
 
 
+def spatial_index(places):
+    """Implicit balanced k-d trees. IDs refer to positions in the original V2 order."""
+    def arrange(ids, axis):
+        if len(ids) < 2:
+            return ids
+        ids.sort(key=lambda i: places[i]['center'][axis])
+        mid = len(ids) // 2
+        return arrange(ids[:mid], 1-axis) + [ids[mid]] + arrange(ids[mid+1:], 1-axis)
+
+    return {level: arrange([i for i, p in enumerate(places) if p['level'] == level], 0)
+            for level in (3, 2)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('xlsx', type=Path)
     parser.add_argument('response', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--site-data', type=Path, help='Also export the compact indexed snapshot')
     args = parser.parse_args()
     points = read_tree(json.loads(args.response.read_text(encoding='utf-8')))
     province = next(iter(points))
@@ -91,9 +105,13 @@ def main():
                   responseSHA256=hashlib.sha256(args.response.read_bytes()).hexdigest())
     report.update(source=source, workbook=args.xlsx.name,
                   workbookSHA256=hashlib.sha256(args.xlsx.read_bytes()).hexdigest())
-    snapshot = dict(source=source, sourceCRS=None, targetCRS='EPSG:4326', wgs84Verified=False,
+    snapshot = dict(source=source, sourceCRS='EPSG:4490',
                     centerOrder=['longitude', 'latitude'], province=points.pop(province),
                     places=list(points.values()))
+    snapshot['index'] = spatial_index(snapshot['places'])
+    if args.site_data:
+        args.site_data.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(',', ':')) + '\n',
+                                  encoding='utf-8')
     args.output.mkdir(parents=True, exist_ok=True)
     for name, data in [('places', snapshot), ('comparison', report)]:
         path = args.output / f'{province}-{name}.json'

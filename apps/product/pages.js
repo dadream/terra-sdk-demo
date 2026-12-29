@@ -84,7 +84,7 @@ function pages(ctx) {
   const result = {}
   const page=(path,heading,content)=>{ result[path]=layout(ctx,path,heading,content) }
   page('',['三维地形生产与可视化','Terrain production and visualization'],hero(ctx))
-  require('./showcase')(page)
+  require('./showcase')(page,ctx.globe)
   page('products/',['产品','Products'],`<main class="wrap guide">${title('TERRA',['产品','Products'],['三个组件可以独立接入，也可以组合为完整的地图应用。','Use each component independently or combine all three in a mapping application.'])}${productList()}</main>`)
   for (const [id,[name,cn,en,zh,detail]] of Object.entries(products)) {
     const path='products/'+id+'/'

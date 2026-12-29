@@ -10,10 +10,10 @@ const groups = {
 }
 
 const cases = [
-  {id:'places', group:'explore', title:['地名漫游','Place explorer'],
-    lead:['从省域缩放到区县，沿地名清单飞到下一站。','Zoom from provinces to counties and fly to a place from the list.'],
+  {id:'places', group:'explore', title:['探索中国','Explore China'],
+    lead:['从河北的 11 座城市出发，放大查看县区，或随机飞到下一站。','Explore 11 cities in Hebei. Zoom in for counties or fly to a random stop.'],
     scene:['在石家庄附近放大，观察县区名称如何避让。选「介绍」留在原地读正定，选「飞到」再移动镜头。','Zoom in near Shijiazhuang to see county labels spread out. Read about Zhengding in place or fly there.'],
-    api:['project','pickPoi','camera.flyTo']},
+    api:['project','sampleRenderedSurface','camera.flyTo']},
   {id:'taishan', group:'travel', title:['登泰山','Mount Tai'],
     lead:['点选高程剖面，在山路上找到对应的打卡点。','Pick a spot on the elevation profile to find it on the climb.'],
     scene:['从红门向山顶逐站浏览。点选十八盘区段，观察这一段的高差，再从南天门回看上山路线。','Follow the climb from Red Gate. Inspect the rise along the Eighteen Bends, then look back from South Heavenly Gate.'],

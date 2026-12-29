@@ -132,10 +132,20 @@ for (const name of ['terra-sdk-integrate','terra-sdk-layers','terra-sdk-interact
   write(file,member('skills',file))
 }
 write('assets/relief.svg',require('../apps/product/relief')().replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))
+const placesDir = 'showcase/places/'
+if (globe) {
+  for (const file of ['spatial.js','places.js','places.css','hebei.json']) {
+    const bytes = read('apps/site/'+placesDir+file)
+    write(placesDir+file,bytes)
+    revision.update(bytes)
+  }
+}
 const suffix = revision.digest('hex').slice(0, 12)
 const {pages,layout} = require('../apps/product/pages')
 const context = {info,packages,suffix,terrainDemo,production,globe}
 const product = pages(context)
+if (globe) product[placesDir] = read('apps/site/'+placesDir+'index.html').toString()
+  .replaceAll('REVISION',suffix).replace('data-glo90="TERRAIN"', 'data-glo90="'+info.globeDatasets.glo90+'"')
 const cover = require('../apps/product/showcase_cover')
 for (const item of require('../apps/product/showcase_data').cases) {
   write('assets/showcase/'+item.id+'.svg',cover(item))

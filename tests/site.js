@@ -55,6 +55,23 @@ for (const {id,group,title} of cases) {
   assert.ok(gallery.includes('data-filter="'+group+'"'))
   const detail = read(dir+'index.html')
   assert.ok(title.every(value=>detail.includes(value)))
+  if (id==='places') {
+    for (const entry of ['tools','xzqh2020-03.xlsx','tianditu_places.py','fetch_tianditu_province.js'])
+      assert.ok(!fs.existsSync(file(dir+entry)), 'Unexpected data tool in site: '+entry)
+  }
+  if (id==='places' && info.globeDatasets) {
+    assert.ok(detail.includes('data-glo90="'+info.globeDatasets.glo90+'"'))
+    assert.match(detail,/<canvas id="globe"/)
+    assert.match(detail,/href="\/showcase\/"/)
+    assert.match(detail,/img_c · EPSG:4490/)
+    assert.match(detail,/terra_browser_bundle/)
+    assert.match(detail,/id="snapshot"/)
+    assert.doesNotMatch(detail+read(dir+'places.js'),/id="coords"|° [EN]/)
+    assert.doesNotMatch(detail,/<select|<input|<iframe|data-filter=/)
+    assert.ok(gallery.includes('进入地图'))
+    assert.deepEqual(JSON.parse(read(dir+'hebei.json')),require('../apps/site/showcase/places/hebei.json'))
+    continue
+  }
   assert.ok(detail.includes('src="/assets/showcase/'+id+'.svg"'))
   assert.ok(detail.includes('href="/showcase/"'))
   assert.match(detail,/GLO-90 .*img_c · EPSG:4490/)
@@ -87,6 +104,7 @@ for (const page of pages) {
       assert.match(href,/^https:\/\/github\.com\/dadream\/terra-(?:sdk-public|builder)(?:\/|$)/)
       continue
     }
+    if (page==='showcase/places/' && href==='http://lbs.tianditu.gov.cn/server/administrative2.html') continue
     const url = new URL(href.replaceAll('&amp;', '&'), 'https://example.invalid/' + page)
     assert.equal(url.origin, 'https://example.invalid')
     const target = url.pathname + (url.pathname.endsWith('/') ? 'index.html' : '')
