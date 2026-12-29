@@ -6,11 +6,15 @@ const addresses = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
 // must also stay outside the public edge route table.
 function loopback(req) {
   if (!addresses.has(req.socket.remoteAddress)) return false
+  return localOrigin(req, ['localhost', '127.0.0.1', '[::1]'])
+}
+
+function localOrigin(req, hosts) {
   if (Object.keys(req.headers).some(h => h === 'forwarded' || h.startsWith('x-forwarded-') || h === 'x-real-ip'))
     return false
   const {host, origin, referer, 'sec-fetch-site': site} = req.headers
   const suffix = req.socket.localPort === 80 ? '' : ':' + req.socket.localPort
-  if (!['localhost', '127.0.0.1', '[::1]'].some(local => host === local + suffix)) return false
+  if (!hosts.some(local => host === local + suffix)) return false
   const expected = 'http://' + host
   if (origin && origin !== expected || site && site !== 'same-origin' && site !== 'none') return false
   return !referer || referer.startsWith(expected + '/')
@@ -63,4 +67,4 @@ function control(upstream, terrain, aerial, imagery) {
   return {handle, count: () => ++dataRequests}
 }
 
-module.exports = {control, UpstreamRequests, loopback}
+module.exports = {control, UpstreamRequests, loopback, localOrigin}

@@ -30,7 +30,7 @@ SITE_ROOT="$PWD/../dist/site" HOST=127.0.0.1 PORT=18766 \
 
 若要启用双地形目录，同时设置 `TERRA_SRTM_REVISION`、`TERRA_GLO90_REVISION` 和 `TERRA_BLUE_MARBLE_REVISION`，与站点构建值保持一致。此时公共目录从本地配置生成，提供两个地形和五个图源，所有传输共用指定上游。网关拒绝未知地形修订，忽略外部传入的私有服务地址、上游凭据和独立图源 URL。用户任务及私有地形路径不经中继。
 
-中继模式供本机浏览器同源访问，影像要求回环连接和匹配的 Host。所有地形、平面参考数据、Blue Marble、天地图 C/W、Bing 与 Esri 都仅请求指定网关。其他直连图源、地形地址和本地凭据均被忽略。静态站点默认展示内容由构建站点时的配置决定。
+中继模式供本机浏览器同源访问，影像默认要求回环连接和匹配的 Host。通过工作站安装器显式指定内网地址时，也接受同网段的直连同源请求。所有地形、平面参考数据、Blue Marble、天地图 C/W、Bing 与 Esri 都仅请求指定网关。其他直连图源、地形地址和本地凭据均被忽略。静态站点默认展示内容由构建站点时的配置决定。
 
 - 全球地形转发保留版本化 URL、ETag、缓存有效期与经校验的缺失提示。同一记录的并发读取共享请求，取消最后一个订阅时释放上游。
 - Blue Marble、img_c、img_w 按需从同一上游取片，在本机按图源独立缓存，按 v1 或 v2 输出批流。
@@ -41,13 +41,14 @@ SITE_ROOT="$PWD/../dist/site" HOST=127.0.0.1 PORT=18766 \
 | 变量 | 用途 |
 |---|---|
 | `HOST`、`PORT` | 默认监听 `0.0.0.0:8080` |
-| `TERRA_UPSTREAM_ORIGIN` | 工作站单上游模式，仅供本机 HTTP 回环访问。与下列直连图源独立 |
+| `TERRA_UPSTREAM_ORIGIN` | 工作站单上游模式，默认仅允许本机回环访问影像。与下列直连图源独立 |
 | `SITE_ROOT` | 可选的静态站点目录，留空时只提供 API |
 | `TERRA_TERRAIN_ORIGIN` | 地形网关或基础服务的 HTTP origin，默认 `http://terrain-gateway:8080` |
 | `TERRA_SRTM_REVISION`、`TERRA_GLO90_REVISION`、`TERRA_GLO90_ORIGIN` | 双地形部署时三项一起填写。多库服务可复用同一上游，内容修订必须不同。两个不同的 16 位小写十六进制修订，SRTM 使用原地形上游和 `globe` 别名，GLO-90 使用另一只读快照服务。分别校验 64、128 网格和实际修订，拒绝未知版本 |
 | `TERRA_BLUE_MARBLE_REVISION` | 全球合包修订 `img-<24hex>`。清单、GET 和批流按同一版本取片，兼容无版本别名。固定版本时关闭该图层的逐片磁盘缓存 |
 | `TERRA_IMAGERY_TUNNEL_ORIGIN` | 可选的同机 SSH 隧道入口，仅允许 `http://localhost:<端口>`。必须配置保留实际 Host 的隧道代理，来源头与该入口逐一匹配 |
 | `TERRA_PLANAR_ORIGIN` | 可选的内网 HTTP 服务，提供 ps-1k 地形记录和同源 L0 至 L2 纹理瓦片 |
+| `TERRA_WORKSTATION_LAN_ADDRESS` | 仅中继模式可选，指定一处工作站私网 IPv4 地址，例如 `192.168.1.2`。仅同一 /24 网段可经该地址和服务端口访问公共影像，控制面仍限回环 |
 | `TERRA_IMAGERY_PUBLIC_ORIGIN` | 直连图源模式启用影像时必填，为浏览器地址栏的精确 origin，例如 `http://127.0.0.1:8090`，无路径或尾斜杠 |
 | `TERRA_IMAGERY_HTTPS_ORIGIN` | 可选的第二个公网 HTTPS Origin，使用与 HTTP 和回环隧道均不同的主机，需要边缘重写 `X-Terra-Entry` |
 | `TERRA_IMAGERY_TILE_RATE` | 每个 IP 每秒补充的影像片数。0 关闭，1–10000 有效。公开部署覆盖配置默认 160。工作站单上游模式由上游管理配额 |

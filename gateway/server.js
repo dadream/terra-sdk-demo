@@ -83,7 +83,7 @@ async function createGateway(env, clients = {}) {
   // Relay mode uses only the configured gateway, even if a parent process
   // exported provider credentials or an unrelated direct origin.
   if (relay) env = Object.fromEntries(Object.entries(env).filter(([key]) =>
-    ['TERRA_UPSTREAM_ORIGIN','TERRA_BLUE_MARBLE_REVISION','TERRA_SRTM_REVISION','TERRA_GLO90_REVISION'].includes(key) ||
+    ['TERRA_UPSTREAM_ORIGIN','TERRA_WORKSTATION_LAN_ADDRESS','TERRA_BLUE_MARBLE_REVISION','TERRA_SRTM_REVISION','TERRA_GLO90_REVISION'].includes(key) ||
     key.startsWith('TERRA_TERRAIN_') ||
     key.startsWith('TERRA_IMAGERY_') && !key.endsWith('_ORIGIN')))
   const publicOrigin = origin(env.TERRA_IMAGERY_PUBLIC_ORIGIN, 'TERRA_IMAGERY_PUBLIC_ORIGIN', true)

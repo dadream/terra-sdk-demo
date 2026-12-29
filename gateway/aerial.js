@@ -2,7 +2,8 @@
 
 const https = require('https')
 const {imageType, tileLimit} = require('./imagery_tile_cache')
-const {loopback} = require('./control')
+const {loopback, localOrigin} = require('./control')
+const {isIPv4} = require('node:net')
 const {aerialSources, relaySources} = require('./aerial_sources')
 const empty = Buffer.alloc(0)
 
@@ -139,6 +140,22 @@ function sendTile(req, res, tile, version, shareable = version === '1') {
   send(res,200,tile.data,headers)
 }
 
+// Workstation imagery only. Never extend the control endpoint's loopback policy.
+function relayAccess(address) {
+  if (!address) return loopback
+  if (!isIPv4(address) || !/^(10|192[.]168|172[.](1[6-9]|2[0-9]|3[01]))[.]/.test(address) ||
+      /[.](0|255)$/.test(address)) throw Error('Expected a private workstation IPv4 host in a /24 LAN')
+  const subnet = address.slice(0,address.lastIndexOf('.')+1)
+  const ipv4 = ip => ip?.replace(/^::ffff:/,'')
+  return req => {
+    if (loopback(req)) return true
+    const peer = ipv4(req.socket.remoteAddress)
+    return ipv4(req.socket.localAddress) === address && isIPv4(peer) && peer.startsWith(subnet) &&
+      peer !== subnet + '0' && peer !== subnet + '255' &&
+      localOrigin(req, [address])
+  }
+}
+
 function aerialGateway(env, upstream, injectedClient) {
   const tunnel = env.TERRA_IMAGERY_TUNNEL_ORIGIN
   if (tunnel && (!/^http:\/\/localhost:[1-9][0-9]{0,4}$/.test(tunnel) || new URL(tunnel).origin !== tunnel))
@@ -158,6 +175,7 @@ function aerialGateway(env, upstream, injectedClient) {
   }
   const root = '/terra/v1/imagery/aerial/'
   const relay = env.TERRA_UPSTREAM_ORIGIN
+  const allowRelay = relay && relayAccess(env.TERRA_WORKSTATION_LAN_ADDRESS)
   const sources = relay ? relaySources(relay, root) : aerialSources(env, root)
   const active = new Set(), sockets = new Set(), ready = new Map(), pending = new Map()
   const client = relay ? require('./aerial_relay')(relay, root, upstream, sockets, describe) :
@@ -172,7 +190,7 @@ function aerialGateway(env, upstream, injectedClient) {
   let closed = false
   function allowed(req, page = false) {
     if (closed) return false
-    if (relay) return loopback(req)
+    if (relay) return allowRelay(req)
     const origin = requestOrigin(req)
     if (!origin) return false
     const {referer, 'sec-fetch-site':site} = req.headers

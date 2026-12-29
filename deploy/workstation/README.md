@@ -13,6 +13,12 @@ systemctl --user show terra-sdk-web-local.service -p ActiveState -p WorkingDirec
 
 可在 install 命令末尾追加 `--glo90-catalog /absolute/path/to/catalog`。此目录只需要配套的 `tileList.txt` 与 `sources.jsonl`。该选项启用现有 49 上游的 GLO-90、SRTM 和 Blue Marble 固定修订、五图源目录以及本地只读选区导出。启动时解析本地清单，不会提交生产任务。用户和任务操作在此模式均被拒绝，个人功能由已启用的 HTTPS 生产服务提供。
 
+### 局域网手动测试
+
+当前工作站使用 `--lan-address 192.168.1.2`。重新安装时将它和原有 `--glo90-catalog` 一起传入上述命令。通过 [局域网地球](http://192.168.1.2:18766/demo/globe/) 验证，或直接打开 [天地图经纬度组合](http://192.168.1.2:18766/demo/globe/?terrain=glo90&imagery=tianditu-img-c)。省略该参数重新安装即可恢复仅回环访问影像。
+
+该参数仅对工作站的公共影像中继有效。服务从实际连接读取目标地址和对端地址，要求目标为指定私网 IPv4，客户端在同一 /24 网段，Host 与服务地址、端口精确匹配。拒绝转发头和跨来源请求。该网段内的设备无需登录就可以使用公共影像并消耗上游配额，仅在可信局域网启用。其他网卡地址不随之开放，控制面仍只允许回环，个人数据和生产操作保持禁用。
+
 安装器先构建并验证产品站，再原子写入 `zz-three-repos.conf`，启动后从回环控制面检查 PID 和工作目录。失败会恢复之前的配置并启动原服务。服务启动时从指定发行目录重新构建 `dist/workstation/site`，影像缓存位于 `dist/workstation/imagery-cache`。更新 SDK 后先单独构建发行目录，确认摘要，再重启用户服务。更换图源版本时按[网关说明](../../gateway/README.md)隔离缓存。
 
 回退时执行 `python3 -B deploy/workstation/service.py rollback`，仅撤销本安装器写入的配置。回退依赖原服务及其工作目录，正常运行只需要独立 Demo 仓和 SDK 发行物。新机器没有旧服务时，可按仓库根目录的 Compose 说明启动。
