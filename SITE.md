@@ -2,6 +2,10 @@
 
 静态站点包含产品首页、双语演示、下载页、接入指南、许可页以及五份中文 Markdown 文档。构建需要 Node.js 22.15 以上、GNU tar 和 gzip，无需安装 npm 依赖、C++ 工具链或访问 SDK 源码。
 
+## 应用案例
+
+产品导航和首页入口指向 `/showcase/`。卡片分类使用 URL 片段，每个案例独占 `/showcase/<id>/` 目录。初版提供双语方案预览，构建时生成封面与独立 HTML，不请求地图。后续按[案例接入方案](docs/SDK_SHOWCASES.md)逐项启用交互，固定全球 GLO-90 和天地图 img_c（EPSG:4490）。原工作台继续支持切换图源。
+
 ## Web 版本发布
 
 Web 版本独立于 SDK 和 Builder，使用 `package.json` 的 `version`。推送 `main` 时 GitHub Actions 构建并测试便携站点。推送与当前版本匹配的 `vX.Y.Z` 标签后会重新构建、校验并发布 [GitHub Release](https://github.com/dadream/terra-sdk-demo/releases)。49 生产站的镜像下载和在线服务配置单独部署，见 [仅更新网站和版本产物](deploy/globe/README.md#仅更新网站和版本产物)。

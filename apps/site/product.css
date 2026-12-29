@@ -94,3 +94,35 @@ html[lang="en"] .product .mast h1 { font-size:clamp(40px,4.3vw,66px);line-height
   .product .snippet pre { font-size:13px }
 }
 @media(prefers-reduced-motion:reduce){html {scroll-behavior:auto}}
+
+/* Showcase catalogue and individual case introductions. */
+.product .showcase { padding-block:clamp(36px,5vw,74px);min-height:75vh }
+.show-head,.show-summary,.show-details { display:grid;grid-template-columns:1fr 1fr;gap:5%;align-items:center }
+.product .showcase h1 { font-size:clamp(38px,4.6vw,64px);margin-top:14px;letter-spacing:-.035em }
+.show-head p,.show-summary p,.show-details p { font-size:17px;max-width:62ch }
+.show-filters { display:flex;gap:9px;flex-wrap:wrap;margin:34px 0 26px }
+.product .show-filters button { font-size:14px;background:none;border:1px solid #365149;border-radius:22px;padding:9px 15px;display:flex;gap:9px;align-items:center }
+.show-filters button>span:last-child { font:12px monospace;opacity:.8 }
+.product .show-filters [aria-pressed=true] { color:#08221a;background:var(--green);border-color:var(--green) }
+.product .show-filters button:hover { border-color:var(--green) }
+.show-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,308px),1fr));gap:22px }
+.show-card:not([hidden]) { display:flex;flex-direction:column }
+.show-card { border:1px solid var(--line);background:var(--wash);overflow:hidden;border-radius:12px }
+.show-card:hover,.show-card:focus-visible { border-color:var(--green) }
+.showcase img { width:100%;height:auto;display:block }
+.show-card>div { flex:1;display:flex;flex-direction:column;align-items:start;padding:22px }
+.product .showcase h2 { font-size:24px;letter-spacing:-.015em;margin:10px 0 }
+.show-card p { font-size:15px;margin:0 0 20px }
+.show-action { margin-top:auto;border-top:1px solid var(--line);padding-top:15px;width:100%;font-size:14px;
+  display:flex;align-items:center;justify-content:space-between;color:var(--green) }
+.show-action span:last-child { font-size:22px;line-height:1 }
+.show-summary { margin:36px 0;padding-bottom:36px;border-bottom:1px solid var(--line) }
+.show-summary img { border-radius:12px }
+.show-details { align-items:start }
+.show-details code { color:var(--green);line-height:2;display:inline-block;margin-right:10px }
+@media(max-width:800px) {
+  .show-head,.show-summary,.show-details { grid-template-columns:minmax(0,1fr);gap:16px }
+  .show-head p { margin:0 }
+  .show-filters { margin:24px 0;gap:6px }
+  .product .show-filters button { padding:8px 11px }
+}

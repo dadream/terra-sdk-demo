@@ -12,6 +12,21 @@
   language()
   window.addEventListener('terra-language-change',language)
 
+  const filters = all('.show-filters button')
+  if (filters.length) {
+    function filterCases() {
+      const key = location.hash.slice(1)
+      const active = Array.from(filters).find(button=>button.dataset.filter===key) || filters[0]
+      for (const button of filters) button.setAttribute('aria-pressed',String(button===active))
+      for (const card of all('.show-card')) {
+        card.hidden = active.dataset.filter!=='all' && card.dataset.group!==active.dataset.filter
+      }
+    }
+    for (const button of filters) button.addEventListener('click',()=>{ location.hash=button.dataset.filter })
+    window.addEventListener('hashchange',filterCases)
+    filterCases()
+  }
+
   // Keep the cover independent of the GPU and gateway until explicitly opened.
   const start=document.querySelector('[data-start]')
   if (start) {

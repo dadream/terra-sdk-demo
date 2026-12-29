@@ -40,6 +40,26 @@ const catalog = read('site.js')
 
 const terrain = process.env.TERRA_TERRAIN_DEMO === '1'
 const pages = ['', 'docs/', 'docs/self-host/', 'skills/', 'products/', 'products/sdk/', 'products/builder/', 'products/server/', 'downloads/', 'license/', 'services/', 'docs/quickstart/', 'demo/globe/', 'demo/planar/']
+const {cases,groups} = require('../apps/product/showcase_data')
+const gallery = read('showcase/index.html')
+assert.ok(read('index.html').includes('href="/showcase/"'))
+assert.equal(new Set(cases.map(c=>c.id)).size,cases.length)
+assert.equal((gallery.match(/class="show-card"/g)||[]).length,cases.length)
+assert.deepEqual(new Set(cases.map(c=>c.group)),new Set(Object.keys(groups)))
+assert.doesNotMatch(gallery, /<iframe|<canvas|terra_browser_bundle|\/terra\/v1\//)
+pages.push('showcase/')
+for (const {id,group,title} of cases) {
+  const dir = 'showcase/'+id+'/'
+  pages.push(dir)
+  assert.ok(gallery.includes('data-group="'+group+'" href="/'+dir+'"'))
+  assert.ok(gallery.includes('data-filter="'+group+'"'))
+  const detail = read(dir+'index.html')
+  assert.ok(title.every(value=>detail.includes(value)))
+  assert.ok(detail.includes('src="/assets/showcase/'+id+'.svg"'))
+  assert.ok(detail.includes('href="/showcase/"'))
+  assert.match(detail,/GLO-90 .*img_c · EPSG:4490/)
+  assert.doesNotMatch(detail, /<iframe|<canvas|terra_browser_bundle|data-filter=|class="show-card"/)
+}
 assert.equal(Boolean(info.terrainDemo),terrain)
 assert.equal(read('index.html').includes('href="/demo/terrain/"'),terrain)
 if (terrain) {

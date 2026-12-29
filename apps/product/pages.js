@@ -24,7 +24,7 @@ function hero({info,packages,terrainDemo}) {
     <small>◉ &nbsp; TERRA &nbsp; / &nbsp; OPEN SOURCE</small>
     <h1>${t('从高程数据','From elevation data')}<br>${t('到三维地图','to a 3D map')}</h1>
     <p>${t('构建地形与影像，在自己的服务器上托管，再用 JavaScript 将地图放入网页。','Build terrain and imagery, serve them on your own infrastructure and add a map to your site with JavaScript.')}</p>
-    <div class="commands">${link('/demo/globe/','打开地球 ↗','Explore globe ↗','solid')}${link('/docs/self-host/','从示例开始','Start with a sample','outline')}</div>
+    <div class="commands">${link('/demo/globe/','打开地球 ↗','Explore globe ↗','solid')}${link('/showcase/','应用案例','Showcase','outline')}${link('/docs/self-host/','从示例开始','Start with a sample','outline')}</div>
     <div class="versions">SDK ${info.tag} &nbsp; / &nbsp; BUILDER ${packages.builder.tag}</div></div>
     <figure><img src="/assets/relief.svg" width="750" height="510" alt="">
     <figcaption><span>01 / ${t('示意地形','Synthetic relief')}</span>
@@ -84,6 +84,7 @@ function pages(ctx) {
   const result = {}
   const page=(path,heading,content)=>{ result[path]=layout(ctx,path,heading,content) }
   page('',['三维地形生产与可视化','Terrain production and visualization'],hero(ctx))
+  require('./showcase')(page)
   page('products/',['产品','Products'],`<main class="wrap guide">${title('TERRA',['产品','Products'],['三个组件可以独立接入，也可以组合为完整的地图应用。','Use each component independently or combine all three in a mapping application.'])}${productList()}</main>`)
   for (const [id,[name,cn,en,zh,detail]] of Object.entries(products)) {
     const path='products/'+id+'/'

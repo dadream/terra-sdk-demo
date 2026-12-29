@@ -136,6 +136,10 @@ const suffix = revision.digest('hex').slice(0, 12)
 const {pages,layout} = require('../apps/product/pages')
 const context = {info,packages,suffix,terrainDemo,production,globe}
 const product = pages(context)
+const cover = require('../apps/product/showcase_cover')
+for (const item of require('../apps/product/showcase_data').cases) {
+  write('assets/showcase/'+item.id+'.svg',cover(item))
+}
 for (const [page,html] of Object.entries(product)) write(page+'index.html',html)
 for (const page of ['docs/quickstart/', 'license/', 'demo/globe/', 'demo/planar/']) {
   const template = page.startsWith('demo/') ? 'demo/' : page

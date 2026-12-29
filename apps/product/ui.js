@@ -21,7 +21,7 @@ const brand = `<a class="brand" href="/"><svg width="33" height="30" viewBox="0 
 
 function layout({suffix,info,terrainDemo},page,heading,main) {
   const entries = [
-    ['/products/','产品','Products'], ['/demo/globe/','地球','Globe'], ['/demo/planar/','平面','Planar'],
+    ['/products/','产品','Products'], ['/showcase/','应用案例','Showcase'], ['/demo/globe/','地球','Globe'], ['/demo/planar/','平面','Planar'],
     ['/services/','数据集','Datasets'], ['/docs/','文档','Docs'], ['/skills/','Skills','Skills'],
     ...(terrainDemo ? [['/demo/terrain/','地形生产','Build terrain'],['/demo/terrain/#jobs','我的任务','My jobs']] : []),
     ['/downloads/','下载','Downloads']
