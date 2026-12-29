@@ -88,7 +88,7 @@ if (globe) {
   info.globe128Runtime = sharedRuntime
 }
 if (terrainDemo) info.terrainDemo = sharedRuntime
-const packages = require('./downloads').downloads(info,inventory,input)
+const packages = require('./downloads').downloads(info,inventory,input,site)
 write('downloads/index.json',JSON.stringify(packages,null,2)+'\n')
 write('assets/release.json', JSON.stringify(info, null, 2) + '\n')
 for (const file of ['release_manifest.json', 'SHA256SUMS', spdxFile,

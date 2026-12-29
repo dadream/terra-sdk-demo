@@ -1,11 +1,11 @@
 'use strict'
 
 const {createHash} = require('node:crypto')
-const {readFileSync} = require('node:fs')
+const {readFileSync, lstatSync, mkdirSync, copyFileSync} = require('node:fs')
 const path = require('node:path')
 
 // Promote a specific container release by checking in its two published metadata
-// files together. Large archives stay on GitHub. Never take a URL from a manifest.
+// files together. Only derive URLs from validated names.
 function builderRelease(dir = path.join(__dirname, '../apps/releases/builder')) {
   const bytes = readFileSync(path.join(dir,'manifest.json'))
   const m = JSON.parse(bytes)
@@ -36,8 +36,44 @@ function builderRelease(dir = path.join(__dirname, '../apps/releases/builder')) 
     url:repo+'/releases/tag/'+m.version,base,prefix,assets}
 }
 
-function downloads(info, manifest, input) {
-  return {schema:'terra.product-downloads.v1', builder:builderRelease(), sdk:{
+// A production mirror must match both pinned metadata files. Copy only the
+// published files, then hash the staged copies before publishing the site.
+function mirrorBuilder(group, source, site, pins = path.join(__dirname,'../apps/releases/builder')) {
+  const base = '/downloads/builder/' + group.tag + '/'
+  const dest = path.join(site,base)
+  const read = name => {
+    const file = path.join(source,name)
+    if (!lstatSync(file).isFile()) throw Error('Expected Builder file: ' + name)
+    return file
+  }
+  mkdirSync(dest,{recursive:true})
+  for (const name of ['manifest.json','SHA256SUMS']) {
+    const target = path.join(dest,name)
+    copyFileSync(read(name),target)
+    if (!readFileSync(target).equals(readFileSync(path.join(pins,name))))
+      throw Error('Unpinned Builder release: ' + name)
+  }
+  const sums = readFileSync(path.join(dest,'SHA256SUMS'),'utf8')
+  for (const line of sums.trimEnd().split('\n')) {
+    const [sha,file] = line.split('  ')
+    if (file === 'manifest.json') continue
+    const item = group.assets.find(a => a.file === file)
+    if (!item && file !== 'index.html') throw Error('Unexpected Builder file')
+    const src = read(file)
+    if (item && lstatSync(src).size !== item.bytes) throw Error('Wrong Builder size: ' + file)
+    const target = path.join(dest,file)
+    copyFileSync(src,target)
+    if (createHash('sha256').update(readFileSync(target)).digest('hex') !== sha)
+      throw Error('Builder checksum mismatch: ' + file)
+  }
+  return {...group,base,assets:group.assets.map(a=>({...a,url:base+a.file}))}
+}
+
+function downloads(info, manifest, input, site) {
+  const mirror = process.env.TERRA_BUILDER_RELEASE_DIR
+  const group = builderRelease()
+  const builder = mirror ? mirrorBuilder(group,mirror,site) : group
+  return {schema:'terra.product-downloads.v1', builder, sdk:{
     tag:info.tag,platform:'desktop-web',prerelease:false,
     url:'https://github.com/dadream/terra-sdk-public/releases/tag/'+info.tag,
     assets:manifest.targets.map(kind => {
@@ -46,4 +82,4 @@ function downloads(info, manifest, input) {
     })
   }}
 }
-module.exports = {downloads,builderRelease}
+module.exports = {downloads,builderRelease,mirrorBuilder}

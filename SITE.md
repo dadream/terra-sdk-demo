@@ -29,7 +29,17 @@ node --test tests/imagery_stream.js
 
 `/products/` 提供 Builder、Server 和 SDK 的独立入口。`/services/` 根据同源 `/api/datasets/v1/catalog` 筛选已经固定版本的公开图层，保留可复现链接、示例和来源修订。目录不可用时使用构建时的配置。`/docs/self-host/` 覆盖从 PS 1k 样例和个人成果 ZIP 到生产、自托管与 SDK 接入的步骤。`/skills/` 可直接复制七项技能的调用示例。
 
-`/downloads/index.json` 是静态下载索引。SDK 输入只接受 Web、npm、Skills 三份归档及配套元数据。容器镜像、工具包直接指向 GitHub Releases。升级容器版本时，在可信发布页核对附件，成对更新 `apps/releases/builder/manifest.json` 和 `SHA256SUMS`，检查标签、平台、包名和摘要，再运行站点测试。构建无需 GitHub 凭据，无需访问线上服务器。
+下载页、Skills 和 `/downloads/index.json` 共用发布清单。SDK 只分发 Web、npm、Skills 三份归档及配套元数据。SDK 与 Builder 的 GitHub Release 各自独立，打标签后 49 继续提供上次核准的版本。更新任一产品时都要重新生成和部署静态站点。
+
+构建时默认将 Builder、Server、Tools 下载链接指向 GitHub Release。49 使用站内下载，设置 `TERRA_BUILDER_RELEASE_DIR` 指向同一版的三份 Linux amd64 归档及原版 `index.html`、`manifest.json` 和 `SHA256SUMS`。从 GitHub Release 的附件中选择文件，不需要源码归档或仓库。升级 Builder 时把核对过的后两个文件一起更新到 `apps/releases/builder/`。构建会对照仓库中的固定清单检查平台、包名、大小和摘要，只复制清单列出的文件。任何一项不符都会停止发布。
+
+```sh
+export TERRA_BUILDER_RELEASE_DIR=/path/to/builder-release
+node scripts/build_site.js /path/to/sdk-release
+npm test
+```
+
+生产站还需保持相同的部署模式、地形生产开关与数据集修订。详见 [49 静态站点发布](deploy/globe/README.md#仅更新网站和版本产物)。
 
 构建使用新目录校验文件并在完成后替换输出目录。历史目录在输出目录同层以 `.previous-` 后缀保留，不对外提供下载。请只挂载指定的成品目录。升级到 SDK 0.2.2 前保留原站全套文件和对应的发布脚本，回退时按整站恢复。
 

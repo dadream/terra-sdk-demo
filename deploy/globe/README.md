@@ -2,6 +2,32 @@
 
 49 当前部署目录为 `/home/ubuntu/terra-production/multi-290722`，公共项目名 `terra-multi29`，个人项目名 `terra-private`。站点和恢复指针位于 `/srv/terra/gateways/tgw-a91dd2ea1c29`。公共数据由 [compose.yaml](compose.yaml) 提供，个人服务使用 [private.yaml](../production/private.yaml)。登录、授权、排队、校验和任务由 [区域系统](../production/README.md) 管理。功能、隔离边界和实测见[多数据集说明](../../docs/MULTI_DATASETS.md)。
 
+## 仅更新网站和版本产物
+
+适用于网关、API、任务执行器和数据集配置保持不变的版本更新。49 通过 HTTP 提供同源下载。两个产品的 GitHub Release 是原始附件来源，站点按选定的两个版本发布，不跟踪 latest。SDK 归档位于 `/downloads/`，Builder 的三个归档位于 `/downloads/builder/<tag>/`。各自目录保留独立的校验文件。历史版本仍可从各项目的 Release 获取。
+
+1. 按 [SITE.md](../../SITE.md) 准备两组发布附件。设置 `TERRA_DEMO_MODE=production`、`TERRA_TERRAIN_DEMO=1`、`TERRA_BUILDER_RELEASE_DIR` 和下节的五个数据修订，核对现网 `/assets/release.json`。构建到独立的 `TERRA_SITE_DIR` 并执行 `npm test`。
+2. 在工作站执行 `python3 -B deploy/globe/static_site.py inspect "$TERRA_SITE_DIR" > expected.json`。在 49 同一文件系统、站点挂载之外创建权限 0700 的专用目录。通过 SSH 将完整成品目录作为其子目录 `slot/` 传入，将 `expected.json`、`static_site.py` 和 `verify_downloads.py` 放入专用目录根部。只传公开成品与这三个运维文件。确保站点内的目录和文件可供容器读取。
+3. 在 49 专用目录中执行以下命令。保留共享挂载根目录的 inode，按顶层条目切换，下载目录整体交换。无需停止任务或重启容器。
+
+```bash
+set -eu
+site_mount() {
+  sudo -n docker inspect --format '{{range .Mounts}}{{if eq .Destination "/srv/site"}}{{.Source}}{{end}}{{end}}' "$1"
+}
+mount=$(site_mount terra-edge-1)
+test -n "$mount" && test "$mount" = "$(site_mount terra-multi29-demo-1)" || exit 1
+python3 -B static_site.py inspect slot > prepared.json
+cmp expected.json prepared.json
+python3 -B static_site.py activate "$mount" "$PWD/slot"
+python3 -B static_site.py inspect "$mount" > published.json
+cmp expected.json published.json
+python3 -B verify_downloads.py "$mount" http://49.233.185.96 --loopback
+```
+
+4. 在工作站执行 `python3 -B deploy/globe/verify_downloads.py "$TERRA_SITE_DIR" http://49.233.185.96`。49 回环验证六个完整文件的摘要，公网检查页面、清单、小包全文以及大包首尾的 206 响应。验证客户端完成后关闭连接。
+5. 保留 49 专用目录中的 `slot/`（旧站）与 `static-switch.json`（新旧文件摘要）。如需回退，在同一目录并确认挂载后执行 `python3 -B static_site.py rollback "$mount" "$PWD/slot"`。若文件已改变，工具会拒绝覆盖。每次更新使用新专用目录。
+
 ## 准备独立候选
 
 1. 构建 Builder 的 `server` 目标、Builder 的 `gateway/` 和 Demo 的 `gateway/`。在宿主机以 UID 1000 操作。镜像不含源码仓、用户文件、BDB 生产工作卷或运行凭据。按 [SITE.md](../../SITE.md) 生成生产站点，使用双网格、两套北京修订、`TERRA_TERRAIN_DEMO=1` 及与运行配置相同的两套地形和 Blue Marble 修订。

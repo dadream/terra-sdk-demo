@@ -190,7 +190,21 @@ assert.equal(index.sdk.tag,info.tag)
 assert.equal(index.builder.prerelease,index.builder.tag.includes('-'))
 for (const asset of [...index.sdk.assets,...index.builder.assets]) {
   assert.ok(asset.bytes>0 && downloads.includes('href="'+asset.url+'"') && downloads.includes(asset.sha256))
-  if (asset.url.startsWith('/')) assert.equal(asset.bytes,fs.statSync(file(asset.url)).size)
+  if (asset.url.startsWith('/')) {
+    assert.equal(asset.bytes,fs.statSync(file(asset.url)).size)
+    assert.equal(sha(fs.readFileSync(file(asset.url))),asset.sha256)
+  }
+}
+if (index.builder.base.startsWith('/') || process.env.TERRA_BUILDER_RELEASE_DIR) {
+  const prefix='/downloads/builder/'+index.builder.tag+'/'
+  assert.equal(index.builder.base,prefix)
+  const expected = ['SHA256SUMS','manifest.json','index.html',...index.builder.assets.map(a=>a.file)]
+  assert.deepEqual(fs.readdirSync(file(prefix)).sort(),expected.sort())
+  assert.ok(index.builder.assets.every(a=>a.url===prefix+a.file))
+  assert.ok(read('skills/index.html').includes(prefix+index.builder.prefix+'-tools.tar.gz'))
+  for (const name of ['SHA256SUMS','manifest.json'])
+    assert.deepEqual(fs.readFileSync(file(prefix+name)),fs.readFileSync(path.join(__dirname,'../apps/releases/builder',name)))
+  execFileSync('sha256sum',['--check','--strict','SHA256SUMS'],{cwd:file(prefix)})
 }
 assert.ok(!fs.readdirSync(file('downloads')).some(f=>f.includes('source')))
 assert.ok(!downloads.includes('source.tar') && !JSON.stringify(index).includes('source.tar'))
