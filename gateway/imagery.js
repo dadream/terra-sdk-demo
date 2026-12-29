@@ -89,7 +89,7 @@ function tiandituTile(reply) {
   return responseTile({...reply,headers})
 }
 
-function imageryGateway(origin, outstanding, concurrency = 32, {aerial, env = {}, onRequest, tiandituClient} = {}) {
+function imageryGateway(origin, outstanding, concurrency = 32, {aerial, env = {}, onRequest, admit, tiandituClient} = {}) {
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 64)
     throw Error('Invalid imagery concurrency')
   const pin = env.TERRA_BLUE_MARBLE_REVISION
@@ -264,6 +264,7 @@ function imageryGateway(origin, outstanding, concurrency = 32, {aerial, env = {}
       if (!Number.isInteger(length) || length < 12 || length > 12 * maxCount || length % 12) return reject(400)
       if (stats.batches >= maxBatches) return reject(503)
     }
+    if (admit && !admit(req, res, post ? Number(req.headers['content-length']) / 12 : 1)) return
     if (sessions.size >= 64) return reject(503)
     const b = {route,req,res,post,next:0,completed:0,active:new Set(),paused:false,
       bypass:!post && /\b(?:no-store|no-cache)\b/i.test(req.headers['cache-control'])}

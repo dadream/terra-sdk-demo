@@ -1,5 +1,6 @@
 ARG NODE_IMAGE=node:22.19.0-bookworm-slim
 FROM ${NODE_IMAGE}
+USER root
 WORKDIR /app
 COPY *.js ./
 COPY lib/ ./lib/

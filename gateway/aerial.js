@@ -145,7 +145,15 @@ function aerialGateway(env, upstream, injectedClient) {
     throw Error('Invalid TERRA_IMAGERY_TUNNEL_ORIGIN')
   const trusted = new Map([env.TERRA_IMAGERY_PUBLIC_ORIGIN, tunnel].filter(Boolean)
     .map(value => [new URL(value).host, value]))
+  const tls = env.TERRA_IMAGERY_HTTPS_ORIGIN
+  if (tls && (!tls.startsWith('https://') || new URL(tls).origin !== tls || trusted.has(new URL(tls).host)))
+    throw Error('Expected a distinct TERRA_IMAGERY_HTTPS_ORIGIN')
+  const tlsHost = tls && new URL(tls).host
   function requestOrigin(req) {
+    // Only the dedicated edge can set this header. Legacy HTTP and the
+    // loopback tunnel keep their own exact Host and Origin pair.
+    if (tlsHost && req.headers.host === tlsHost)
+      return req.headers['x-terra-entry'] === 'https' ? tls : undefined
     return relay ? 'http://' + req.headers.host : trusted.get(req.headers.host)
   }
   const root = '/terra/v1/imagery/aerial/'

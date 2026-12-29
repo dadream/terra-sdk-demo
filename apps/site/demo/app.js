@@ -20,21 +20,14 @@
   const preview = choices.find(item => item.imagery === parameters.get('imagery')) || choices[0]
   const beijing = Boolean(preview)
   const data = document.body.dataset
-  const layers = isGlobe && !offline && !beijing && data.globeSdk ? TerraGlobe.select(data,parameters) : null
-  const highGrid = preview?.terrain === 'beijing128' || layers?.patchDim === 128
-  const previewId = beijing && document.body.dataset[preview.terrain]
-  const sdkBase = highGrid && (data.globeSdk || data.beijingSdk) || '/assets/'
   const revision = new URL(document.currentScript && document.currentScript.src ||
     document.querySelector('script[src*="app.js"]').src, window.location.href).search
-  if (data.globeSdk || data.beijingSdk) {
-    // Never mix the preview bundle, Worker and Wasm with the released SDK.
-    await new Promise(resolve => {
-      const script = document.createElement('script')
-      script.onload = script.onerror = resolve
-      script.src = sdkBase + 'terra_browser_bundle.js' + revision
-      document.head.appendChild(script)
-    })
-  }
+  const catalog = isGlobe && !offline && !beijing && data.globeSdk && typeof TerraDatasets !== 'undefined'
+    ? await TerraDatasets.get(data) : null
+  const layers = isGlobe && !offline && !beijing && data.globeSdk ? TerraGlobe.select(data,parameters,catalog) : null
+  const highGrid = preview?.terrain === 'beijing128' || layers?.patchDim === 128
+  const previewId = beijing && document.body.dataset[preview.terrain]
+  const sdkBase = '/assets/'
   const sdk = window.TerraWebSdk
   const publicHttp = !offline && window.location.protocol === 'http:' &&
     !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)

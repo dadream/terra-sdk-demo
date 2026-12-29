@@ -5,6 +5,7 @@ const http = require('node:http')
 const path = require('node:path')
 const {aerialGateway} = require('./aerial')
 const {imageryGateway} = require('./imagery')
+const {imageryBudget} = require('./imagery_budget')
 const {terrainRelay} = require('./terrain_relay')
 const {control, UpstreamRequests} = require('./control')
 
@@ -82,7 +83,8 @@ async function createGateway(env, clients = {}) {
   // Relay mode uses only the configured gateway, even if a parent process
   // exported provider credentials or an unrelated direct origin.
   if (relay) env = Object.fromEntries(Object.entries(env).filter(([key]) =>
-    key === 'TERRA_UPSTREAM_ORIGIN' || key === 'TERRA_BLUE_MARBLE_REVISION' || key.startsWith('TERRA_TERRAIN_') ||
+    ['TERRA_UPSTREAM_ORIGIN','TERRA_BLUE_MARBLE_REVISION','TERRA_SRTM_REVISION','TERRA_GLO90_REVISION'].includes(key) ||
+    key.startsWith('TERRA_TERRAIN_') ||
     key.startsWith('TERRA_IMAGERY_') && !key.endsWith('_ORIGIN')))
   const publicOrigin = origin(env.TERRA_IMAGERY_PUBLIC_ORIGIN, 'TERRA_IMAGERY_PUBLIC_ORIGIN', true)
   const blue = relay || origin(env.TERRA_IMAGERY_ORIGIN, 'TERRA_IMAGERY_ORIGIN')
@@ -90,11 +92,16 @@ async function createGateway(env, clients = {}) {
   const sources = blue || cSource || env.TIANDITU_TOKEN || env.BING_MAPS_KEY ||
     env.TERRA_BING_AERIAL_GENERATION || env.TERRA_ESRI_MAPSERVER
   if (sources && !relay && !publicOrigin) throw Error('TERRA_IMAGERY_PUBLIC_ORIGIN is required for imagery')
+  const admit = imageryBudget(env)
   const upstream = new UpstreamRequests()
   const terrainOrigin = relay || origin(env.TERRA_TERRAIN_ORIGIN || 'http://terrain-gateway:8080','TERRA_TERRAIN_ORIGIN')
   const planarOrigin = relay || origin(env.TERRA_PLANAR_ORIGIN, 'TERRA_PLANAR_ORIGIN')
   const srtm = env.TERRA_SRTM_REVISION, glo90 = env.TERRA_GLO90_REVISION
-  const secondary = origin(env.TERRA_GLO90_ORIGIN, 'TERRA_GLO90_ORIGIN')
+  // The workstation uses a single trusted transport. Only public dataset
+  // identifiers may be pinned here, never a secondary host or credentials.
+  if (relay && (srtm || glo90) && !(srtm && glo90 && env.TERRA_BLUE_MARBLE_REVISION))
+    throw Error('The dual terrain relay needs SRTM, GLO90 and Blue Marble revisions')
+  const secondary = relay && srtm ? relay : origin(env.TERRA_GLO90_ORIGIN, 'TERRA_GLO90_ORIGIN')
   let registry, catalog
   if (srtm || glo90 || secondary) {
     if (!secondary || srtm === glo90 ||
@@ -122,13 +129,13 @@ async function createGateway(env, clients = {}) {
     const revision = env.TERRA_BLUE_MARBLE_REVISION
     if (blue && revision) imagery.push({sourceId:'blue-marble',revision,srs:'EPSG:4326',
       manifestPath:'/terra/v1/imagery/blue-marble/revisions/' + revision + '/manifest',batch:1})
-    if (env.TIANDITU_TOKEN || cSource) imagery.push({sourceId:'tianditu-img-c',srs:'EPSG:4490',
+    if (relay || env.TIANDITU_TOKEN || cSource) imagery.push({sourceId:'tianditu-img-c',srs:'EPSG:4490',
       manifestPath:'/terra/v1/imagery/tianditu-img-c/manifest',batch:1})
-    if (env.TIANDITU_TOKEN) imagery.push({sourceId:'tianditu-img-w',srs:'EPSG:3857',
+    if (relay || env.TIANDITU_TOKEN) imagery.push({sourceId:'tianditu-img-w',srs:'EPSG:3857',
       manifestPath:'/terra/v1/imagery/tianditu-img-w/manifest',batch:2})
-    if (env.BING_MAPS_KEY || env.TERRA_BING_AERIAL_GENERATION) imagery.push({sourceId:'bing-aerial',
+    if (relay || env.BING_MAPS_KEY || env.TERRA_BING_AERIAL_GENERATION) imagery.push({sourceId:'bing-aerial',
       discoveryPath:'/terra/v1/imagery/aerial/bing-aerial',srs:'EPSG:3857',batch:2})
-    if (env.TERRA_ESRI_MAPSERVER) imagery.push({sourceId:'esri-world-imagery',
+    if (relay || env.TERRA_ESRI_MAPSERVER) imagery.push({sourceId:'esri-world-imagery',
       discoveryPath:'/terra/v1/imagery/aerial/esri-world-imagery',srs:'EPSG:3857',batch:2})
     const generation = require('node:crypto').createHash('sha256').update(JSON.stringify([terrain,imagery]))
       .digest('hex').slice(0,24)
@@ -141,7 +148,7 @@ async function createGateway(env, clients = {}) {
     planarOrigin, {registry, onRequest, maxBytes:Number(env.TERRA_TERRAIN_MEMORY_MIB ?? 16) * 1024 * 1024})
   const aerial = sources && aerialGateway(env, upstream, clients.aerial)
   const imagery = sources && imageryGateway(blue, upstream, Number(env.TERRA_IMAGERY_CONCURRENCY || (relay ? 32 : 24)),
-    {env, aerial, onRequest, tiandituClient:clients.tianditu})
+    {env, aerial, onRequest, admit, tiandituClient:clients.tianditu})
   const observer = control(upstream, terrain, aerial, imagery)
   const server = http.createServer((req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -149,6 +156,8 @@ async function createGateway(env, clients = {}) {
       return status(res, 400)
     if (observer.handle(req, res)) return
     const pathname = req.url.split('?')[0]
+    if (clients.selection && pathname.startsWith('/api/terrain/v1/'))
+      return clients.selection(req,res)
     if (imagery && imagery.accepts(req)) return imagery.handle(req, res)
     if (req.method !== 'GET' && req.method !== 'HEAD') return status(res, 405)
     if (catalog && req.url === '/api/datasets/v1/catalog') {
@@ -161,7 +170,8 @@ async function createGateway(env, clients = {}) {
     if (terrain.handle(req, res)) return
     if (aerial && pathname.startsWith(aerial.root)) {
       if (req.url !== pathname) return status(res,400)
-      return aerial.handle(req,res)
+      if (admit(req,res)) return aerial.handle(req,res)
+      return
     }
     if (pathname === '/healthz') {
       res.writeHead(200, {'Content-Type':'application/json', 'Cache-Control':'no-store'})

@@ -1,8 +1,10 @@
-# Terra SDK Demo
+# Terra 产品网站与演示
 
 [多数据集服务和私有预览](docs/MULTI_DATASETS.md)已部署。公共目录与个人成果隔离，个人支持本人下载、预览和可撤销的限时分享。
 
-这是 Terra 产品网站、在线演示和影像代理的独立仓库。网站通过 SDK 的六个发行文件生成下载页、文档和交互演示。地形服务由 Terra Builder 提供，本站通过 HTTP 获取数据。无需挂载任何相邻仓库的源码。
+[产品、下载与构建](SITE.md) · [工作站运行](deploy/workstation/README.md) · [HTTPS 与任务访问](deploy/production/README.md)
+
+这是 Terra 产品网站、在线演示和影像代理的独立仓库。网站通过 SDK 0.2.2 的 Web、npm、Skills 和三份元数据生成文档与演示，按已验证的发布清单列出 Builder、Server 与工具包。地形服务由 Terra Builder 提供，本站通过 HTTP 获取数据。无需挂载任何相邻仓库的源码。
 
 | 仓库 | 维护内容 | 交接方式 |
 |---|---|---|

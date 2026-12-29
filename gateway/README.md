@@ -28,6 +28,8 @@ SITE_ROOT="$PWD/../dist/site" HOST=127.0.0.1 PORT=18766 \
   node server.js
 ```
 
+若要启用双地形目录，同时设置 `TERRA_SRTM_REVISION`、`TERRA_GLO90_REVISION` 和 `TERRA_BLUE_MARBLE_REVISION`，与站点构建值保持一致。此时公共目录从本地配置生成，提供两个地形和五个图源，所有传输共用指定上游。网关拒绝未知地形修订，忽略外部传入的私有服务地址、上游凭据和独立图源 URL。用户任务及私有地形路径不经中继。
+
 中继模式供本机浏览器同源访问，影像要求回环连接和匹配的 Host。所有地形、平面参考数据、Blue Marble、天地图 C/W、Bing 与 Esri 都仅请求指定网关。其他直连图源、地形地址和本地凭据均被忽略。静态站点默认展示内容由构建站点时的配置决定。
 
 - 全球地形转发保留版本化 URL、ETag、缓存有效期与经校验的缺失提示。同一记录的并发读取共享请求，取消最后一个订阅时释放上游。
@@ -47,6 +49,10 @@ SITE_ROOT="$PWD/../dist/site" HOST=127.0.0.1 PORT=18766 \
 | `TERRA_IMAGERY_TUNNEL_ORIGIN` | 可选的同机 SSH 隧道入口，仅允许 `http://localhost:<端口>`。必须配置保留实际 Host 的隧道代理，来源头与该入口逐一匹配 |
 | `TERRA_PLANAR_ORIGIN` | 可选的内网 HTTP 服务，提供 ps-1k 地形记录和同源 L0 至 L2 纹理瓦片 |
 | `TERRA_IMAGERY_PUBLIC_ORIGIN` | 直连图源模式启用影像时必填，为浏览器地址栏的精确 origin，例如 `http://127.0.0.1:8090`，无路径或尾斜杠 |
+| `TERRA_IMAGERY_HTTPS_ORIGIN` | 可选的第二个公网 HTTPS Origin，使用与 HTTP 和回环隧道均不同的主机，需要边缘重写 `X-Terra-Entry` |
+| `TERRA_IMAGERY_TILE_RATE` | 每个 IP 每秒补充的影像片数。0 关闭，1–10000 有效。公开部署覆盖配置默认 160。工作站单上游模式由上游管理配额 |
+| `TERRA_IMAGERY_BATCH_LIMIT` | 开启限速时每个 IP 可占用的批流并发，1–4，默认 2 |
+| `TERRA_IMAGERY_TRUST_EDGE` | 默认 0 使用连接地址。仅在受控内网并确保边缘重写 `X-Terra-Client` 后设置 1。隧道仍按连接地址 |
 | `TERRA_IMAGERY_ORIGIN` | 可选的内网 HTTP 影像服务，需提供 `/terra/v1/imagery/blue-marble/{z}/{x}/{y}.jpg` |
 | `TIANDITU_TOKEN` | 默认由服务端直接向 WMTS 请求天地图 img_c 与 img_w |
 | `TERRA_TIANDITU_C_ORIGIN` | 可选的独立 HTTP 服务，配置后 img_c 使用该上游，img_w 继续使用服务端密钥 |
@@ -61,6 +67,8 @@ SITE_ROOT="$PWD/../dist/site" HOST=127.0.0.1 PORT=18766 \
 按需启用获得授权的图源。只向服务进程注入凭据，不在前端、Git 或构建镜像中存放。反向代理应保留浏览器的 Host 与 Origin，转发批流时关闭响应缓冲。启用 Bing 或 Esri 后，服务在发送球面 Demo 页面时注入可用图层名称和同源 URL 前缀。
 
 GET 与批流 POST 仅接受固定图层和受限坐标。Blue Marble 与 img_c 使用 v1，img_w 和航拍使用 v2。单批最多 512 条，同时最多 4 个批次。不要将同源检查作为身份认证。对外提供服务时，请在入口层根据站点需求配置 HTTPS、访问授权和流量配额。
+
+公开站点使用[HTTPS 与限流部署说明](../deploy/production/README.md#公网-https-候选配置)。所有图源共享每个 IP 的预算。普通取片、航拍元数据发现各计 1 次，批流按请求的瓦片数计数，命中缓存也计入。突发上限为 512 片和两秒补充量中的较大者。预算或并发不足返回 HTTP 429 及 `Retry-After`。进程内最多记录 8192 个客户端，预算恢复且无活动批流后按需清理。重启后重置，多个实例分别计数。代理和 NAT 会共享出口地址，应按实测调整。
 
 `GET /healthz` 仅返回网关进程状态，不探测图源。切勿用浏览器循环打开站点来探测服务。
 

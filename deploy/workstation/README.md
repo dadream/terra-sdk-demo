@@ -1,6 +1,6 @@
 # 工作站同源站点
 
-此安装器管理已有的 Linux 用户服务 `terra-sdk-web-local.service`，保留原服务的监听地址、自启动设置和重启策略。需要 Python 3.10 以上、systemd 用户实例、Node.js 22.15 以上、GNU tar 和 gzip。Demo 仓位于可读的数据盘挂载点下。SDK 输入是六件套发行目录。上游为已获授权的单个 HTTP 网关，工作站无需配置任何图源令牌。
+此安装器管理已有的 Linux 用户服务 `terra-sdk-web-local.service`，保留原服务的监听地址、自启动设置和重启策略。需要 Python 3.10 以上、systemd 用户实例、Node.js 22.15 以上、GNU tar 和 gzip。Demo 仓位于可读的数据盘挂载点下。SDK 输入是 0.2.2 或兼容的 Web、npm、Skills 三个包和三份校验及发行元数据。上游为已获授权的单个 HTTP 网关，工作站无需配置任何图源令牌。
 
 在 Demo 仓执行以下命令。先确认没有用户正在操作或运行测试，切换和回退会短暂重启 18766。
 
@@ -10,6 +10,8 @@ python3 -B deploy/workstation/service.py install \
   --upstream "$TERRA_UPSTREAM_ORIGIN"
 systemctl --user show terra-sdk-web-local.service -p ActiveState -p WorkingDirectory -p MainPID
 ```
+
+可在 install 命令末尾追加 `--glo90-catalog /absolute/path/to/catalog`。此目录只需要配套的 `tileList.txt` 与 `sources.jsonl`。该选项启用现有 49 上游的 GLO-90、SRTM 和 Blue Marble 固定修订、五图源目录以及本地只读选区导出。启动时解析本地清单，不会提交生产任务。用户和任务操作在此模式均被拒绝，个人功能由已启用的 HTTPS 生产服务提供。
 
 安装器先构建并验证产品站，再原子写入 `zz-three-repos.conf`，启动后从回环控制面检查 PID 和工作目录。失败会恢复之前的配置并启动原服务。服务启动时从指定发行目录重新构建 `dist/workstation/site`，影像缓存位于 `dist/workstation/imagery-cache`。更新 SDK 后先单独构建发行目录，确认摘要，再重启用户服务。更换图源版本时按[网关说明](../../gateway/README.md)隔离缓存。
 

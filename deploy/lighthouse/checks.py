@@ -42,7 +42,7 @@ def preview_assets(info, html, load):
             and f'data-beijing128="{larger}"' in html and isinstance(runtime, dict),
             'Invalid Beijing 128 preview')
     base, files = runtime.get('base'), runtime.get('files')
-    require(isinstance(base, str) and re.fullmatch('/assets/preview-[a-f0-9]{16}/', base)
+    require(isinstance(base, str) and base == '/assets/'
             and f'data-beijing-sdk="{base}"' in html and isinstance(files, dict),
             'Invalid Beijing 128 runtime')
     for name in ('terra_browser_bundle.js', 'terra_worker.js', 'terra_sdk.wasm'):
@@ -57,11 +57,11 @@ def production(site):
     preview_assets(info, html, lambda url: (site / url[1:]).read_bytes())
     inventory = json.loads((site / 'downloads/release_manifest.json').read_bytes())
     require(inventory['web_release_id'] == info['runtime']['id'] and
-            inventory['sdk_version'] == info['version'] and inventory['targets'] == ['web','npm','source'],
+            inventory['sdk_version'] == info['version'] and inventory['targets'] == ['web','npm','skills'],
             'SDK release mismatch')
     for name in inventory['targets']:
         path = inventory[name + '_archive']
-        require(re.fullmatch(r'terra-sdk-[0-9.]+-(?:npm\.tgz|(?:source|web)\.tar\.gz)', path)
+        require(re.fullmatch(r'terra-sdk-[0-9.]+-(?:npm\.tgz|(?:skills|web)\.tar\.gz)', path)
                 and info[name] == '/downloads/' + path and info[name + 'Sha256'] ==
                 inventory[name + '_sha256'] == sha_file(site / 'downloads' / path),
                 'Archive mismatch: ' + name)
@@ -166,7 +166,7 @@ def verify(folder, host, port, origin, public=False, activated=False, providers=
                   'demo/viewer_status.js', 'downloads/release_manifest.json', 'downloads/SHA256SUMS',
                   'downloads/terra-sdk-' + info['version'] + '.spdx.json'):
         require(read('/'+asset)[0] == (site/asset).read_bytes(), 'Static asset mismatch: ' + asset)
-    for key in ('web', 'source', 'npm'):
+    for key in ('web', 'skills', 'npm'):
         require(sha(read(info[key])[0]) == info[key+'Sha256'], 'Download mismatch')
     for doc in ('QUICKSTART', 'API_REFERENCE', 'DATA_AND_IMAGERY', 'ARCHITECTURE', 'RELEASE_NOTES'):
         name = 'docs/public/' + doc + '.md'

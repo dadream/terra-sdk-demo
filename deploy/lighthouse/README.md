@@ -73,7 +73,7 @@ python3 -B release.py rollback
 
 ### 并排保留 64 和 128 两个版本
 
-`/demo/globe/?terrain=beijing` 使用原 64 版。需要检查 128 版时，同时保留原始 64 版服务、数据和站点入口。128 单独使用同版 Builder 导出的数据和与其匹配的服务及 SDK，访问 `/demo/globe/?terrain=beijing128`。
+`/demo/globe/?terrain=beijing` 使用原 64 版。需要检查 128 版时，同时保留原始 64 版服务、数据和站点入口。128 使用独立的地形数据与服务，64 与 128 复用同一 SDK 发行包，访问 `/demo/globe/?terrain=beijing128`。
 
 1. 按上面的校验步骤准备第二个只读数据目录 `/srv/terra/data/datasets/bj-glo90/f1d21af6e7a4e647/`。在新目录 `/srv/terra/gateways/bj-glo90-f1d21af6e7a4e647/` 复用 `beijing.yaml`。为这个 Compose 项目单独写 `preview.env`，其中 `TERRA_BEIJING_REVISION=f1d21af6e7a4e647`，`SERVER_IMAGE` 指向支持 128 的镜像 ID。进入此目录执行上述 Compose 命令，使用新目录名作为项目名。核对两个内网清单的 `patch_dim` 分别为 64 和 128。
 2. 回到工作站 Demo 仓根，构建双预览站点。下列三个变量只应用于站点构建。
@@ -82,7 +82,6 @@ python3 -B release.py rollback
 TERRA_DEMO_MODE=production \
 TERRA_BEIJING_REVISION=07af3004cabdf400 \
 TERRA_BEIJING_128_REVISION=f1d21af6e7a4e647 \
-TERRA_BEIJING_RUNTIME=/path/to/staged/web \
 npm run build -- /path/to/release
 ```
 

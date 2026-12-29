@@ -9,7 +9,7 @@
   <title data-i18n="demo.title.__TERRA_DEMO_MODE__">Terra 地形演示</title>
   <link rel="stylesheet" href="/demo/styles.css?rev=__TERRA_ASSET_REVISION__">
 </head>
-<body data-deployment="__TERRA_DEPLOYMENT__" data-mode="__TERRA_DEMO_MODE__">
+<body data-sdk-version="__TERRA_VERSION__" data-deployment="__TERRA_DEPLOYMENT__" data-mode="__TERRA_DEMO_MODE__">
   <main class="viewer-shell" data-i18n-aria-label="demo.viewer.__TERRA_DEMO_MODE__" aria-label="Terra 地形查看器">
     <canvas id="terra-canvas"></canvas>
     <header class="viewer-header">
@@ -19,7 +19,7 @@
       </a>
       <span class="header-divider" aria-hidden="true"></span>
       <div class="header-title"><strong id="workspace-title" data-i18n="demo.workspace">地球测试工作台</strong><span id="mode-label">__TERRA_DEMO_MODE__</span></div>
-      <div class="runtime-badge"><span class="runtime-dot" aria-hidden="true"></span><span id="runtime-status" role="status">初始化中</span></div>
+      <div class="runtime-badge"><span class="runtime-dot" aria-hidden="true"></span><span>SDK __TERRA_VERSION__ · </span><span id="runtime-status" role="status">初始化中</span></div>
       <code id="frame-status" hidden>帧 -</code>
       <div class="viewer-tools" data-i18n-aria-label="demo.controls" aria-label="地形控制">
         <label class="imagery-control" for="imagery-profile">
@@ -180,6 +180,7 @@
   <script src="/demo/lightweight_scenarios.js?rev=__TERRA_ASSET_REVISION__"></script>
   <script src="/demo/navigation_scenarios.js?rev=__TERRA_ASSET_REVISION__"></script>
   <script src="/demo/imagery_stream.js?rev=__TERRA_ASSET_REVISION__"></script>
+  <script src="/datasets.js?rev=__TERRA_ASSET_REVISION__"></script>
   <script src="/demo/globe.js?rev=__TERRA_ASSET_REVISION__"></script>
   <script src="/demo/app.js?rev=__TERRA_ASSET_REVISION__"></script>
 </body>

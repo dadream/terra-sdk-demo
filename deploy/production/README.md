@@ -2,7 +2,7 @@
 
 > 49 已接入[合包版 Globe](../globe/README.md)。原地同步站点及单独覆盖隧道配置可能使双地形版本或影像来源校验失效。更新共用站点、区域 API 和隧道时使用同一候选版本。
 
-2026-12-29 已部署。网页、任务 API 和单队列执行器由 Demo 维护。Builder 提供镜像和数据契约。SDK 预览复用北京 128 的完整 Web 运行时。详见[产品说明](../../docs/GLO90_TERRAIN_DEMO.md)。
+2026-12-29 既有部署记录。网页、任务 API 和单队列执行器由 Demo 维护。Builder 提供镜像和数据契约。当时 SDK 预览复用北京 128 的完整 Web 运行时。下文公网配置供新版本部署，尚未启用。详见[产品说明](../../docs/GLO90_TERRAIN_DEMO.md)。
 
 ## 试用入口
 
@@ -19,18 +19,50 @@ ssh -o ExitOnForwardFailure=yes -N -L 127.0.0.1:18769:127.0.0.1:18769 cloud-bj
 
 ## 构建与验证
 
-在 Demo 仓运行。网页发布前提供公开 SDK 的发行目录，以及与 128 网格相容、包含 `manifest.json`、JS、Worker、Wasm 的完整预览目录。保留北京双入口时，沿用 [Lighthouse](../lighthouse/README.md) 的两个版本环境变量，使用 `TERRA_BEIJING_RUNTIME` 指定同一预览目录。
+在 Demo 仓运行。提供包含 Web、npm、Skills 产物与校验文件的同版 SDK 发行目录。地形预览和网站共用同一套浏览器脚本、Worker 与 Wasm。保留北京双入口时，沿用 [Lighthouse](../lighthouse/README.md) 的两个版本环境变量。双地形数据修订应与公共网关完全一致。
 
 ```bash
 export TERRA_DEMO_MODE=production TERRA_TERRAIN_DEMO=1
 export TERRA_SITE_DIR=/absolute/staging/site
 export TERRA_BEIJING_REVISION=07af3004cabdf400
 export TERRA_BEIJING_128_REVISION=f1d21af6e7a4e647
-export TERRA_BEIJING_RUNTIME=/absolute/preview/web
+export TERRA_GLO90_REVISION=9b03ea07f5f005f9
+export TERRA_SRTM_REVISION=57549e79cf5a5cc4
+export TERRA_BLUE_MARBLE_REVISION=img-0a77675444c17850c39d8593
 node scripts/build_site.js /absolute/sdk/release
 npm test
 python3 -B -m unittest discover -s production -p 'test*.py' -v
 ```
+
+## 公网 HTTPS 候选配置
+
+以下操作保留 HTTP 浏览、原有数据路由和回环隧道。先确认正式域名的 DNS、80 与 443 端口、Caddy 证书卷和站点目录。仅允许可信边缘访问 API 和网关，禁止直接对外映射它们的容器端口。公网同源操作使用标准 HTTPS 端口。
+
+1. 将环境变量 `PUBLIC_ORIGIN` 设置为同一完整 HTTPS 来源，写入区域系统的 `edge.env` 和联合发布使用的 `runtime.env`。只填协议和小写域名，例如 `https://maps.example.org`，末尾无斜杠。保留 `TERRA_IMAGERY_PUBLIC_ORIGIN` 和 `TERRA_PUBLIC_ORIGIN` 的既有 HTTP 地址。隧道仍使用 `http://localhost:18769`。
+2. 在独立目录生成候选配置。下面两条 Python 命令只在本地运行。既有 Caddyfile 应包含 `terra_routes` 和网关标记。脚本复用已存在的同名简单站点，或添加单独的 HTTPS 虚拟主机。遇到自定义同名站点或停用自动证书时先人工复核。使用当前边缘镜像离线验证候选，命令中的 `EDGE_HOST` 沿用部署配置。
+
+```bash
+set -euo pipefail
+umask 077
+python3 -B -m unittest discover -s deploy/production -p 'test*.py' -v
+candidate=$(mktemp -d)
+python3 -B deploy/production/install_edge.py /opt/terra/deploy/Caddyfile \
+  --public-origin "${PUBLIC_ORIGIN:?}" > "$candidate/Caddyfile"
+sudo -n docker run --rm --pull never --network none \
+  -v "$candidate/Caddyfile:/etc/caddy/Caddyfile:ro" \
+  -e "TERRA_LIGHTHOUSE_IP=${EDGE_HOST:?}" caddy:2.10.2-alpine \
+  caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+```
+
+3. 按[联合切换流程](../globe/README.md)创建候选项目，在公共 Compose 命令中追加 `-f deploy/production/public-gateway.yaml`，保留旧修订时同时使用 `previous.yaml`。该覆盖只用于公共 Demo 网关。默认每 IP 每秒 160 片、最多 2 个并发批流，每个批次按片数扣减。访问账户的接口与图源限速相互独立。查看[可调参数](../../gateway/README.md)。
+4. 在队列空闲时备份旧 Caddyfile、站点指针、容器参数和数据库。先启用通过验证的边缘配置，保留原挂载文件并重启或按部署环境重建边缘服务。确认 Caddy 已使用 `{scheme}` 和 `{remote_host}` 覆盖两个跳转头，再激活信任这些头的候选网关。更新 `edge.env` 后通过区域 Compose 重新创建 API 容器使变量生效。按联合流程切换应用和数据路由，检查证书链与域名。切换失败时按相反顺序恢复原网关、API 配置和边缘文件，保留账户、数据与队列。
+5. 以下命令只在授权的部署验收阶段运行。HTTPS 探针验证系统信任的证书、公开目录、Blue Marble 清单、匿名任务拒绝以及可选的旧 HTTP 限制。它不注册用户、不访问第三方图源，最多执行五个无重定向请求，每个连接均显式关闭。之后使用控制面复核服务和流量状态。
+
+```bash
+python3 -B deploy/production/verify_https.py "$PUBLIC_ORIGIN" --http-ip "$EDGE_HOST"
+```
+
+使用两名独立测试用户复核同源注册、会话注销、其他账户禁止下载、任务幂等与排队、分区预览、撤销分享和过期。禁止在日志或命令历史记录密码和分享令牌。每 IP 每小时最多 8 次注册尝试、10 分钟内最多 24 次身份验证。私有访问仅接受可信 TLS 入口或回环隧道。工作站 `publicOnly` API 无账户库和任务执行器，只允许选区、格网读取与 TXT/ZIP 输入导出。
 
 ## 区域系统基础安装
 

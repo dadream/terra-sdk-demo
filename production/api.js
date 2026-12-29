@@ -98,7 +98,16 @@ function preview(req, res, hostname, path, upstreamRequest) {
   proxy.end()
 }
 
-function server({store, inventory, artifacts, origin, localOrigin, upstreamRequest = http.request}) {
+function server({store, inventory, artifacts, origin, localOrigin, publicOnly = false, upstreamRequest = http.request}) {
+  // The workstation owns no user/session database. Even if a request carries
+  // internal edge markers, this listener must never grant a private operation.
+  if (!publicOnly) {
+    if (typeof origin !== 'string' || !origin.startsWith('https://') || new URL(origin).origin !== origin)
+      throw Error('PUBLIC_ORIGIN must be an exact HTTPS origin')
+    if (localOrigin && (!/^http:\/\/localhost:[1-9][0-9]{0,4}$/.test(localOrigin) ||
+        new URL(localOrigin).origin !== localOrigin))
+      throw Error('TUNNEL_ORIGIN must use http://localhost and a port')
+  }
   const rates = new Map()
   function throttle(key, max, seconds) {
     let item = rates.get(key)
@@ -124,13 +133,16 @@ function server({store, inventory, artifacts, origin, localOrigin, upstreamReque
     const del = method === 'DELETE'
     const host = headers.host
     // Only the two reverse proxies can reach this port. Both replace the marker and client IP.
-    const local = headers['x-terra-entry'] === 'tunnel' && 'http://' + host === localOrigin
-    const tls = headers['x-terra-entry'] === 'https' && 'https://' + host === origin
+    const local = !publicOnly && headers['x-terra-entry'] === 'tunnel' && 'http://' + host === localOrigin
+    const tls = !publicOnly && headers['x-terra-entry'] === 'https' && 'https://' + host === origin
     const secure = local || tls
-    const ip = headers['x-terra-client'] || req.socket.remoteAddress
+    const ip = (!publicOnly && headers['x-terra-client']) || req.socket.remoteAddress
     const url = new URL(req.url, 'http://internal')
     const full = url.pathname
     const path = full.startsWith(prefix + '/') ? full.slice(prefix.length) : ''
+    if (publicOnly)
+      check((get && (path === '/catalog' || path === '/tiles')) || (post && path === '/selections/export'),
+        403, 'public_only', '当前入口仅可选区和导出清单')
     if (!get) {
       check(post || del, 405, 'verb', '不支持此请求')
       check((!headers.origin || headers.origin === (tls ? 'https://' : 'http://') + host) &&

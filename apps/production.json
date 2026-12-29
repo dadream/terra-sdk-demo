@@ -3,58 +3,6 @@
     "平面演示",
     "Planar Demo"
   ],
-  "home.hero.globe": [
-    "体验球面地形",
-    "Explore globe"
-  ],
-  "home.hero.planar": [
-    "打开平面演示",
-    "Open planar demo"
-  ],
-  "home.services.eyebrow": [
-    "评估基础设施",
-    "Evaluation infrastructure"
-  ],
-  "home.services.title": [
-    "公开地形与影像端点",
-    "Public terrain and imagery endpoints"
-  ],
-  "home.services.body": [
-    "托管的 1k 平面地形、全球地形、Blue Marble 与天地图代理可用于 SDK 评估。这些是参考服务，不提供生产 SLA。",
-    "The hosted 1k planar terrain, global terrain, Blue Marble, and Tianditu proxy endpoints are available for SDK evaluation. They are reference services, not a production SLA."
-  ],
-  "services.title": [
-    "评估服务 | Terra SDK",
-    "Evaluation Services | Terra SDK"
-  ],
-  "services.eyebrow": [
-    "公开评估基础设施",
-    "Public evaluation infrastructure"
-  ],
-  "services.intro": [
-    "使用这些端点即可评估 Terra SDK，无需自行部署数据仓库。服务为尽力而为的测试基础设施，不提供生产可用性或数据保留 SLA。",
-    "Use these endpoints to evaluate Terra SDK without provisioning a repository. The service is best-effort test infrastructure and has no production availability or retention SLA."
-  ],
-  "services.globe.body": [
-    "球面演示提供地形与影像组合，使用 CBDAM 地形记录。",
-    "Explore combinations of imagery and CBDAM terrain in the globe demo."
-  ],
-  "services.globe.action": [
-    "打开球面演示 →",
-    "Open globe demo →"
-  ],
-  "services.blue.body": [
-    "公开球面配置默认使用的全球影像。",
-    "Global imagery used as the default public globe profile."
-  ],
-  "services.use.body": [
-    "请勿批量下载公开测试数据、将端点作为 CDN 使用或嵌入服务商凭据。生产环境应部署独立的地形服务和影像策略。自动化测试结束时必须停止轮询并关闭浏览器上下文。",
-    "Do not bulk-download the public test datasets, use the endpoints as a CDN, or embed provider credentials. For production, deploy your own terrain service and imagery policy. Automated tests must stop all polling and close their browser contexts when validation completes."
-  ],
-  "services.footer": [
-    "用于 SDK 评估的参考基础设施。",
-    "Reference infrastructure for SDK evaluation."
-  ],
   "quickstart.web.intro": [
     "解压 Web 发行包，通过 HTTPS 或本机回环 HTTP 打开 example.html。下例使用同源数据服务和同包的 terra_browser_bundle.js、Worker 与 Wasm。传入 workerUrl 为 null 可使用 Direct。",
     "Extract the Web archive and serve example.html over HTTPS or loopback HTTP. This example uses same-origin data and the terra_browser_bundle.js, Worker and Wasm files from one archive. Set workerUrl to null for Direct mode."

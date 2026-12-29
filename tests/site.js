@@ -18,11 +18,11 @@ assert.equal(manifest.sdk_version, info.version)
 assert.equal(manifest.web_release_id, runtime.id)
 assert.equal(manifest.web_worker_protocol, runtime.workerProtocol)
 assert.equal(manifest.web_abi, runtime.abi)
-assert.deepEqual(manifest.targets, ['web', 'npm', 'source'])
+assert.deepEqual(manifest.targets, ['web', 'npm', 'skills'])
 for (const kind of manifest.targets) {
   const name = manifest[kind + '_archive']
   assert.equal(info[kind], '/downloads/' + name)
-  assert.ok(downloads.includes('href="' + name + '"'))
+  assert.ok(downloads.includes('href="/downloads/' + name + '"'))
   const digest = sha(fs.readFileSync(file(info[kind])))
   assert.equal(manifest[kind + '_sha256'], digest)
   assert.ok(downloads.includes('data-checksum="' + kind + '">' + digest))
@@ -39,14 +39,14 @@ for (const name of ['terra_browser_bundle.js', 'terra_worker.js', 'terra_sdk.was
 const catalog = read('site.js')
 
 const terrain = process.env.TERRA_TERRAIN_DEMO === '1'
-const pages = ['', 'downloads/', 'license/', 'services/', 'docs/quickstart/', 'demo/globe/', 'demo/planar/']
+const pages = ['', 'docs/', 'docs/self-host/', 'skills/', 'products/', 'products/sdk/', 'products/builder/', 'products/server/', 'downloads/', 'license/', 'services/', 'docs/quickstart/', 'demo/globe/', 'demo/planar/']
 assert.equal(Boolean(info.terrainDemo),terrain)
 assert.equal(read('index.html').includes('href="/demo/terrain/"'),terrain)
 if (terrain) {
   pages.push('demo/terrain/')
   const {base,files} = info.terrainDemo
   const html = read('demo/terrain/index.html')
-  assert.match(base,/^\/assets\/preview-[0-9a-f]{16}\/$/)
+  assert.equal(base,'/assets/')
   assert.ok(html.includes('data-runtime="'+base+'"'))
   assert.ok(html.includes('src="'+base+'terra_browser_bundle.js"'))
   for (const name of ['terra_browser_bundle.js','terra_worker.js','terra_sdk.wasm']) {
@@ -55,7 +55,7 @@ if (terrain) {
     if (name.endsWith('.wasm')) assert.ok(WebAssembly.validate(bytes))
     else new Script(bytes.toString())
   }
-  assert.equal([...read('index.html').matchAll(/href="\/demo\/terrain\/"/g)].length,2)
+  assert.ok(read('index.html').includes('href="/demo/terrain/#jobs"'))
 }
 for (const page of pages) {
   const html = read(page + 'index.html')
@@ -63,11 +63,16 @@ for (const page of pages) {
   for (const [, key] of html.matchAll(/data-i18n(?:-(?:title|aria-label|content))?="([^"]+)"/g))
     assert.ok(catalog.includes("'" + key + "': ["), 'Missing translation: ' + key)
   for (const [, href] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
-    const url = new URL(href, 'https://example.invalid/' + page)
+    if (href.startsWith('https://github.com/dadream/')) {
+      assert.match(href,/^https:\/\/github\.com\/dadream\/terra-(?:sdk-public|builder)(?:\/|$)/)
+      continue
+    }
+    const url = new URL(href.replaceAll('&amp;', '&'), 'https://example.invalid/' + page)
     assert.equal(url.origin, 'https://example.invalid')
     const target = url.pathname + (url.pathname.endsWith('/') ? 'index.html' : '')
     assert.ok(fs.statSync(file(target)).isFile(), target)
-    if (url.hash) assert.ok(read(target).includes('id="' + url.hash.slice(1) + '"'))
+    if (url.hash && !(target === '/demo/terrain/index.html' && url.hash==='#jobs'))
+      assert.ok(read(target).includes('id="' + url.hash.slice(1) + '"'),href)
     if (target.endsWith('.js')) new Script(read(target), {filename: target})
   }
 }
@@ -75,7 +80,7 @@ const production = info.deployment === 'production'
 if (production) {
   for (const [key, pair] of Object.entries(require('../apps/production.json')))
     assert.ok(catalog.includes("'" + key + "': " + JSON.stringify(pair)), 'Incorrect production text: ' + key)
-  assert.ok(read('index.html').includes('data-i18n="home.hero.planar" href="/demo/planar/"'))
+  assert.ok(read('index.html').includes('href="/demo/planar/"'))
 }
 const preview = process.env.TERRA_BEIJING_REVISION
 const globePage = read('demo/globe/index.html')
@@ -86,7 +91,7 @@ const high = process.env.TERRA_BEIJING_128_REVISION
 assert.equal(info.beijing128Dataset, high ? 'bj-glo90-' + high : undefined)
 assert.equal(globePage.includes('data-beijing128='), Boolean(high))
 const dual = Boolean(process.env.TERRA_GLO90_REVISION)
-assert.equal(globePage.includes('src="/assets/terra_browser_bundle.js'), !high && !dual)
+assert.equal(globePage.includes('src="/assets/terra_browser_bundle.js'), true)
 assert.equal(Boolean(info.globeDatasets), dual)
 assert.equal(globePage.includes('src="/demo/terrain/grid.js'), dual && terrain)
 if (terrain) assert.ok(read('demo/terrain/index.html').includes('data-globe-demo="'+dual+'"'))
@@ -101,7 +106,8 @@ if (dual) {
   for (const name of ['terra_browser_bundle.js','terra_worker.js','terra_sdk.wasm'])
     assert.equal(sha(fs.readFileSync(file(base+name))),files[name])
   const {versionedBlue, imagery} = require('../apps/site/demo/globe')
-  for (const prefix of [base,'/assets/']) {
+  assert.equal(base,'/assets/')
+  for (const prefix of new Set([base,'/assets/'])) {
     const self = {}
     new Script(read(prefix+'terra_browser_bundle.js')).runInNewContext({self,URL})
     const source = self.TerraWebSdk.imagery.resolveImageryProfile('blue-marble','','blue-marble','http://127.0.0.1')
@@ -115,7 +121,7 @@ if (dual) {
     // Exercise the actual published Viewer imagery facade and manifest
     // validation, replacing only the rendering runtime with a local recorder.
     const sdk = self.TerraWebSdk
-    const scenarios = prefix === base ? [[expected.glo90,128],['job-'+'f'.repeat(32),128]] : [[expected.srtm,64]]
+    const scenarios = [[expected.glo90,128],['job-'+'f'.repeat(32),128],[expected.srtm,64]]
     for (const [dataset,dimension] of scenarios) {
       const root = '/terra/v1/datasets/'+dataset+'/'
       const origin = dataset.startsWith('job-') ? 'http://localhost:18769' : 'http://127.0.0.1'
@@ -162,7 +168,7 @@ if (high) {
   assert.equal(source.resolveTile({level:0, matrix:1, column:0, row:0}),
     'http://127.0.0.1/terra/v1/imagery/tianditu/img-c/0/0/0.jpg')
   assert.ok(catalog.includes("'demo.beijing.option128C':"))
-  assert.match(base, /^\/assets\/preview-[0-9a-f]{16}\/$/)
+  assert.equal(base,'/assets/')
   assert.ok(globePage.includes('data-beijing128="' + info.beijing128Dataset + '"'))
   assert.ok(globePage.includes('data-beijing-sdk="' + base + '"'))
   for (const name of ['terra_browser_bundle.js', 'terra_worker.js', 'terra_sdk.wasm']) {
@@ -174,8 +180,22 @@ if (high) {
 }
 assert.equal(info.deployment, process.env.TERRA_DEMO_MODE || 'offline')
 assert.ok(read('demo/globe/index.html').includes('data-deployment="' + info.deployment + '"'))
-assert.equal(read('services/index.html').includes('href="/demo/globe/?terrain=1"'), !production)
-assert.equal(read('index.html').includes('体验球面地形'), production)
-assert.equal(catalog.includes('Explore the offline grid'), !production)
+assert.ok(read('index.html').includes('href="/demo/globe/"'))
+assert.ok(!read('index.html').includes('<iframe'))
 assert.equal(read('docs/quickstart/index.html').includes("resolveImageryProfile('blue-marble'"), production)
-console.log('Static site and SDK downloads verified', info.tag)
+const index = JSON.parse(read('downloads/index.json'))
+assert.equal(index.schema,'terra.product-downloads.v1')
+assert.deepEqual(index.builder.assets.map(a=>a.kind),['builder','services','tools'])
+assert.equal(index.sdk.tag,info.tag)
+assert.equal(index.builder.prerelease,index.builder.tag.includes('-'))
+for (const asset of [...index.sdk.assets,...index.builder.assets]) {
+  assert.ok(asset.bytes>0 && downloads.includes('href="'+asset.url+'"') && downloads.includes(asset.sha256))
+  if (asset.url.startsWith('/')) assert.equal(asset.bytes,fs.statSync(file(asset.url)).size)
+}
+assert.ok(!fs.readdirSync(file('downloads')).some(f=>f.includes('source')))
+assert.ok(!downloads.includes('source.tar') && !JSON.stringify(index).includes('source.tar'))
+for (const part of ['integrate','layers','interaction']) {
+  const name='skills/terra-sdk-'+part+'/SKILL.md'
+  assert.equal(read(name),execFileSync('tar',['-xOzf',file(info.skills),name],{encoding:'utf8'}))
+}
+console.log('Static site and product downloads verified',info.tag,index.builder.tag)

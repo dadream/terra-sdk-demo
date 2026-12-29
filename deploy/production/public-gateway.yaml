@@ -1,0 +1,9 @@
+# Compose override for deploy/globe/compose.yaml only. Use behind the
+# generated edge configuration on an isolated, trusted proxy network.
+services:
+  demo:
+    environment:
+      TERRA_IMAGERY_HTTPS_ORIGIN: ${PUBLIC_ORIGIN:?}
+      TERRA_IMAGERY_TRUST_EDGE: "1"
+      TERRA_IMAGERY_TILE_RATE: ${TERRA_IMAGERY_TILE_RATE:-160}
+      TERRA_IMAGERY_BATCH_LIMIT: ${TERRA_IMAGERY_BATCH_LIMIT:-2}

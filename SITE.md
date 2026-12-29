@@ -4,16 +4,16 @@
 
 ## 构建输入
 
-从 SDK 构建输出的 `dist/release/` 或可信发布渠道取得同一版的六个文件，放入一个目录。以 0.2.0 为例，所需文件如下。
+从 SDK 构建输出的 `dist/release/` 或可信发布渠道取得同一版的六个文件，放入一个目录。以 0.2.2 为例，所需文件如下。
 
 | 文件 | 用途 |
 | --- | --- |
 | `release_manifest.json` | 版本、归档名、摘要、Wasm ABI 与 Worker 协议 |
 | `SHA256SUMS` | 三份下载文件的 SHA-256 |
-| `terra-sdk-0.2.0.spdx.json` | 软件物料清单 |
-| `terra-sdk-0.2.0-web.tar.gz` | 演示运行时、最小示例、许可和 Web 下载 |
-| `terra-sdk-0.2.0-npm.tgz` | 可本地安装的 npm 包 |
-| `terra-sdk-0.2.0-source.tar.gz` | 公开文档和可复建的 SDK 源码 |
+| `terra-sdk-0.2.2.spdx.json` | 软件物料清单 |
+| `terra-sdk-0.2.2-web.tar.gz` | 演示运行时、最小示例、许可和 Web 下载 |
+| `terra-sdk-0.2.2-npm.tgz` | 可本地安装的 npm 包 |
+| `terra-sdk-0.2.2-skills.tar.gz` | 三项 SDK 开发 Skills、五份公开文档与许可 |
 
 在 Demo 仓根目录执行构建和静态检查。省略输入目录时从本仓 `dist/release/` 读取。
 
@@ -24,6 +24,14 @@ node --test tests/imagery_stream.js
 ```
 
 输出为 `dist/site/`。入口从同一份 Web 归档提取浏览器脚本、Worker 和 Wasm。检查会验证下载摘要、页面链接、本地化字段、脚本语法和归档与站点的运行时一致性。仅托管生成的站点目录，按站点根路径提供文件。Wasm 的 MIME 类型应为 `application/wasm`。
+
+## 产品和下载
+
+`/products/` 提供 Builder、Server 和 SDK 的独立入口。`/services/` 根据同源 `/api/datasets/v1/catalog` 筛选已经固定版本的公开图层，保留可复现链接、示例和来源修订。目录不可用时使用构建时的配置。`/docs/self-host/` 覆盖从 PS 1k 样例和个人成果 ZIP 到生产、自托管与 SDK 接入的步骤。`/skills/` 可直接复制七项技能的调用示例。
+
+`/downloads/index.json` 是静态下载索引。SDK 输入只接受 Web、npm、Skills 三份归档及配套元数据。容器镜像、工具包直接指向 GitHub Releases。升级容器版本时，在可信发布页核对附件，成对更新 `apps/releases/builder/manifest.json` 和 `SHA256SUMS`，检查标签、平台、包名和摘要，再运行站点测试。构建无需 GitHub 凭据，无需访问线上服务器。
+
+构建使用新目录校验文件并在完成后替换输出目录。历史目录在输出目录同层以 `.previous-` 后缀保留，不对外提供下载。请只挂载指定的成品目录。升级到 SDK 0.2.2 前保留原站全套文件和对应的发布脚本，回退时按整站恢复。
 
 ## 本地查看
 
@@ -54,7 +62,7 @@ python3 tests/browser.py --chromium chromium
 
 ## 上线模式
 
-默认 `TERRA_DEMO_MODE=offline`。将其设为 `production` 后，首页及球面工作台默认加载同源 Globe 地形和 Blue Marble，平面入口连接 PS 1k，快速开始与服务页同步更新中英文内容。保留 `?offline=1`、`?terrain=1` 和 `?imagery=none`。Bing 与 Esri 的选项取决于网关实际能力。模式随构建结果写入 `assets/release.json`。
+默认 `TERRA_DEMO_MODE=offline`。将其设为 `production` 后，首页点击预览才加载地球。球面工作台默认加载同源 Globe 地形和 Blue Marble，平面入口连接 PS 1k，快速开始与服务页同步更新中英文内容。保留 `?offline=1`、`?terrain=1` 和 `?imagery=none`。Bing 与 Esri 的选项取决于网关实际能力。模式随构建结果写入 `assets/release.json`。
 
 ```bash
 export TERRA_DEMO_MODE=production
@@ -67,14 +75,13 @@ node tests/site.js
 
 ## 双地形与个人球面预览
 
-在生产模式中同时设置以下变量即可构建双地形站点，三项修订缺一会退出。影像修订取自已发布的 Blue Marble 合包，格式为 `img-` 加 24 位小写十六进制字符。运行时目录需包含通过校验的 128 版清单、浏览器脚本、Worker 和 Wasm。全国 SRTM 继续使用发行包的 64 版运行时。
+在生产模式中同时设置以下变量即可构建双地形站点，三项修订缺一会退出。影像修订取自已发布的 Blue Marble 合包，格式为 `img-` 加 24 位小写十六进制字符。64 和 128 网格都使用同一份 SDK Web 包。主脚本、Worker 和 Wasm 均从 `/assets/` 加载。
 
 ```bash
 export TERRA_DEMO_MODE=production TERRA_TERRAIN_DEMO=1
 export TERRA_GLO90_REVISION=9b03ea07f5f005f9
 export TERRA_SRTM_REVISION=57549e79cf5a5cc4
 export TERRA_BLUE_MARBLE_REVISION="${TERRA_IMAGERY_REVISION_BLUE_MARBLE:?}"
-export TERRA_BEIJING_RUNTIME=/path/to/patch-128/web
 node scripts/build_site.js /path/to/release
 node tests/site.js
 node --test tests/imagery_stream.js tests/terrain_switch.js tests/terrain_demo.js production/api.test.js
@@ -104,7 +111,7 @@ node --test tests/imagery_stream.js tests/terrain_switch.js tests/terrain_demo.j
 | 北京 GLO-90 · 128 · 无影像 | `/demo/globe/?terrain=beijing128` |
 | 北京 128 · 天地图 EPSG:4490 | `/demo/globe/?terrain=beijing128&imagery=tianditu-img-c` |
 
-两个 128 入口使用同一地形库和预览 SDK。切换纹理时保留查看器、地形缓存和当前视角，地址栏同步更新。天地图纹理通过站点的同源 `/terra/v1/imagery/tianditu/img-c/` 代理加载，凭据留在服务端。原有独立的“天地图 img_c · EPSG:4490”和“无（仅地形）”仍使用全球地形。跨库切换时通过页面历史记录传递完整相机参数，并隔离地形缓存。步行模式也会保留眼位和退出步行时的返回视角。
+两个 128 入口使用同一地形库和正式 SDK。切换纹理时保留查看器、地形缓存和当前视角，地址栏同步更新。天地图纹理通过站点的同源 `/terra/v1/imagery/tianditu/img-c/` 代理加载，凭据留在服务端。原有独立的“天地图 img_c · EPSG:4490”和“无（仅地形）”仍使用全球地形。跨库切换时通过页面历史记录传递完整相机参数，并隔离地形缓存。步行模式也会保留眼位和退出步行时的返回视角。
 
 - 直接打开北京链接时默认定位北京西山。从下拉框切入时保持原视角，若当前位置在测试范围外，点击“山区”返回北京西山。拖动可平移，滚轮缩放，按住 Shift 拖动可倾斜和旋转。点击地表读取坐标和绘制表面的高程。
 - 从左侧选择“四幅交界”并点击“飞往目的地”，检查东经 116°、北纬 40° 附近的接边。选择“覆盖范围”可俯视四图，右侧“山区”按钮恢复初始斜视。

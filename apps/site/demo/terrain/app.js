@@ -59,10 +59,10 @@ function terrainDemo() {
   const mode = () => document.querySelector('input[name=mode]:checked').value
   const map = TerraGrid.create({canvas:$('map'),select,message})
   const preview = TerraPreview.create(TerraGrid)
-  const jobs = terrainJobs({$,api,request,element,button,bytes,preview,globeDemo:document.body.dataset.globeDemo === 'true'})
+  const jobs = terrainJobs({$,api,request,element,button,bytes,preview,reuse,globeDemo:document.body.dataset.globeDemo === 'true'})
   let version, secure = false, available = new Set(), ids = [], details, fetching, exporting = false
   let owner, account = new AbortController(), identityRevision = 0, attempt, signingIn = false
-  let registering = false, reviewAfterLogin = false, submitting = false, channel
+  let registering = false, afterLogin, submitting = false, channel, imported = false
   const selection = () => ({catalogVersion:version,tileIds:ids})
   const planarAllowed = () => ids.every(id => {
     const [,lat] = TerraGrid.corner(id)
@@ -87,13 +87,15 @@ function terrainDemo() {
   function controls() {
     const polar = mode() === 'planar' && !planarAllowed()
     $('submit').disabled = !secure || !details || polar || submitting
-    $('submit').textContent = !secure || owner ? '提交生产' : '登录并提交'
+    $('submit').hidden = !secure
+    $('submit').textContent = owner ? '提交生产' : '登录并提交'
     $('zip').disabled = $('txt').disabled = !details || exporting
     $('clear').disabled = !ids.length
     if (details) $('summary').textContent = '源文件共 '+bytes(details.bytes)+' · '+parts().length+' 个地形库'
     $('parts').textContent = polar ? '平面地形支持南纬 85° 至北纬 85°，此选区请使用球面。' :
       (details ? parts().length+' 个分区 · ' : '') +
-      (mode() === 'globe' ? '仅地形光照' : '局部米制坐标 · 地形晕渲') + ' · 成果保留 24 小时'
+      (mode() === 'globe' ? '所选分幅共用一个球面地形库' : '按连续矩形分区，采用局部米制坐标') +
+      (secure ? ' · 成果保留 24 小时' : '')
   }
   function renderTiles() {
     $('count').textContent = ids.length+' / 4'
@@ -131,6 +133,19 @@ function terrainDemo() {
     attempt = null
     map.setSelection(ids)
     loadTiles()
+  }
+  // Copy only the public tile IDs and mode. Resolve current metadata and
+  // require a new review before submitting a job against today's catalogue.
+  function reuse(job) {
+    if (!owner || submitting) return
+    const tiles = job.tileIds
+    if (tiles.some(id => !available.has(id))) return '部分分幅已不可用，请手动重新选择。'
+    if (ids.length && !window.confirm('用这项任务的分幅和模式替换当前选区？')) return
+    for (const input of document.querySelectorAll('input[name=mode]')) input.checked = input.value === job.mode
+    imported = true
+    select([...tiles],false)
+    $('new-job').scrollIntoView({block:'start'})
+    map.focus(tiles[0])
   }
   async function loadTiles() {
     fetching?.abort()
@@ -172,6 +187,15 @@ function terrainDemo() {
     }
   }
 
+  function access() {
+    $('login').hidden = Boolean(owner) || !secure
+    $('login').disabled = !secure
+    $('task-login').hidden = Boolean(owner) || !secure
+    $('task-gate').hidden = Boolean(owner)
+    $('gate-message').textContent = secure ? '登录后可查看进度、预览和下载自己的成果。' :
+      version ? '请通过本站 HTTPS 入口登录。当前可选择区域并下载输入清单。' : '正在检查登录入口…'
+  }
+
   // Identity changes invalidate all in-flight user actions, task rows, and
   // WebGL resources. No session, credentials or results go to browser storage.
   function identify(user) {
@@ -185,8 +209,13 @@ function terrainDemo() {
     $('credentials')?.reset()
     $('username').textContent = owner?.username || ''
     $('logout').hidden = $('username').hidden = !owner
-    $('login').hidden = Boolean(owner)
-    $('login').disabled = !secure
+    access()
+    if (imported) {
+      imported = false
+      ids = []
+      map.setSelection(ids)
+      loadTiles()
+    }
     jobs.identify(owner)
     controls()
   }
@@ -215,7 +244,7 @@ function terrainDemo() {
   }
   function authenticate(next) {
     if (!secure || owner || signingIn) return
-    reviewAfterLogin = next
+    afterLogin = next
     authMode(false)
     $('auth').showModal()
   }
@@ -237,10 +266,11 @@ function terrainDemo() {
     try {
       const {user} = await call(registering ? '/users' : '/session','POST',data)
       if (token !== identityRevision) return
-      const review = reviewAfterLogin && $('auth').open
+      const next = $('auth').open && afterLogin
       identify(user)
       channel?.postMessage('changed')
-      if (review) showReview()
+      if (next === 'review') showReview()
+      if (next === 'jobs') $('jobs').scrollIntoView({block:'start'})
     } catch (error) {
       if (token === identityRevision) $('auth-status').textContent = error.message
     } finally {
@@ -267,7 +297,7 @@ function terrainDemo() {
   }
   function showReview() {
     if ($('submit').disabled) return
-    if (!owner) return authenticate(true)
+    if (!owner) return authenticate('review')
     const divisions = parts().map((part,index) => '分区 '+(index+1)+' · '+part.join(' / '))
     $('review-detail').textContent = (mode() === 'globe' ? '球面 · 128' : '平面 · 64')+
       ' · '+bytes(details.bytes)+'\n'+divisions.join('\n')+'\n目录版本 '+version
@@ -317,7 +347,7 @@ function terrainDemo() {
       channel = new BroadcastChannel('terra-terrain-session')
       channel.onmessage = () => { identify(null); restore() }
     }
-    $('login').disabled = false
+    access()
     restore()
   }
   async function catalog() {
@@ -345,14 +375,16 @@ function terrainDemo() {
       loadTiles()
     } catch (error) {
       $('catalog').textContent = '目录不可用'
+      if (!version) $('gate-message').textContent = '无法检查登录入口，请重新读取分幅目录。'
       $('reload').hidden = false
       message(error.message)
     }
   }
   $('reload').onclick = catalog
-  $('login').onclick = () => authenticate(false)
+  $('login').onclick = () => authenticate(window.location?.hash === '#jobs' ? 'jobs' : null)
+  $('task-login').onclick = () => authenticate('jobs')
   $('logout').onclick = signOut
-  $('clear').onclick = () => { ids=[]; attempt=null; map.setSelection(ids); loadTiles() }
+  $('clear').onclick = () => { imported=false; ids=[]; attempt=null; map.setSelection(ids); loadTiles() }
   $('txt').onclick = () => download('txt')
   $('zip').onclick = () => download('zip')
   $('submit').onclick = showReview

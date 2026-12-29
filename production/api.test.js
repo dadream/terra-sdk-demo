@@ -322,3 +322,58 @@ test('legacy worker and API can revoke, expire or reassign a preview without inh
   }
   assert.deepEqual(store.all('PRAGMA foreign_key_check'),[])
 })
+
+test('public-only workstation ignores edge markers and accepts only the selection API', async t => {
+  const {inventory, tiles} = fixture(t)
+  for (const origin of [undefined,'http://example.test','https://example.test/','https://a:b@example.test'])
+    assert.throws(() => server({inventory,origin}), /PUBLIC_ORIGIN/)
+  assert.throws(() => server({inventory,origin:'https://example.test',localOrigin:'http://example.test:80'}),
+    /TUNNEL_ORIGIN/)
+  const api = server({inventory,publicOnly:true})
+  t.after(() => { api.closeAllConnections(); api.close() })
+  api.listen(0, '127.0.0.1')
+  await once(api,'listening')
+  const base = 'http://127.0.0.1:'+api.address().port
+  const send = (path,body,extra={}) => fetch(base+'/api/terrain/v1'+path, {
+    method:body ? 'POST' : 'GET', headers:{'X-Terra-Entry':'https','X-Terra-Client':'192.0.2.1',
+      'X-Terra-Request':'1','Content-Type':'application/json',Origin:base,...extra},
+    body:body && JSON.stringify(body)})
+  assert.equal((await (await send('/catalog')).json()).secure,false)
+  const data = {tileIds:tiles.slice(0,2),catalogVersion:inventory.version,format:'txt'}
+  const selected = await send('/tiles?version='+inventory.version+'&ids='+data.tileIds.join(','))
+  assert.equal((await selected.json()).tiles.length,2)
+  assert.match(await (await send('/selections/export',data)).text(), /N39_00_E115/)
+  assert.equal((await send('/selections/export',data,{Origin:'https://other.test'})).status,403)
+  for (const [path,body] of [['/me'],['/jobs'],['/jobs',{}],['/shares/session',{}],['/users',{}],
+    ['/session',{}],['/selections',data]])
+    assert.equal((await send(path,body,{'X-Terra-Entry':'tunnel'})).status,403)
+})
+
+test('IP registration budget and owner job quota apply independently of retries', async t => {
+  const {store, dir, inventory, tiles} = fixture(t)
+  const api = server({store,inventory,artifacts:dir,origin:'https://example.test',localOrigin:'http://localhost:18769'})
+  api.prependListener('request', req => { req.headers.host = 'localhost:18769' })
+  t.after(() => { api.closeAllConnections(); api.close() })
+  api.listen(0,'127.0.0.1')
+  await once(api,'listening')
+  const endpoint = 'http://127.0.0.1:'+api.address().port+'/api/terrain/v1/users'
+  for (let i=0; i<10; ++i) {
+    const res = await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',
+      'X-Terra-Request':'1','X-Terra-Entry':'tunnel','X-Terra-Client':i < 9 ? '192.0.2.1' : '192.0.2.2',
+      'X-Forwarded-For':'192.0.2.'+i,Origin:'http://localhost:18769'},body:'{}'})
+    assert.equal(res.status,i===8 ? 429 : 422)
+    await res.text()
+  }
+  const {user} = await store.signIn(true,{username:'queue',password:randomBytes(18).toString('hex')})
+  const id = store.freeze(user.id,inventory.select({catalogVersion:inventory.version, tileIds:tiles.slice(0,1)}))
+  const submit = i => store.enqueue(user.id,id,'globe','repeat-'+String(i).padStart(2,'0'),inventory.version)
+  let last
+  for (let i=0; i<12; ++i) {
+    last = submit(i)
+    store.cancel(user.id,last)
+  }
+  assert.equal(submit(11),last)
+  assert.throws(() => submit(12), {status:429,code:'quota'})
+  store.run('UPDATE jobs SET created=created-3601 WHERE owner=?',user.id)
+  assert.notEqual(submit(12),last)
+})

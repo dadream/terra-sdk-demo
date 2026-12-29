@@ -30,10 +30,10 @@ class Candidate(unittest.TestCase):
         self.site = self.root/'site'
         for directory in ('assets','demo/globe','downloads'):
             (self.site/directory).mkdir(parents=True)
-        info = dict(version='0.2.0',deployment='production',runtime={'id':'release-id'})
-        listing = dict(targets=['web','npm','source'],sdk_version=info['version'],web_release_id='release-id')
+        info = dict(version='0.2.2',deployment='production',runtime={'id':'release-id'})
+        listing = dict(targets=['web','npm','skills'],sdk_version=info['version'],web_release_id='release-id')
         for part in listing['targets']:
-            name = 'terra-sdk-0.2.0-'+part+('.tgz' if part=='npm' else '.tar.gz')
+            name = 'terra-sdk-0.2.2-'+part+('.tgz' if part=='npm' else '.tar.gz')
             body = part.encode()
             (self.site/'downloads'/name).write_bytes(body)
             info[part] = '/downloads/'+name
@@ -137,9 +137,9 @@ class Candidate(unittest.TestCase):
                 switch.replace_routes(CADDY, name, first, second)
 
     def test_preview_runtime(self):
-        base = '/assets/preview-0123456789abcdef/'
+        base = '/assets/'
         assets = self.site / base[1:]
-        assets.mkdir()
+        assets.mkdir(exist_ok=True)
         files = {}
         for name in ('terra_browser_bundle.js', 'terra_worker.js', 'terra_sdk.wasm'):
             (assets/name).write_bytes(name.encode())

@@ -11,15 +11,17 @@ const TerraGlobe = (() => {
   const terrain = [['glo90', 'demo.layers.glo90'], ['srtm', 'demo.layers.srtm']]
   const jobs = '/demo/terrain/#jobs'
 
-  function select(data, params) {
+  function select(data, params, catalog) {
     const value = params.get('terrain')
     const mine = value === 'mine', shared = value === 'shared'
     const privateView = mine || shared
-    const name = privateView ? value : value === '1' ? 'srtm' : terrain.find(([id]) => id === value)?.[0] || 'glo90'
+    const requested = privateView ? value : value === '1' ? 'srtm' : terrain.find(([id]) => id === value)?.[0] || 'glo90'
+    const name = !privateView && catalog && !catalog.terrain.includes(requested) ? catalog.terrain[0] : requested
     const fallback = privateView || value === '1' ? 'none' : 'blue-marble'
-    return {name, privateView, shared, view: shared ? params.get('view') : null,
+    const image = imagery.find(([id])=>id===params.get('imagery'))?.[0] || fallback
+    return {name, privateView, shared, ...(catalog && {catalog}), view: shared ? params.get('view') : null,
       dataset: data[name], patchDim: name === 'srtm' ? 64 : 128,
-      blue: data.blueMarble, imagery: imagery.find(([id]) => id === params.get('imagery'))?.[0] || fallback,
+      blue: data.blueMarble, imagery: catalog && !catalog.imagery.includes(image) ? 'none' : image,
       job: mine ? params.get('job') : null, part: mine ? params.get('part') : null}
   }
 
@@ -164,7 +166,9 @@ const TerraGlobe = (() => {
       node.dataset.i18n = key
       node.textContent = text(key)
     }
-    const terrains = selection.privateView ? [...terrain,[selection.name,'demo.layers.'+selection.name]] : terrain
+    const terrains = terrain.filter(([id])=> !selection.catalog || selection.catalog.terrain.includes(id))
+    if (selection.privateView) terrains.push([selection.name,'demo.layers.'+selection.name])
+    const sources = imagery.filter(([id])=> !selection.catalog || selection.catalog.imagery.includes(id))
     const group = (name, entries, selected, label) => {
       const field = document.createElement('fieldset'), legend = document.createElement('legend')
       localize(legend,label)
@@ -187,7 +191,7 @@ const TerraGlobe = (() => {
       $('layer-options').append(field)
     }
     group('terrain', terrains, selection.name, 'demo.layers.terrain')
-    group('imagery', imagery, selection.imagery, 'demo.imagery')
+    group('imagery', sources, selection.imagery, 'demo.imagery')
     if (selection.name === 'mine') {
       $('layer-tasks').href = jobs
       $('layer-tasks').hidden = false

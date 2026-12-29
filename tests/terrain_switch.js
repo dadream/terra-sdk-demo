@@ -22,7 +22,7 @@ const ready = {datasetId, publicationId:datasetId.slice(4), revision:'globe-feed
 const job = {id, mode:'globe', status:'succeeded', artifactStatus:'ready', parts:[ready]}
 const preview = 'bj-glo90-07af3004cabdf400'
 const high = 'bj-glo90-f1d21af6e7a4e647'
-const previewRoot = '/assets/preview-123456789abcdef0/'
+const runtimeRoot = '/assets/'
 const orbit = {schema:'terra.view-state.v2', mode:'globe', rangeMeters:17436.25,
   tiltDegrees:43, headingDegrees:117, target:{longitudeDegrees:115.93, latitudeDegrees:40.33, heightMeters:714.5}}
 const noop = () => {}
@@ -48,16 +48,9 @@ async function open(query = '', state = {other:42}, config = {}) {
     return nodes.get(id)
   }
   const document = {body:{dataset:{mode:'globe', deployment:'production', beijing:preview,
-      beijing128:high, beijingSdk:previewRoot, ...(dual && {...data, globeSdk:previewRoot})}},
+      beijing128:high, beijingSdk:runtimeRoot, ...(dual && {...data, globeSdk:runtimeRoot})}},
     currentScript:{src:'/demo/app.js?rev=abc'},
-    createElement:() => node(Symbol()), head:{appendChild(script) {
-      const selected = location.searchParams.get('terrain')
-      const globe128 = dual && !['beijing','1','srtm'].includes(selected) && !location.searchParams.has('offline')
-      assert.equal(script.src, (selected === 'beijing128' || globe128
-        ? previewRoot : '/assets/') + 'terra_browser_bundle.js?rev=abc')
-      window.TerraWebSdk = sdk
-      script.onload()
-    }},
+    createElement:() => node(Symbol()), head:{appendChild() { assert.fail('second runtime requested') }},
     documentElement:{dataset:{}}, getElementById:node, addEventListener:noop,
     querySelectorAll:selector => selector === '[data-i18n]' ? [...nodes.values()].filter(item=>item.dataset.i18n) : [],
     querySelector:key => key.startsWith('meta') ? {content:'bing-aerial,esri-world-imagery'} : node(key)}
@@ -114,7 +107,7 @@ async function open(query = '', state = {other:42}, config = {}) {
     }
     close() { this.closed = true }
   }
-  const window = {document, location, history, isSecureContext:!config.insecure, BroadcastChannel,
+  const window = {document, location, history, TerraWebSdk:sdk, isSecureContext:!config.insecure, BroadcastChannel,
     addEventListener(type,fn) {
       const previous = events[type]
       events[type] = event => { previous?.(event); fn(event) }
@@ -202,8 +195,8 @@ test('Beijing 128 selects a matched SDK and retains the view across 64 and globa
   const page = await open('?terrain=beijing128&imagery=blue-marble')
   assert.equal(page.options.manifest.dataset_id, high)
   assert.equal(page.select.value, 'beijing128-dem')
-  assert.equal(page.options.workerUrl, previewRoot + 'terra_worker.js?rev=abc')
-  assert.equal(page.options.wasmUrl, previewRoot + 'terra_sdk.wasm')
+  assert.equal(page.options.workerUrl, runtimeRoot + 'terra_worker.js?rev=abc')
+  assert.equal(page.options.wasmUrl, runtimeRoot + 'terra_sdk.wasm')
   assert.equal(page.imagery, false)
   assert.equal(page.camera.getView().target.longitudeDegrees, 115.8)
   page.camera.setView(orbit)
@@ -225,7 +218,7 @@ test('Beijing 128 has its own Tianditu C link, separate from the global layer', 
   assert.equal(page.select.value, 'beijing128-img-c')
   assert.ok(page.select.items.some(item => item.value === page.select.value &&
     item.dataset.i18n === 'demo.beijing.option128C'))
-  assert.equal(page.options.workerUrl, previewRoot + 'terra_worker.js?rev=abc')
+  assert.equal(page.options.workerUrl, runtimeRoot + 'terra_worker.js?rev=abc')
   assert.equal(page.imagery.id, 'tianditu-img-c')
   assert.equal(page.camera.getView().target.longitudeDegrees, 115.8)
   assert.equal(page.camera.getView().target.latitudeDegrees, 40.1)
@@ -265,7 +258,7 @@ test('Globe registers two public terrains and six imagery settings, including no
   const home = await open('',undefined,{dual:true})
   assert.equal(home.options.manifest.content_revision,data.glo90)
   assert.equal(home.imagery.id,'blue-marble')
-  assert.equal(home.options.workerUrl,previewRoot+'terra_worker.js?rev=abc')
+  assert.equal(home.options.workerUrl,runtimeRoot+'terra_worker.js?rev=abc')
   assert.equal(home.imagery.resolveTile(),'/terra/v1/imagery/blue-marble/revisions/'+data.blueMarble+'/0/1/0.jpg')
   assert.equal(home.node('.imagery-control').hidden,true)
   assert.equal(home.node('debug-toggle').hidden,true)
@@ -289,7 +282,7 @@ test('all 12 public combinations and 6 personal ones bind the right runtime, rad
     const personal = terrain === 'mine'
     const prefix = personal ? mine : '?terrain=' + terrain
     const page = await open(prefix+'&imagery='+image,undefined,{dual:true})
-    const base = terrain === 'srtm' ? '/assets/' : previewRoot
+    const base = terrain === 'srtm' ? '/assets/' : runtimeRoot
     assert.equal(page.options.workerUrl,base+'terra_worker.js?rev=abc')
     assert.equal(page.options.wasmUrl,base+'terra_sdk.wasm')
     assert.equal(page.urls[0].url,'https://demo.invalid/terra/v1/datasets/'+(personal ? datasetId : data[terrain])+'/manifest')

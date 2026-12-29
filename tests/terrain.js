@@ -31,7 +31,7 @@ async function read(path, headers = {}, expected = 200) {
 
 async function main() {
   const release = JSON.parse((await read('/downloads/release_manifest.json')).body)
-  for (const kind of ['web', 'source', 'npm']) {
+  for (const kind of ['web', 'skills', 'npm']) {
     const file = await read('/downloads/' + release[kind + '_archive'])
     assert.equal(crypto.createHash('sha256').update(file.body).digest('hex'), release[kind + '_sha256'])
   }

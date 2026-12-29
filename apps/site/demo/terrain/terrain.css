@@ -86,7 +86,26 @@ input[type=radio] { margin: 0 6px 0 0; accent-color: var(--green); vertical-alig
 #parts { margin: 9px 0 16px; overflow-wrap: anywhere; }
 #notice:not(:empty), #job-status:not(:empty), #auth-status:not(:empty), #review-status:not(:empty) { margin-top: 10px; line-height: 1.7; color: var(--amber); overflow-wrap: anywhere; }
 #jobs { margin-top: 44px; padding-bottom: 44px; scroll-margin-top: 90px; }
+#new-job { scroll-margin-top: 82px; }
+#jobs:target { min-height: 75svh; }
 #jobs h2 { font-size: 24px; }
+#job-count, legend small { font-weight: 450; color: var(--muted); }
+#task-gate { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; align-items: center; }
+#task-gate p { flex-basis: 100%; }
+#task-gate a, .notice a, .guide { text-decoration: underline; text-underline-offset: 4px; color: var(--green); }
+#task-gate button { border-color: var(--green); color: var(--green); }
+#optional p { margin: 14px 0 6px; }
+.job-steps { list-style: none; display: grid; gap: 4px; grid-template-columns: repeat(5,minmax(0,1fr)); padding: 0; margin: 8px 0; }
+.job-steps li { padding-top: 6px; border-top: 3px solid var(--line); color: var(--muted); text-align: center; font-size: 13px; }
+.job-steps .done { border-color: #238461; }
+.job-steps [aria-current] { border-color: var(--green); color: var(--green); font-weight: 700; }
+.result { display: flex; gap: 12px 24px; flex-wrap: wrap; align-items: start; padding: 5px 0; }
+.result .controls { gap: 16px; }
+.result details { font-size: 13px; color: var(--muted); min-width: 0; }
+.result summary { cursor: pointer; line-height: 36px; }
+.result code { display: block; overflow-wrap: anywhere; margin-bottom: 6px; }
+#list .controls { min-width: 0; }
+#list h3 { overflow-wrap: anywhere; }
 #jobs > .small { margin: 4px 0 20px; }
 .controls { flex-wrap: wrap; }
 #list { display: grid; gap: 12px; margin-top: 12px; }
@@ -146,6 +165,10 @@ dialog .primary, #review p, #preview p { margin-top: 14px; }
   #username { max-width: 18vw; font-size: 12px; }
   #jobs .row { flex-wrap: wrap; }
   #jobs h2 { font-size: 21px; }
+  #list article { padding: 14px; }
+  .job-steps li { font-size: 12px; }
+  .result { gap: 4px; }
+  .result .controls { gap: 12px; }
 }
 @media (max-width: 400px) {
   .tile { flex-wrap: wrap; }

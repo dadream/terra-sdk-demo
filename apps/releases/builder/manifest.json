@@ -1,0 +1,54 @@
+{
+  "schema": "terra.container-release.v1",
+  "version": "v0.1.0-preview.1",
+  "platform": "linux/amd64",
+  "source_commit": "d8c2f9fa00ab932a04417eea499e842d2e0a9191",
+  "images": {
+    "builder": {
+      "reference": "terra-builder:v0.1.0-preview.1",
+      "id": "sha256:368cee92179d992d606de4bd7e9dff706b2cc3e39eb8dc1eae0d9ad3ffad43e1",
+      "platform": "linux/amd64",
+      "size_bytes": 197601940
+    },
+    "server": {
+      "reference": "terra-terrain-server:v0.1.0-preview.1",
+      "id": "sha256:5924c20ace1059a44e2723fba9cadf1c01d4275b8e76548a96f594291f357d4d",
+      "platform": "linux/amd64",
+      "size_bytes": 11210099
+    },
+    "gateway": {
+      "reference": "terra-terrain-gateway:v0.1.0-preview.1",
+      "id": "sha256:d978ce3300ccf0b2458125a79049ae0ddd39a7c493f4915b713644d03a10a0bf",
+      "platform": "linux/amd64",
+      "size_bytes": 127296719
+    }
+  },
+  "artifacts": [
+    {
+      "kind": "tools",
+      "file": "terra-v0.1.0-preview.1-linux-amd64-tools.tar.gz",
+      "bytes": 112351,
+      "sha256": "dc57b4c9efd668b31737db6e12adfdffbf41383a46f0bd265278efbf43252bed",
+      "images": []
+    },
+    {
+      "kind": "builder",
+      "file": "terra-v0.1.0-preview.1-linux-amd64-builder.tar.gz",
+      "bytes": 84527219,
+      "sha256": "aafd9a52d0aa3c91e503511d86c9eca585d80a2185a7207197be9b68391e0668",
+      "images": [
+        "builder"
+      ]
+    },
+    {
+      "kind": "services",
+      "file": "terra-v0.1.0-preview.1-linux-amd64-services.tar.gz",
+      "bytes": 55864625,
+      "sha256": "12210b196cb3204e6c1bde042bb68d8de8d53af0bef0d9a838eaff51ff22c7f7",
+      "images": [
+        "server",
+        "gateway"
+      ]
+    }
+  ]
+}

@@ -246,3 +246,52 @@ test('single upstream, v2 relay, descriptor recovery, credential isolation and c
     await closed
   }
 })
+
+test('optional workstation pins serve only the public catalog through one upstream', async () => {
+  const srtm = 'a'.repeat(16), glo90 = 'b'.repeat(16), blue = 'img-'+'c'.repeat(24)
+  const sent = []
+  const remote = http.createServer((req,res) => {
+    sent.push(req.url)
+    assert.equal(req.headers.cookie, undefined)
+    assert.equal(req.headers.authorization, undefined)
+    if (req.url.endsWith('/manifest')) {
+      const high = req.url.includes(glo90)
+      return res.end(JSON.stringify({dataset_id:'globe',patch_dim:high ? 128 : 64,
+        content_revision:'globe-'+(high ? glo90 : srtm)}))
+    }
+    res.writeHead(200, {'Content-Type':'image/jpeg'})
+    res.end(image)
+  })
+  try {
+    remote.listen(0,'127.0.0.1')
+    await once(remote,'listening')
+    const settings = {TERRA_UPSTREAM_ORIGIN:'http://127.0.0.1:'+remote.address().port,
+      TERRA_GLO90_ORIGIN:'never-read',TERRA_SRTM_REVISION:srtm,TERRA_GLO90_REVISION:glo90}
+    await assert.rejects(createGateway(settings), /Blue Marble revisions/)
+    await workstation({...settings, TERRA_BLUE_MARBLE_REVISION:blue}, async request => {
+      const first = await request('/api/datasets/v1/catalog')
+      const catalog = await first.json()
+      assert.deepEqual(catalog.terrain.map(t => t.revision), ['globe-'+srtm, 'globe-'+glo90])
+      assert.deepEqual(catalog.imagery.map(t => t.sourceId), ['blue-marble','tianditu-img-c',
+        'tianditu-img-w','bing-aerial','esri-world-imagery'])
+      assert.equal(catalog.imagery[0].revision, blue)
+      assert.equal((await request('/api/datasets/v1/catalog', {
+        headers:{'if-none-match':first.headers.get('etag')}})).status,304)
+      assert(!JSON.stringify(catalog).includes(secret))
+      for (const path of ['/api/terrain/v1/jobs','/terra/v1/datasets/globe-'+'d'.repeat(16)+'/manifest',
+        '/terra/v1/datasets/job-'+'a'.repeat(32)+'/manifest','/terra/v1/imagery/job-'+'b'.repeat(32)+'/manifest'])
+        assert.equal((await request(path)).status,404)
+      assert.deepEqual(sent,[])
+      for (const terrain of catalog.terrain) {
+        const reply = await request(terrain.manifestPath, {headers:{cookie:secret,authorization:secret}})
+        assert.equal((await reply.json()).patch_dim, terrain.patchDim)
+      }
+      const tile = '/terra/v1/imagery/blue-marble/revisions/'+blue+'/0/0/0.jpg'
+      assert.equal((await request(tile)).status,200)
+      assert.deepEqual(sent,[...catalog.terrain.map(t => t.manifestPath),tile])
+    })
+  } finally {
+    remote.closeAllConnections()
+    await new Promise(resolve => remote.close(resolve))
+  }
+})
