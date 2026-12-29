@@ -2,6 +2,14 @@
 
 静态站点包含产品首页、双语演示、下载页、接入指南、许可页以及五份中文 Markdown 文档。构建需要 Node.js 22.15 以上、GNU tar 和 gzip，无需安装 npm 依赖、C++ 工具链或访问 SDK 源码。
 
+## Web 版本发布
+
+Web 版本独立于 SDK 和 Builder，使用 `package.json` 的 `version`。推送 `main` 时 GitHub Actions 构建并测试便携站点。推送与当前版本匹配的 `vX.Y.Z` 标签后会重新构建、校验并发布 [GitHub Release](https://github.com/dadream/terra-sdk-demo/releases)。49 生产站的镜像下载和在线服务配置单独部署，见 [仅更新网站和版本产物](deploy/globe/README.md#仅更新网站和版本产物)。
+
+在 Git 检出目录执行 `npm run release`，脚本使用 curl 下载 `apps/releases/sdk/v*.sha256` 所固定的六份公开附件。也可以执行 `npm run release -- /path/to/sdk-release` 复用本地附件。两种方式均先校验全部输入再构建和测试，需要 Linux、Git、Node.js、Python 3、GNU tar、gzip、diff 和 sha256sum。升级 SDK 时从官方发布页核实每个摘要，并替换唯一的 SDK 校验文件。
+
+`dist/web-release/` 生成静态站点包、`manifest.json` 和 `SHA256SUMS`。清单记录 Web 版本、源码提交、SDK 与 Builder 标签、文件字节数和摘要。归档只包含许可证和离线模式的 `site/`，无需服务凭据或数据卷。使用方式见 [直接使用网站发行包](README.md#直接使用网站发行包)。
+
 ## 构建输入
 
 从 SDK 构建输出的 `dist/release/` 或可信发布渠道取得同一版的六个文件，放入一个目录。以 0.2.2 为例，所需文件如下。

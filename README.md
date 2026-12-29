@@ -14,6 +14,18 @@
 
 [GLO-90 区域地形生产 Demo 方案](docs/GLO90_TERRAIN_DEMO.md)已实现按需文件头缓存、1–4 幅选区、用户名与密码登录、个人任务、球面与平面生产、下载和私有预览。启用方式、访问限制和实测结果见[生产部署说明](deploy/production/README.md)。
 
+## 直接使用网站发行包
+
+从 [Web Releases](https://github.com/dadream/terra-sdk-demo/releases) 下载同一版本的站点包、`manifest.json` 和 `SHA256SUMS`，在空目录中校验并解压。以首版为例。
+
+```bash
+sha256sum --check --strict SHA256SUMS
+tar -xzf terra-sdk-demo-0.1.0-site.tar.gz
+python3 -m http.server 18768 --bind 127.0.0.1 --directory site
+```
+
+打开 [本地首页](http://127.0.0.1:18768/)，按 Ctrl+C 停止。正式托管时将 `site/` 设为站点根目录，确保服务器能以 `application/wasm` 提供 Wasm 文件。离线演示使用本地网格。SDK 包在站内提供，下载 Builder、Server 和 Tools 需要连接 GitHub。接入在线地图和个人任务请参考 [生产站点与回归](#生产站点与回归)。
+
 ## 构建与查看
 
 需要 Node.js 22.15 以上、GNU tar、gzip 及 Docker Compose。将已经验证的 SDK 发行目录路径传给构建脚本。无需安装 npm 库。
