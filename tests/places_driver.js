@@ -3,24 +3,15 @@
 // Input driver for scripts/run_chromium_evidence.js. Only this browser context
 // sees the deterministic recommendations and the reference to the public API.
 const assert = require('node:assert/strict')
+const watchShowcaseRequests = require('./showcase_requests')
 const {places} = require('../apps/site/showcase/places/hebei.json')
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
-function instrument(draws) {
+function instrument(watch,draws) {
   if (location.pathname !== '/showcase/places/') return
   const $ = id => document.getElementById(id)
-  let viewer, flight, frame, requests=0, blocked=false, errors=0
-  const fetch = window.fetch.bind(window)
-  window.fetch = (resource,options) => {
-    const url = new URL(resource.url || resource,location.href)
-    if (url.pathname.startsWith('/terra/'))
-      requests += url.pathname.endsWith('/batch') ? options?.body?.byteLength/12 : 1
-    if (url.origin!==location.origin || !Number.isSafeInteger(requests) || requests>5000) {
-      blocked = true
-      return Promise.reject(Error('Places test request bound'))
-    }
-    return fetch(resource,options)
-  }
+  let viewer, flight, frame, errors=0
+  const network = watch(null,5000)
   addEventListener('error',()=>errors++)
   addEventListener('unhandledrejection',()=>errors++)
   Object.defineProperty(window,'TerraWebSdk',{configurable:true,set(sdk) {
@@ -64,7 +55,7 @@ function instrument(draws) {
 
   window.placesTest = {
     start(pose) {
-      flight = {start:performance.now(),requests,frames:0,levelZero:0,unknown:0,uncovered:0,rootFrames:0,gaps:[],
+      flight = {start:performance.now(),requests:network.requests,frames:0,levelZero:0,unknown:0,uncovered:0,rootFrames:0,gaps:[],
         fallbacks:viewer.diagnostics.snapshot().resources.projectionFallbacks}
       if (pose) {
         $('close').click()
@@ -84,8 +75,9 @@ function instrument(draws) {
     },
     poll() {
       const status = viewer?.getStatus()
+      const {requests,manifest,descriptor,imagery:tiles,invalid:blocked} = network
       return {failed:blocked || errors>0 || document.documentElement.dataset.scene==='failed',
-        requests,errors,blocked,ready:status?.scene.ready,imagery:status?.imageryId,
+        requests,manifest,descriptor,tiles,errors,blocked,ready:status?.scene.ready,imagery:status?.imageryId,
         flying:status?.scene.camera.mode==='flying',done:!!flight?.arrivalMs && (!flight.flightId || flight.settled),
         card:$('detail')?.hidden ? null : $('name')?.textContent,disabled:$('random')?.disabled}
     },
@@ -96,7 +88,7 @@ function instrument(draws) {
       const {longitudeDegrees, latitudeDegrees} = pose.target
       const ground = viewer.sampleRenderedSurface([longitudeDegrees,latitudeDegrees])
       gaps.sort((a,b)=>a-b)
-      return {...stats,requests:requests-flight.requests,fallbacks:d.resources.projectionFallbacks-flight.fallbacks,
+      return {...stats,requests:network.requests-flight.requests,fallbacks:d.resources.projectionFallbacks-flight.fallbacks,
         p95FrameMs:Math.round(gaps[Math.floor(.95*gaps.length)]),readyMs:Math.round(performance.now()-start),
         pose,renderedHeight:ground.heightMeters,arrived:viewer.getSceneState().camera.arrived}
     },
@@ -133,12 +125,13 @@ module.exports = async ({call,evaluate,deadline}) => {
   }
   await call('Page.enable')
   const script = await call('Page.addScriptToEvaluateOnNewDocument',{source:
-    '('+instrument.toString()+')('+JSON.stringify(draws)+')'})
+    '('+instrument.toString()+')('+watchShowcaseRequests.toString()+','+JSON.stringify(draws)+')'})
   let complete = false
   try {
     await call('Page.navigate',{url:target.origin+'/showcase/places/?terrain=srtm&imagery=none&offline=1'})
     const initial = await wait(s=>s.ready && !s.disabled)
-    assert.equal(initial.imagery,'tianditu-img-c')
+    assert.equal(initial.imagery,'bing-aerial')
+    assert.ok(initial.manifest && initial.descriptor && initial.tiles)
     const poses = []
     // Use the UI first. Replay the same destinations with the public API to
     // revisit resident tiles at the original 1.9 s regression speed.
@@ -147,7 +140,7 @@ module.exports = async ({call,evaluate,deadline}) => {
       const s = await wait(s=>s.done && s.ready && !s.disabled)
       const r = await evaluate('placesTest.result()')
       console.log(JSON.stringify({place:p.name,warm,...r}))
-      assert.equal(s.imagery,'tianditu-img-c')
+      assert.equal(s.imagery,'bing-aerial')
       if (!warm) assert.equal(s.card,p.name)
       else {
         assert.ok(Number.isSafeInteger(r.flightId) && r.settled)

@@ -46,11 +46,12 @@ const TerraGrid = (() => {
     let cx = 116, cy = 40, scale, width, height, pixelRatio, raf, debounce
     let images = true, visible = true
     const tiles = new Map()
+    const tr = (zh,en) => globalThis.window?.TerraSiteI18n?.language === 'en' ? en : zh
     const places = [
-      [116.4,39.9,'北京'],[115.28,40.97,'张家口'],[117.2,39.12,'天津'],[115.47,38.87,'保定'],
-      [121.47,31.23,'上海'],[113.27,23.13,'广州'],[104.07,30.57,'成都'],[91.12,29.65,'拉萨'],
-      [86.925,27.988,'珠峰'],[139.69,35.69,'东京'],[2.35,48.86,'巴黎'],[-74,40.71,'纽约'],
-      [151.21,-33.87,'悉尼'],[36.82,-1.29,'内罗毕'],[-58.38,-34.6,'布宜诺斯艾利斯']
+      [116.4,39.9,'北京','Beijing'],[115.28,40.97,'张家口','Zhangjiakou'],[117.2,39.12,'天津','Tianjin'],[115.47,38.87,'保定','Baoding'],
+      [121.47,31.23,'上海','Shanghai'],[113.27,23.13,'广州','Guangzhou'],[104.07,30.57,'成都','Chengdu'],[91.12,29.65,'拉萨','Lhasa'],
+      [86.925,27.988,'珠峰','Everest'],[139.69,35.69,'东京','Tokyo'],[2.35,48.86,'巴黎','Paris'],[-74,40.71,'纽约','New York'],
+      [151.21,-33.87,'悉尼','Sydney'],[36.82,-1.29,'内罗毕','Nairobi'],[-58.38,-34.6,'布宜诺斯艾利斯','Buenos Aires']
     ]
     const project = (x,y) => [width / 2 + (x-cx) * scale, height / 2 - (y-cy) * scale]
     const geographic = (x,y) => [cx + (x-width / 2) / scale, cy - (y-height / 2) / scale]
@@ -156,7 +157,7 @@ const TerraGrid = (() => {
       ctx.lineWidth = 2
       ctx.fillRect(x, y, scale, scale)
       ctx.strokeRect(x + 1, y + 1, Math.max(2,scale - 2), Math.max(2,scale - 2))
-      if (scale >= 80) text(id,x + scale / 2,y + scale / 2 + 4, '#fff','center','bold 13px monospace')
+      if (scale >= 80) text(id,x + scale / 2,y + scale / 2 + 4, '#ffe4b1','center','bold 13px monospace')
     }
     function draw() {
       raf = 0
@@ -183,7 +184,7 @@ const TerraGrid = (() => {
         }
       }
       ctx.globalAlpha = 1
-      $('credit').textContent = hasBase ? 'NASA Blue Marble' : 'GLO-90 分幅目录'
+      $('credit').textContent = hasBase ? 'NASA Blue Marble' : tr('GLO-90 分幅目录','GLO-90 tile catalog')
       const step = [1,2,5,10,15,30,45,90].find(n => n*scale >= 60) || 90
       const fine = scale >= 14
       const grid = fine ? 1 : step
@@ -215,20 +216,20 @@ const TerraGrid = (() => {
         ctx.stroke()
         if (y % step === 0 && v > 30 && v < height-36) text(y+'°',10,v+4,'#c3ded4','left')
       }
-      for (const [lon,lat,label] of places) {
+      for (const [lon,lat,label,en] of places) {
         const [x,y] = project(cx+wrap(lon-cx),lat)
         if (scale < 55 || x<0 || y<0 || x>width || y>height) continue
         ctx.fillStyle = '#f3c563'
         ctx.beginPath()
         ctx.arc(x,y,3.5,0,2*Math.PI)
         ctx.fill()
-        text(label,x+8,y+4,'#ffe5a4','left','600 12px sans-serif')
+        text(tr(label,en),x+8,y+4,'#ffe5a4','left','600 12px sans-serif')
       }
       const here = cursor || [cx,cy], id = tile(...here)
       if (id && fine && (cursor || document.activeElement === canvas)) {
-        cell(id, '#fff1', catalog.has(id) ? '#fff' : '#ffb690')
+        cell(id, '#f2c78120', catalog.has(id) ? '#ffe4b1' : '#ffb690')
       }
-      for (const name of selected) cell(name,'#36d89a54','#5dfbbd')
+      for (const name of selected) cell(name,'#f2c78160','#f9c668')
       if (drag?.box) {
         ctx.strokeStyle = '#ffdd94'
         ctx.fillStyle = '#fcda6140'
@@ -237,7 +238,7 @@ const TerraGrid = (() => {
         ctx.strokeRect(...args)
       }
       $('focus').textContent = id ? wrap(here[0]).toFixed(3)+'°, '+here[1].toFixed(3)+'° · '+id+
-        (catalog.has(id) ? '' : ' 无数据') : '超出纬度范围'
+        (catalog.has(id) ? '' : tr(' 无数据',' no data')) : tr('超出纬度范围','Outside latitude range')
     }
 
     const mode = enabled => {
@@ -276,7 +277,7 @@ const TerraGrid = (() => {
       else if (boxing) {
         const ids = box(geographic(sx,sy), geographic(x,y))
         if (ids) select(ids, false)
-        else message('框选超过 4 幅，请缩小范围。')
+        else message(tr('框选超过 4 幅，请缩小范围。','Box contains more than 4 tiles. Select a smaller area.'))
         mode(false)
       }
       redraw()
@@ -309,8 +310,8 @@ const TerraGrid = (() => {
       const id = locate($('query').value)
       if (id) {
         focus(id)
-        message(catalog.has(id) ? id+' 已定位，按回车或单击格网选择。' : id+' 暂无数据。')
-      } else message('请输入 N39E116 形式的编号，或按经度、纬度输入坐标。')
+        message(catalog.has(id) ? id+tr(' 已定位，按回车或单击格网选择。',' located. Press Enter or click the tile to select.') : id+tr(' 暂无数据。',' has no data.'))
+      } else message(tr('请输入 N39E116 形式的编号，或按经度、纬度输入坐标。','Enter a tile ID such as N39E116 or a longitude, latitude pair.'))
     })
     $('zoom-in').onclick = () => zoom(1.5)
     $('zoom-out').onclick = () => zoom(1/1.5)
@@ -343,6 +344,7 @@ const TerraGrid = (() => {
     document.addEventListener('visibilitychange', () => document.hidden ? suspend() : resume())
     window.addEventListener('pagehide', suspend)
     window.addEventListener('pageshow', resume)
+    window.addEventListener('terra-language-change', () => redraw())
     return {
       focus,
       setCatalog(ids) {

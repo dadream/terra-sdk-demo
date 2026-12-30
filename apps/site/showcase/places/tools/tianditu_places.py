@@ -4,64 +4,12 @@ from collections import Counter
 from datetime import datetime
 import hashlib
 import json
-import math
 from pathlib import Path
-import re
-import xml.etree.ElementTree as ET
-from zipfile import ZipFile
+import sys
 
-
-def read_sheet(path, province):
-    with ZipFile(path) as book:
-        strings = [''.join(s.itertext()) for s in ET.fromstring(book.read('xl/sharedStrings.xml'))]
-        sheet = ET.fromstring(book.read('xl/worksheets/sheet1.xml'))
-
-    def values(row):
-        for cell in row:
-            value = cell.findtext('{*}v')
-            yield strings[int(value)] if cell.get('t') == 's' else value
-
-    rows = iter(sheet.findall('.//{*}row'))
-    if list(values(next(rows))) != ['id', '省name', '省gb', '市name', '市gb', '县name', '县gb']:
-        raise ValueError('Unexpected XLSX columns')
-    records = {}
-    for row in rows:
-        _, pname, pgb, city, cgb, county, gb = values(row)
-        if pgb != province:
-            continue
-        for code, item in [(pgb, (pname, '156000000', 4)), (cgb, (city, pgb, 3)), (gb, (county, cgb, 2))]:
-            if records.setdefault(code, item) != item:
-                raise ValueError(f'Conflicting XLSX hierarchy for {code}')
-    if not records:
-        raise ValueError(f'Province missing from XLSX: {province}')
-    return records
-
-
-def read_tree(response):
-    if response['status'] != 200:
-        raise ValueError('Unsuccessful Tianditu response')
-    root, = response['data']['district']
-    points = {}
-
-    def visit(node, level, parent):
-        gb = node['gb']
-        if not re.fullmatch(r'156[0-9]{6}', gb) or gb in points:
-            raise ValueError(f'Invalid or duplicate GB: {gb}')
-        if node['level'] != level or node['pgb'] != parent or not node['name'] or 'boundary' in node:
-            raise ValueError(f'Unexpected administrative record: {gb}')
-        xy = [node['center']['lng'], node['center']['lat']]
-        if not all(type(v) in (float, int) and math.isfinite(v) and 0 < v <= bound
-                   for v, bound in zip(xy, (180, 90))):
-            raise ValueError(f'Invalid center: {gb}')
-        points[gb] = dict(gb=gb, pgb=parent, name=node['name'], level=level, center=xy)
-        children = node.get('children', [])
-        if not isinstance(children, list) or bool(children) != (level > 2):
-            raise ValueError(f'Unexpected child depth: {gb}')
-        for child in children:
-            visit(child, level - 1, gb)
-
-    visit(root, 4, '156000000')
-    return points
+sys.path.insert(0, str(Path(__file__).resolve().parents[5] / 'tools'))
+from showcase.divisions import read_sheet, read_tree
+from showcase.kdtree import spatial_index as build_index
 
 
 def compare(sheet, points):
@@ -75,16 +23,9 @@ def compare(sheet, points):
 
 
 def spatial_index(places):
-    """Implicit balanced k-d trees. IDs refer to positions in the original V2 order."""
-    def arrange(ids, axis):
-        if len(ids) < 2:
-            return ids
-        ids.sort(key=lambda i: places[i]['center'][axis])
-        mid = len(ids) // 2
-        return arrange(ids[:mid], 1-axis) + [ids[mid]] + arrange(ids[mid+1:], 1-axis)
-
-    return {level: arrange([i for i, p in enumerate(places) if p['level'] == level], 0)
-            for level in (3, 2)}
+    """Preserve the site's original level order, including empty groups."""
+    groups = build_index(places, group_by='level')
+    return {level: groups.get(str(level), []) for level in (3, 2)}
 
 
 def main():
@@ -94,7 +35,7 @@ def main():
     parser.add_argument('output', type=Path)
     parser.add_argument('--site-data', type=Path, help='Also export the compact indexed snapshot')
     args = parser.parse_args()
-    points = read_tree(json.loads(args.response.read_text(encoding='utf-8')))
+    points = read_tree(json.loads(args.response.read_text(encoding='utf-8')), levels=(4, 3, 2))
     province = next(iter(points))
     report = compare(read_sheet(args.xlsx, province), points)
     source = dict(attribution='数据来源：国家地理信息公共服务平台·天地图（行政区划服务 V2）',
@@ -109,12 +50,16 @@ def main():
                     centerOrder=['longitude', 'latitude'], province=points.pop(province),
                     places=list(points.values()))
     snapshot['index'] = spatial_index(snapshot['places'])
+    outputs = [(args.output / f'{province}-places.json', snapshot),
+               (args.output / f'{province}-comparison.json', report)]
+    for path in [args.site_data, *(p for p, _ in outputs)]:
+        if path and path.exists() and (path.samefile(args.response) or path.samefile(args.xlsx)):
+            parser.error(f'Refusing to overwrite input: {path}')
+    args.output.mkdir(parents=True, exist_ok=True)
     if args.site_data:
         args.site_data.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(',', ':')) + '\n',
                                   encoding='utf-8')
-    args.output.mkdir(parents=True, exist_ok=True)
-    for name, data in [('places', snapshot), ('comparison', report)]:
-        path = args.output / f'{province}-{name}.json'
+    for path, data in outputs:
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
         print(path)
 

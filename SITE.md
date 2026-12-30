@@ -1,10 +1,14 @@
 # 从桌面 SDK 发行物构建产品站
 
-静态站点包含产品首页、双语演示、下载页、接入指南、许可页以及五份中文 Markdown 文档。构建需要 Node.js 22.15 以上、GNU tar 和 gzip，无需安装 npm 依赖、C++ 工具链或访问 SDK 源码。
+静态站点包含产品首页、双语演示、下载页、接入指南、许可页以及五份可检索的中文 SDK 手册和 Markdown 原文。构建需要 Node.js 22.15 以上、GNU tar 和 gzip，无需安装 npm 依赖、C++ 工具链或访问 SDK 源码。
 
 ## 应用案例
 
-产品导航和首页入口指向 `/showcase/`。卡片分类使用 URL 片段，每个案例独占 `/showcase/<id>/` 目录。初版提供双语方案预览，构建时生成封面与独立 HTML，不请求地图。后续按[案例接入方案](docs/SDK_SHOWCASES.md)逐项启用交互，固定全球 GLO-90 和天地图 img_c（EPSG:4490）。原工作台继续支持切换图源。
+产品导航和首页入口指向 `/showcase/`。目录首页有 **3 个合集和 10 个单独应用**。中国雄关图志收录山海关，历史文化名城收录正定古城，徒步路线收录泰山四条上山路线和徽杭古道。其余应用可直接打开，如[观景台辨山](docs/SHOWCASE_SKYLINE.md)、[川西与妙峰山](docs/SHOWCASE_ROADS.md)和[本地 GPX 导入](docs/SHOWCASE_GPX.md)。
+
+配置 Globe 后可访问 [14 张交互地图](docs/SDK_SHOWCASES.md#目录与地图入口)。每张地图保留原有 `/showcase/<id>/` 地址，合集位于 `/showcase/collections/<id>/`。未配置 Globe 时保留双语预览。目录、合集与预览都不请求地图。原工作台继续支持切换图源。
+
+交互案例[固定使用全球 GLO-90 和 Bing Maps 航拍影像](docs/SDK_SHOWCASES.md#固定地形与影像)（`bing-aerial`，EPSG:3857）。请在[同源网关](gateway/README.md)启用已获授权的 Bing 图层。页面从 `/terra/v1/imagery/aerial/bing-aerial` 获取图层描述，在同一路径下请求单片或使用 v2 批流，SDK 动态显示影像署名。天地图地名保留原始经纬度（EPSG:4490），GPX 轨迹与高程保持原样。构建后可按[案例回归流程](docs/SDK_SHOWCASES.md#河北飞行回归)核验影像加载。
 
 ## Web 版本发布
 
@@ -16,16 +20,16 @@ Web 版本独立于 SDK 和 Builder，使用 `package.json` 的 `version`。推�
 
 ## 构建输入
 
-从 SDK 构建输出的 `dist/release/` 或可信发布渠道取得同一版的六个文件，放入一个目录。以 0.2.2 为例，所需文件如下。
+从 SDK 构建输出的 `dist/release/` 或可信发布渠道取得同一版的六个文件，放入一个目录。以下以交互案例使用的 SDK 0.3.1 为例。
 
 | 文件 | 用途 |
 | --- | --- |
 | `release_manifest.json` | 版本、归档名、摘要、Wasm ABI 与 Worker 协议 |
 | `SHA256SUMS` | 三份下载文件的 SHA-256 |
-| `terra-sdk-0.2.2.spdx.json` | 软件物料清单 |
-| `terra-sdk-0.2.2-web.tar.gz` | 演示运行时、最小示例、许可和 Web 下载 |
-| `terra-sdk-0.2.2-npm.tgz` | 可本地安装的 npm 包 |
-| `terra-sdk-0.2.2-skills.tar.gz` | 三项 SDK 开发 Skills、五份公开文档与许可 |
+| `terra-sdk-0.3.1.spdx.json` | 软件物料清单 |
+| `terra-sdk-0.3.1-web.tar.gz` | 演示运行时、最小示例、许可和 Web 下载 |
+| `terra-sdk-0.3.1-npm.tgz` | 可本地安装的 npm 包 |
+| `terra-sdk-0.3.1-skills.tar.gz` | 三项 SDK 开发 Skills、五份公开文档与许可 |
 
 在 Demo 仓根目录执行构建和静态检查。省略输入目录时从本仓 `dist/release/` 读取。
 
@@ -36,6 +40,12 @@ node --test tests/imagery_stream.js
 ```
 
 输出为 `dist/site/`。入口从同一份 Web 归档提取浏览器脚本、Worker 和 Wasm。检查会验证下载摘要、页面链接、本地化字段、脚本语法和归档与站点的运行时一致性。仅托管生成的站点目录，按站点根路径提供文件。Wasm 的 MIME 类型应为 `application/wasm`。
+
+## 开发者文档和演示
+
+首页精选六个案例。通过「开发者」进入 `/docs/`，从 `/docs/quickstart/` 运行网格示例，或在 `/docs/api/` 搜索方法名（如 `flyTo`），按回车定位首个匹配章节。页面从同版 Skills 包的五份手册生成，另外四份位于 `/docs/manual/` 的 `quickstart/`、`data-and-imagery/`、`architecture/` 和 `release-notes/`。原文保存在 `/docs/public/`。搜索在浏览器本地完成，关闭脚本仍可使用目录和锚点。
+
+公共地球工作台可以复制当前视角链接，重新打开时恢复地形、影像和相机。个人成果和嵌入预览不提供此入口。地形生产开启时，导航可直达选区和「我的任务」，其中登录、提交和下载需要配置对应的服务。
 
 ## 产品和下载
 
@@ -53,7 +63,7 @@ npm test
 
 生产站还需保持相同的部署模式、地形生产开关与数据集修订。详见 [49 静态站点发布](deploy/globe/README.md#仅更新网站和版本产物)。
 
-构建使用新目录校验文件并在完成后替换输出目录。历史目录在输出目录同层以 `.previous-` 后缀保留，不对外提供下载。请只挂载指定的成品目录。升级到 SDK 0.2.2 前保留原站全套文件和对应的发布脚本，回退时按整站恢复。
+构建使用新目录校验文件并在完成后替换输出目录。历史目录在输出目录同层以 `.previous-` 后缀保留，不对外提供下载。请只挂载指定的成品目录。升级 SDK 前保留原站全套文件和对应的发布脚本，回退时按整站恢复。
 
 ## 本地查看
 

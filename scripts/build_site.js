@@ -59,7 +59,7 @@ if (input('SHA256SUMS').toString().trim() !== sums.join('\n')) throw Error('Inco
 const member = (kind, name) => execFileSync('tar', ['-xOzf',
   path.join(release, inventory[kind + '_archive']), name], {maxBuffer: 4 * 1024 * 1024})
 const web = JSON.parse(member('web', 'manifest.json'))
-if (web.schema !== 'terra.web-release.v1' || web.version !== version ||
+if (web.schema !== 'terra.web-release.v1' || web.version !== version || !/^[0-9a-f]{64}$/.test(inventory.web_release_id) ||
     web.abi !== inventory.web_abi || web.protocol !== inventory.web_worker_protocol)
   throw Error('Inconsistent runtime metadata')
 info.runtime = {id: inventory.web_release_id, abi: web.abi,
@@ -101,7 +101,7 @@ for (const file of ['terra_browser_bundle.js', 'terra_worker.js', 'terra_sdk.was
   write('assets/' + file, bytes)
   revision.update(bytes)
 }
-if (globe) revision.update(JSON.stringify(info.globeDatasets)).update(info.globe128Runtime.base)
+if (globe) revision.update(info.runtime.id).update(JSON.stringify(info.globeDatasets)).update(info.globe128Runtime.base)
 const terrainFiles = ['grid.js', 'preview.js', 'jobs.js', 'app.js', 'terrain.css']
 if (terrainDemo) {
   revision.update(info.terrainDemo.base)
@@ -112,9 +112,10 @@ if (terrainDemo) {
     revision.update(bytes)
   }
 }
-for (const file of ['site.js', 'styles.css', 'product.css', 'product.js', 'datasets.js', 'demo/app.js', 'demo/globe.js', 'demo/viewer_status.js', 'demo/styles.css', 'demo/imagery_stream.js',
+for (const file of ['site.js', 'styles.css', 'product.css', 'product.js', 'manual.js', 'datasets.js', 'demo/app.js', 'demo/globe.js', 'demo/viewer_status.js', 'demo/styles.css', 'demo/imagery_stream.js',
   'demo/navigation_scenarios.js', 'demo/lightweight_scenarios.js', 'demo/oblique-reverse.json']) {
   let bytes = read('apps/site/' + file)
+  if (file === 'product.css') bytes = Buffer.concat([bytes,read('apps/site/manual.css')])
   if (production && file === 'site.js') {
     bytes = bytes.toString().replace(/^    '([^']+)': \[.*\](,?)$/gm, (line, key, comma) =>
       Object.hasOwn(messages, key) ? "    '" + key + "': " + JSON.stringify(messages[key]) + comma : line)
@@ -122,9 +123,14 @@ for (const file of ['site.js', 'styles.css', 'product.css', 'product.js', 'datas
   write(file, bytes)
   revision.update(bytes)
 }
-for (const doc of ['QUICKSTART', 'API_REFERENCE', 'ARCHITECTURE', 'DATA_AND_IMAGERY', 'RELEASE_NOTES']) {
+const handbooks = require('../apps/product/manuals')
+const documents = {}
+for (const doc of Object.keys(handbooks.manuals)) {
   const file = 'docs/public/' + doc + '.md'
-  write(file, member('skills', file))
+  const content = member('skills', file)
+  write(file,content)
+  revision.update(content)
+  documents[doc]=content.toString()
 }
 
 for (const name of ['terra-sdk-integrate','terra-sdk-layers','terra-sdk-interaction']) {
@@ -132,24 +138,60 @@ for (const name of ['terra-sdk-integrate','terra-sdk-layers','terra-sdk-interact
   write(file,member('skills',file))
 }
 write('assets/relief.svg',require('../apps/product/relief')().replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))
-const placesDir = 'showcase/places/'
-if (globe) {
-  for (const file of ['spatial.js','places.js','places.css','hebei.json']) {
-    const bytes = read('apps/site/'+placesDir+file)
-    write(placesDir+file,bytes)
-    revision.update(bytes)
-  }
+const showcase = require('./showcase')
+const showcases = showcase.applications(info.globeDatasets?.glo90)
+if (showcases.has('skyline'))
+  require('../apps/site/showcase/skyline/model').load(JSON.parse(read('apps/site/showcase/skyline/tai.json')))
+if (showcases.has('taishan')) {
+  require('../apps/site/showcase/taishan/trails').load(JSON.parse(read('apps/site/showcase/taishan/trails.json')))
+  require('../apps/site/showcase/taishan/landmarks').load(JSON.parse(read('apps/site/showcase/taishan/landmarks.json')))
+}
+if (showcases.has('ancient-trails'))
+  require('../apps/site/showcase/ancient-trails/model').load(JSON.parse(read('apps/site/showcase/ancient-trails/huihang.json')))
+if (showcases.has('passes'))
+  require('../apps/site/showcase/passes/model').load(JSON.parse(read('apps/site/showcase/passes/shanhaiguan.json')))
+if (showcases.has('dem-study'))
+  require('../apps/site/showcase/dem-study/model').load(JSON.parse(read('apps/site/showcase/dem-study/profiles.json')))
+if (showcases.has('gpx'))
+  require('../apps/site/showcase/gpx/model').prepare(JSON.parse(read('apps/site/showcase/gpx/sample.json')))
+for (const id of ['cycling','sichuan-drive']) if (showcases.has(id))
+  require('../apps/site/showcase/shared/road-model').load(JSON.parse(read('apps/site/showcase/'+id+'/route.json')),id)
+for (const id of ['historic-cities','heritage-sites','attractions']) if (showcases.has(id))
+  require('../apps/site/showcase/shared/hebei_model').load(JSON.parse(read('apps/site/showcase/'+id+'/atlas.json')),id)
+const templates = {}
+function copyShowcase(file) {
+  const bytes = read('apps/site/showcase/'+file)
+  write('showcase/'+file,bytes)
+  revision.update(bytes)
+}
+if (showcases.size) for (const file of showcase.shared) copyShowcase('shared/'+file)
+for (const id of showcases) {
+  for (const file of showcase.assets[id]) copyShowcase(id+'/'+file)
+  const dir = 'showcase/'+id+'/'
+  templates[dir] = read('apps/site/'+dir+'index.html').toString()
+  revision.update(templates[dir])
+}
+if (showcases.has('passes')) {
+  const guide = read('apps/product/shanhaiguan.svg')
+  write('assets/shanhaiguan.svg',guide)
+  revision.update(guide)
+}
+const cover = require('../apps/product/showcase_cover')
+const {cases,collections} = require('../apps/product/showcase_data')
+for (const item of [...cases,...collections.map(c=>({...c,id:'collection-'+c.id}))]) {
+  const svg = cover(item)
+  write('assets/showcase/'+item.id+'.svg',svg)
+  revision.update(svg)
 }
 const suffix = revision.digest('hex').slice(0, 12)
 const {pages,layout} = require('../apps/product/pages')
-const context = {info,packages,suffix,terrainDemo,production,globe}
+const context = {info,packages,suffix,terrainDemo,production,globe,showcases}
 const product = pages(context)
-if (globe) product[placesDir] = read('apps/site/'+placesDir+'index.html').toString()
-  .replaceAll('REVISION',suffix).replace('data-glo90="TERRAIN"', 'data-glo90="'+info.globeDatasets.glo90+'"')
-const cover = require('../apps/product/showcase_cover')
-for (const item of require('../apps/product/showcase_data').cases) {
-  write('assets/showcase/'+item.id+'.svg',cover(item))
+for (const [doc,[dir,...title]] of Object.entries(handbooks.manuals)) {
+  product[dir]=layout(context,dir,title,handbooks.page(doc,documents[doc],context))
 }
+for (const [dir,html] of Object.entries(templates))
+  product[dir] = showcase.template(html,suffix,info)
 for (const [page,html] of Object.entries(product)) write(page+'index.html',html)
 for (const page of ['docs/quickstart/', 'license/', 'demo/globe/', 'demo/planar/']) {
   const template = page.startsWith('demo/') ? 'demo/' : page

@@ -1,0 +1,236 @@
+{
+  "schema": "terra.hebei-atlas.v1",
+  "id": "historic-cities",
+  "attribution": "国家地理信息公共服务平台·天地图地名搜索 V2",
+  "sourceCRS": "EPSG:4490",
+  "acquired": "2026-12-30",
+  "dataset": "globe-9b03ea07f5f005f9",
+  "references": {
+    "core": {
+      "name": ["中国雄安官网 · 历史城区", "Xiong’an · The historic core"],
+      "href": "https://www.xiongan.gov.cn/2024-03/20/c_1212343595.htm"
+    },
+    "streets": {
+      "name": ["河北省文旅厅 · 两处历史街区", "Hebei · Historic districts"],
+      "href": "https://whly.hebei.gov.cn/c/2026-08-10/585993.html"
+    },
+    "gates": {
+      "name": ["正定县政府 · 古城墙", "Zhengding · Old city walls"],
+      "href": "https://www.zd.gov.cn/columns/43963463-a71c-430f-9175-f99b70dc4417/202005/07/db184f19-d019-4b6d-a98b-86a9789380cd.html"
+    },
+    "state": {
+      "name": ["正定县政府 · 第三批历史文化名城", "Zhengding · Third list of historic cities"],
+      "href": "https://www.zd.gov.cn/columns/be11c62c-05fc-4f65-acd6-3ac012550667/202005/07/e6ed02bd-ec00-4577-99b0-66170cb78c24.html"
+    },
+    "descriptions": {
+      "name": ["河北省文物局 · 遗存简介", "Hebei · Site descriptions"],
+      "href": "https://wenwu.hebei.gov.cn/system/2023/10/16/030257948.shtml"
+    }
+  },
+  "points": [
+    {
+      "sourceId": "891A4DE517B3BCB5",
+      "id": "hutuo",
+      "name": "滹沱河生态旅游景区",
+      "label": ["滹沱河生态旅游景区", "Hutuo Riverside"],
+      "county": "正定县",
+      "gb": "156130123",
+      "address": "河北省石家庄市正定县正定镇滹沱河生态旅游景区",
+      "center": [114.563573, 38.119174],
+      "h": 67.36
+    },
+    {
+      "sourceId": "AA49020346D377E8",
+      "id": "changle",
+      "name": "长乐门",
+      "label": ["长乐门", "Changle Gate"],
+      "county": "正定县",
+      "gb": "156130123",
+      "address": "河堤路与燕赵南大街交汇北侧500米",
+      "center": [114.565139, 38.129164],
+      "h": 71
+    },
+    {
+      "sourceId": "3AA3E99B3A416131",
+      "id": "guanghui",
+      "name": "广惠寺",
+      "label": ["广惠寺", "Guanghui Temple"],
+      "county": "正定县",
+      "gb": "156130123",
+      "address": "广惠路1",
+      "center": [114.56585, 38.13169],
+      "h": 68.87
+    },
+    {
+      "sourceId": "6682255D736BF4B4",
+      "id": "yanghe",
+      "name": "阳和楼",
+      "label": ["阳和楼", "Yanghe Tower"],
+      "county": "正定县",
+      "gb": "156130123",
+      "address": "临济路11西北方向170米",
+      "center": [114.56548, 38.1357],
+      "h": 75.05
+    },
+    {
+      "sourceId": "4919DD1ADC6325F1",
+      "id": "kaiyuan",
+      "name": "开元寺",
+      "label": ["开元寺", "Kaiyuan Temple"],
+      "county": "正定县",
+      "gb": "156130123",
+      "address": "燕赵南大街109",
+      "center": [114.5652, 38.13967],
+      "h": 73.15
+    },
+    {
+      "sourceId": "D34BDD7547157203",
+      "id": "xumi",
+      "name": "须弥塔",
+      "label": ["须弥塔", "Xumi Pagoda"],
+      "county": "正定县",
+      "gb": "156130123",
+      "address": "燕赵南大街109开元寺",
+      "center": [114.5647, 38.13984],
+      "h": 72.66
+    },
+    {
+      "sourceId": "7B1AC1DCC6B11328",
+      "id": "bell",
+      "name": "开元寺钟楼",
+      "label": ["开元寺钟楼", "Bell Tower"],
+      "county": "正定县",
+      "gb": "156130123",
+      "address": "燕赵南大街109开元寺",
+      "center": [114.5649, 38.13965],
+      "h": 72.59
+    },
+    {
+      "sourceId": "296EFF02A7408BAE",
+      "id": "longxing",
+      "name": "正定隆兴寺",
+      "label": ["隆兴寺", "Longxing Temple"],
+      "county": "正定县",
+      "gb": "156130123",
+      "address": "河北省石家庄市正定县中山东路109号",
+      "center": [114.5764, 38.14193],
+      "h": 74.63
+    },
+    {
+      "sourceId": "1FC4BB9601276C60",
+      "id": "rongguo",
+      "name": "正定荣国府",
+      "label": ["荣国府", "Rongguo Mansion"],
+      "county": "正定县",
+      "gb": "156130123",
+      "address": "河北省石家庄市正定县兴荣路51号",
+      "center": [114.5735, 38.14743],
+      "h": 74.1
+    }
+  ],
+  "entries": [
+    {
+      "id": "river",
+      "name": ["滹沱河畔", "Beside the Hutuo"],
+      "region": ["正定", "Zhengding"],
+      "category": "town",
+      "year": 1994,
+      "source": "core",
+      "story": ["滹沱河从古城南侧流过。从河畔向北找长乐门，比较宽阔的河滩和城内密集的街巷。", "The Hutuo flows south of the old city. Look north from the floodplain to Changle Gate and the dense street grid beyond."],
+      "stops": [
+        {
+          "id": "hutuo",
+          "role": "view"
+        },
+        {
+          "id": "changle",
+          "role": "gate"
+        }
+      ]
+    },
+    {
+      "id": "gate",
+      "name": ["南城门内外", "Through the south gate"],
+      "region": ["正定", "Zhengding"],
+      "category": "town",
+      "year": 1994,
+      "source": "gates",
+      "story": ["正定南城门又名长乐门。沿燕赵南大街向北，广惠寺就在入城后不远处。门址以地名点作大致定位。", "Changle is the south gate. Follow Yanzhao South Street north to Guanghui Temple. The gate marker is approximate."],
+      "stops": [
+        {
+          "id": "changle",
+          "role": "gate"
+        },
+        {
+          "id": "guanghui",
+          "role": "landmark"
+        }
+      ]
+    },
+    {
+      "id": "street",
+      "name": ["燕赵南大街", "Yanzhao South Street"],
+      "region": ["正定", "Zhengding"],
+      "category": "town",
+      "year": 1994,
+      "source": "streets",
+      "story": ["从广惠寺到阳和楼，再向北到开元寺。俯视这三个点，找出串起古城南部的长街。", "Follow Guanghui Temple, Yanghe Tower and Kaiyuan Temple from south to north. Look straight down to find the street that links them."],
+      "stops": [
+        {
+          "id": "yanghe",
+          "role": "landmark"
+        },
+        {
+          "id": "guanghui",
+          "role": "landmark"
+        },
+        {
+          "id": "kaiyuan",
+          "role": "landmark"
+        }
+      ]
+    },
+    {
+      "id": "kaiyuan",
+      "name": ["开元寺历史文化街区", "Kaiyuan district"],
+      "region": ["正定", "Zhengding"],
+      "category": "district",
+      "year": 1994,
+      "source": "descriptions",
+      "story": ["在开元寺的院落里，须弥塔在西，钟楼在东。切换两个点，观察它们隔院相对的布局。", "Within Kaiyuan Temple, Xumi Pagoda stands to the west and the bell tower to the east. Compare their positions across the courtyard."],
+      "stops": [
+        {
+          "id": "kaiyuan",
+          "role": "site"
+        },
+        {
+          "id": "xumi",
+          "role": "landmark"
+        },
+        {
+          "id": "bell",
+          "role": "landmark"
+        }
+      ]
+    },
+    {
+      "id": "longxing",
+      "name": ["隆兴寺历史文化街区", "Longxing district"],
+      "region": ["正定", "Zhengding"],
+      "category": "district",
+      "year": 1994,
+      "source": "streets",
+      "story": ["从开元寺向东，沿中山东路找到隆兴寺。再看北侧的荣国府，辨认古城东部两处院落的尺度。", "Head east from Kaiyuan to Longxing Temple on Zhongshan East Road. Compare its courtyards with those of Rongguo Mansion to the north."],
+      "stops": [
+        {
+          "id": "longxing",
+          "role": "site"
+        },
+        {
+          "id": "rongguo",
+          "role": "near"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,795 @@
+{
+  "schema": "terra.hebei-atlas.v1",
+  "id": "attractions",
+  "attribution": "国家地理信息公共服务平台·天地图地名搜索 V2",
+  "sourceCRS": "EPSG:4490",
+  "acquired": "2026-12-30",
+  "dataset": "globe-9b03ea07f5f005f9",
+  "references": {
+    "rating": {
+      "name": ["文化和旅游部 · 全国 5A 景区查询", "Ministry of Culture and Tourism · 5A list"],
+      "href": "https://sjfw.mct.gov.cn/site/dataservice/rural?type=10"
+    },
+    "zhengding": {
+      "name": ["河北省文旅厅 · 正定古城入选", "Hebei · Zhengding joins the 5A list"],
+      "href": "https://whly.hebei.gov.cn/c/2026-12-15/587359.html"
+    },
+    "total": {
+      "name": ["河北省文旅厅 · 全省 5A 总数", "Hebei · Province-wide 5A total"],
+      "href": "https://whly.hebei.gov.cn/c/2026-12-28/587453.html"
+    },
+    "municipal": {
+      "name": ["石家庄市文旅局 · A 级景区名录", "Shijiazhuang · Municipal list"],
+      "href": "https://wglj.sjz.gov.cn/columns/78ae016a-9b7c-4e84-9855-358e950c4b6b/201909/29/e180a7a4-1769-4748-b305-ad6cea23d762.html"
+    },
+    "tangshan": {
+      "name": ["河北省文旅厅 · 南湖与开滦", "Hebei · South Lake and Kailuan"],
+      "href": "https://whly.hebei.gov.cn/c/2024-02-16/575341.html"
+    },
+    "pass": {
+      "name": ["文化和旅游部 · 山海关片区", "Ministry · Shanhai Pass visitor areas"],
+      "href": "https://sjfw.mct.gov.cn/site/dataservice/culdetails?curId=10&id=34799"
+    }
+  },
+  "points": [
+    {
+      "sourceId": "6E3F7209AC31F807",
+      "id": "nanhu",
+      "name": "唐山市南湖景区",
+      "label": ["南湖景区", "South Lake"],
+      "county": "路南区",
+      "gb": "156130202",
+      "address": "河北省唐山市路南区广场街道建设南路与新岳道交口南侧",
+      "center": [118.1521, 39.59507],
+      "h": 12.61
+    },
+    {
+      "sourceId": "DFD18F0D01482DAE",
+      "id": "kailuan",
+      "name": "开滦国家矿山公园",
+      "label": ["开滦国家矿山公园", "Kailuan Mine Park"],
+      "county": "路南区",
+      "gb": "156130202",
+      "address": "河北省唐山市路南区永红桥街道车站路与西马道交口东50米路北",
+      "center": [118.19294, 39.62084],
+      "h": 27.96
+    },
+    {
+      "sourceId": "CB31AC7973F271E2",
+      "id": "nanmen",
+      "name": "唐山南湖公园南门",
+      "label": ["南湖公园南门", "South Gate"],
+      "county": "路南区",
+      "gb": "156130202",
+      "address": "河北省唐山市路南区广场街道唐山南湖公园南门",
+      "center": [118.14568, 39.5855],
+      "h": 13.98
+    },
+    {
+      "sourceId": "4589A996F0C1FAEF",
+      "id": "longshan",
+      "name": "龙山",
+      "label": ["龙山", "Longshan Hill"],
+      "county": "路南区",
+      "gb": "156130202",
+      "address": "唐山市南湖城市中央生态公园内",
+      "center": [118.1561, 39.5994],
+      "h": 39.34
+    },
+    {
+      "sourceId": "6682255D736BF4B4",
+      "id": "yanghe",
+      "name": "阳和楼",
+      "label": ["阳和楼", "Yanghe Tower"],
+      "county": "正定县",
+      "gb": "156130123",
+      "address": "临济路11西北方向170米",
+      "center": [114.56548, 38.1357],
+      "h": 75.05
+    },
+    {
+      "sourceId": "AA49020346D377E8",
+      "id": "changle",
+      "name": "长乐门",
+      "label": ["长乐门", "Changle Gate"],
+      "county": "正定县",
+      "gb": "156130123",
+      "address": "河堤路与燕赵南大街交汇北侧500米",
+      "center": [114.565139, 38.129164],
+      "h": 71
+    },
+    {
+      "sourceId": "4919DD1ADC6325F1",
+      "id": "kaiyuan",
+      "name": "开元寺",
+      "label": ["开元寺", "Kaiyuan Temple"],
+      "county": "正定县",
+      "gb": "156130123",
+      "address": "燕赵南大街109",
+      "center": [114.5652, 38.13967],
+      "h": 73.15
+    },
+    {
+      "sourceId": "F4791B0A7AFCD59A",
+      "id": "pass",
+      "name": "山海关景区天下第一关",
+      "label": ["天下第一关", "First Pass"],
+      "county": "山海关区",
+      "gb": "156130303",
+      "address": "东大街1号",
+      "center": [119.75411, 40.00967],
+      "h": 21.1
+    },
+    {
+      "sourceId": "01D9265FFCB95660",
+      "id": "head",
+      "name": "山海关景区老龙头",
+      "label": ["老龙头", "Laolongtou"],
+      "county": "山海关区",
+      "gb": "156130303",
+      "address": "龙海大道1号",
+      "center": [119.79384, 39.9675],
+      "h": 17.99
+    },
+    {
+      "sourceId": "4BE6EA56C7F0E061",
+      "id": "west",
+      "name": "山海关景区山海关古城西门",
+      "label": ["古城西门", "West Gate"],
+      "county": "山海关区",
+      "gb": "156130303",
+      "address": "东大街1号",
+      "center": [119.744484, 40.005135],
+      "h": 16.21
+    },
+    {
+      "sourceId": "47D9870DA4A4474C",
+      "id": "sea",
+      "name": "澄海楼",
+      "label": ["澄海楼", "Chenghai Tower"],
+      "county": "山海关区",
+      "gb": "156130303",
+      "address": "龙海大道1号老龙头景区内",
+      "center": [119.79442, 39.96749],
+      "h": 15.64
+    },
+    {
+      "sourceId": "25EEB12B5D8665A0",
+      "id": "hengshui",
+      "name": "衡水湖景区",
+      "label": ["衡水湖", "Hengshui Lake"],
+      "county": "桃城区",
+      "gb": "156131102",
+      "address": "河北省衡水市桃城区衡水湖自然保护区管理处东滨河路999号",
+      "center": [115.646938, 37.651569],
+      "h": 25.23
+    },
+    {
+      "sourceId": "66CE3C73D5C84DE8",
+      "id": "jinshan",
+      "name": "金山岭长城景区",
+      "label": ["金山岭长城", "Jinshanling"],
+      "county": "滦平县",
+      "gb": "156130824",
+      "address": "河北省承德市滦平县巴克什营镇花楼沟村",
+      "center": [117.24693, 40.67855],
+      "h": 458.39
+    },
+    {
+      "sourceId": "690B43B13C2B381E",
+      "id": "east",
+      "name": "金山岭长城东门",
+      "label": ["金山岭长城东门", "East Gate"],
+      "county": "滦平县",
+      "gb": "156130824",
+      "address": "巴克什营金山岭长城",
+      "center": [117.2593, 40.68512],
+      "h": 416.61
+    },
+    {
+      "sourceId": "28E1E0356566F40E",
+      "id": "westwall",
+      "name": "金山岭长城西门",
+      "label": ["金山岭长城西门", "West Gate"],
+      "county": "滦平县",
+      "gb": "156130824",
+      "address": "巴克什营金山岭长城",
+      "center": [117.2367, 40.68397],
+      "h": 330.24
+    },
+    {
+      "sourceId": "2ECAC11CAD571A36",
+      "id": "qingwest",
+      "name": "清西陵景区",
+      "label": ["清西陵", "Western Qing Tombs"],
+      "county": "易县",
+      "gb": "156130633",
+      "address": "河北省保定市易县梁格庄镇行宫",
+      "center": [115.34491, 39.3509],
+      "h": 101.26
+    },
+    {
+      "sourceId": "D70AF8DC5D42B470",
+      "id": "baishi",
+      "name": "白石山景区",
+      "label": ["白石山景区", "Baishi Mountain"],
+      "county": "涞源县",
+      "gb": "156130630",
+      "address": "河北省保定市涞源县白石山镇荆山口村白石山游客服务中心",
+      "center": [114.69378, 39.20939],
+      "h": 1857.62
+    },
+    {
+      "sourceId": "0790BE9355EFB89B",
+      "id": "shanmeng",
+      "name": "山盟台",
+      "label": ["山盟台", "Shanmeng Terrace"],
+      "county": "涞源县",
+      "gb": "156130630",
+      "address": "城阁院路白石山景区内",
+      "center": [114.67918, 39.22879],
+      "h": 1579.08
+    },
+    {
+      "sourceId": "12D43A73FCB6484B",
+      "id": "guangfu",
+      "name": "永年区广府古城旅游区",
+      "label": ["广府古城", "Guangfu"],
+      "county": "永年区",
+      "gb": "156130408",
+      "address": "河北省邯郸市永年区广府镇广府古城",
+      "center": [114.72605, 36.69928],
+      "h": 49.86
+    },
+    {
+      "sourceId": "5DEEC0A952AF3C83",
+      "id": "baohe",
+      "name": "广府古城-保和门",
+      "label": ["保和门", "Baohe Gate"],
+      "county": "永年区",
+      "gb": "156130408",
+      "address": "邯临路与广府旅游快速路交叉口东北角广府古城",
+      "center": [114.71858, 36.70181],
+      "h": 45.38
+    },
+    {
+      "sourceId": "2FEEF99361014616",
+      "id": "yangming",
+      "name": "广府古城-阳明门",
+      "label": ["阳明门", "Yangming Gate"],
+      "county": "永年区",
+      "gb": "156130408",
+      "address": "邯临路与广府旅游快速路交叉口东北角广府古城",
+      "center": [114.723334, 36.695336],
+      "h": 44.54
+    },
+    {
+      "sourceId": "3E01BBC949B3ED0A",
+      "id": "nuwa",
+      "name": "娲皇宫",
+      "label": ["娲皇宫", "Wahuang Palace"],
+      "county": "涉县",
+      "gb": "156130426",
+      "address": "索堡镇娲皇宫景区",
+      "center": [113.61084, 36.64125],
+      "h": 551.51
+    },
+    {
+      "sourceId": "7D94F818332420F1",
+      "id": "butian",
+      "name": "补天湖",
+      "label": ["补天湖", "Butian Lake"],
+      "county": "涉县",
+      "gb": "156130426",
+      "address": "索堡镇娲皇宫景区",
+      "center": [113.60938, 36.63971],
+      "h": 541.47
+    },
+    {
+      "sourceId": "10E452DA9C57BA54",
+      "id": "qingeast",
+      "name": "清东陵",
+      "label": ["清东陵", "Eastern Qing Tombs"],
+      "county": "遵化市",
+      "gb": "156130281",
+      "address": "河北省唐山市遵化市东陵乡",
+      "center": [117.65659, 40.19239],
+      "h": 133.17
+    },
+    {
+      "sourceId": "FF20361C2E912EA4",
+      "id": "xibaipo",
+      "name": "西柏坡纪念馆",
+      "label": ["西柏坡纪念馆", "Xibaipo Memorial"],
+      "county": "平山县",
+      "gb": "156130131",
+      "address": "河北省石家庄市平山县西柏坡镇西柏坡景区内",
+      "center": [113.93861, 38.33938],
+      "h": 218.72
+    },
+    {
+      "sourceId": "97D822341EA8D67F",
+      "id": "monument",
+      "name": "西柏坡纪念碑",
+      "label": ["西柏坡纪念碑", "Xibaipo Monument"],
+      "county": "平山县",
+      "gb": "156130131",
+      "address": "西柏坡景区内",
+      "center": [113.93742, 38.34073],
+      "h": 234.66
+    },
+    {
+      "sourceId": "D724224239D9B944",
+      "id": "baili",
+      "name": "野三坡百里峡景区",
+      "label": ["野三坡百里峡", "Baili Gorge"],
+      "county": "涞水县",
+      "gb": "156130623",
+      "address": "三坡镇苟各庄村百里峡景区",
+      "center": [115.3791, 39.6659],
+      "h": 386.36
+    },
+    {
+      "sourceId": "74D5B195588269B4",
+      "id": "bailigate",
+      "name": "野三坡百里峡景区正门",
+      "label": ["百里峡景区正门", "Main Gate"],
+      "county": "涞水县",
+      "gb": "156130623",
+      "address": "三坡镇苟各庄村百里峡景区野三坡百里峡景区",
+      "center": [115.37905, 39.66872],
+      "h": 354.1
+    },
+    {
+      "sourceId": "FE13E05F3F97C710",
+      "id": "lake",
+      "name": "白洋淀景区",
+      "label": ["白洋淀", "Baiyangdian"],
+      "county": "安新县",
+      "gb": "156130632",
+      "address": "河北省雄安新区安新县安新镇",
+      "center": [115.9676, 38.94015],
+      "h": 7.55
+    },
+    {
+      "sourceId": "6AB2EA81DAF209EC",
+      "id": "garden",
+      "name": "白洋淀文化苑",
+      "label": ["白洋淀文化苑", "Culture Garden"],
+      "county": "安新县",
+      "gb": "156130632",
+      "address": "旅游东路东头白洋淀景区",
+      "center": [115.976151, 38.915514],
+      "h": 8.64
+    },
+    {
+      "sourceId": "802BB8D4286CBA62",
+      "id": "lotus",
+      "name": "白洋淀荷花大观园",
+      "label": ["荷花大观园", "Lotus Garden"],
+      "county": "安新县",
+      "gb": "156130632",
+      "address": "旅游东路东头白洋淀景区",
+      "center": [115.99356, 38.92236],
+      "h": 8.12
+    },
+    {
+      "sourceId": "C61BFA807BE96852",
+      "id": "resort",
+      "name": "避暑山庄及周围寺庙景区",
+      "label": ["避暑山庄及周围寺庙", "Mountain Resort"],
+      "county": "双桥区",
+      "gb": "156130802",
+      "address": "河北省承德市双桥区山庄东路6号（原二中院内）",
+      "center": [117.92689, 40.99553],
+      "h": 415.11
+    },
+    {
+      "sourceId": "321FD2D33D06EFBA",
+      "id": "lizheng",
+      "name": "承德避暑山庄丽正门",
+      "label": ["丽正门", "Lizheng Gate"],
+      "county": "双桥区",
+      "gb": "156130802",
+      "address": "丽正门大街22",
+      "center": [117.935214, 40.980119],
+      "h": 338.57
+    },
+    {
+      "sourceId": "6591ECA04AA49A17",
+      "id": "puning",
+      "name": "普宁寺景区",
+      "label": ["普宁寺", "Puning Temple"],
+      "county": "双桥区",
+      "gb": "156130802",
+      "address": "普宁寺上客堂宾馆东侧",
+      "center": [117.94628, 41.01497],
+      "h": 358.32
+    },
+    {
+      "sourceId": "296EFF02A7408BAE",
+      "id": "longxing",
+      "name": "正定隆兴寺",
+      "label": ["隆兴寺", "Longxing Temple"],
+      "county": "正定县",
+      "gb": "156130123",
+      "address": "河北省石家庄市正定县中山东路109号",
+      "center": [114.5764, 38.14193],
+      "h": 74.63
+    },
+    {
+      "sourceId": "1FC4BB9601276C60",
+      "id": "rongguo",
+      "name": "正定荣国府",
+      "label": ["荣国府", "Rongguo Mansion"],
+      "county": "正定县",
+      "gb": "156130123",
+      "address": "河北省石家庄市正定县兴荣路51号",
+      "center": [114.5735, 38.14743],
+      "h": 74.1
+    },
+    {
+      "sourceId": "FC8E981237526B0A",
+      "id": "anji",
+      "name": "赵州桥景区",
+      "label": ["赵州桥景区", "Zhaozhou Bridge"],
+      "county": "赵县",
+      "gb": "156130133",
+      "address": "大石桥村附近",
+      "center": [114.76457, 37.72149],
+      "h": 39.17
+    },
+    {
+      "sourceId": "03815ADDA4829997",
+      "id": "qiaoyu",
+      "name": "桥语展览馆",
+      "label": ["桥语展览馆", "Qiaoyu Gallery"],
+      "county": "赵县",
+      "gb": "156130133",
+      "address": "河北省石家庄市赵县赵州镇赵州桥附近",
+      "center": [114.76485, 37.72107],
+      "h": 39.54
+    }
+  ],
+  "entries": [
+    {
+      "id": "tangshan",
+      "name": ["南湖·开滦旅游景区", "South Lake & Kailuan"],
+      "region": ["唐山", "Tangshan"],
+      "category": "5A",
+      "year": 2024,
+      "source": "tangshan",
+      "story": ["向西看南湖，向东看开滦国家矿山公园。两片景区共同获评。点选南门和龙山，换个位置看湖岸。", "South Lake in the west and Kailuan Mine Park to the east share one rating. Compare the shoreline from the south gate and Longshan Hill."],
+      "stops": [
+        {
+          "id": "nanhu",
+          "role": "site"
+        },
+        {
+          "id": "kailuan",
+          "role": "site"
+        },
+        {
+          "id": "nanmen",
+          "role": "gate"
+        },
+        {
+          "id": "longshan",
+          "role": "view"
+        }
+      ]
+    },
+    {
+      "id": "zhengding",
+      "name": ["正定古城旅游区", "Zhengding Old City"],
+      "region": ["石家庄", "Shijiazhuang"],
+      "category": "5A",
+      "year": 2026,
+      "source": "zhengding",
+      "story": ["从南门向北看阳和楼和开元寺。这里按古城旅游区统计一次，街区内的地名仅作取景参照。", "Look north from the south gate to Yanghe Tower and Kaiyuan Temple. The old city has one rating. These landmarks help you explore it."],
+      "stops": [
+        {
+          "id": "yanghe",
+          "role": "landmark"
+        },
+        {
+          "id": "changle",
+          "role": "gate"
+        },
+        {
+          "id": "kaiyuan",
+          "role": "landmark"
+        }
+      ]
+    },
+    {
+      "id": "shanhai",
+      "name": ["山海关景区", "Shanhai Pass"],
+      "region": ["秦皇岛", "Qinhuangdao"],
+      "category": "5A",
+      "year": 2018,
+      "source": "pass",
+      "story": ["山海关古城与老龙头是两处游览片区。在古城西门和海边的澄海楼之间切换，看看关城离海多远。", "Explore the old town and Laolongtou. Compare the west gate with Chenghai Tower on the waterfront to see how far the pass lies from the sea."],
+      "stops": [
+        {
+          "id": "pass",
+          "role": "site"
+        },
+        {
+          "id": "head",
+          "role": "site"
+        },
+        {
+          "id": "west",
+          "role": "gate"
+        },
+        {
+          "id": "sea",
+          "role": "view"
+        }
+      ]
+    },
+    {
+      "id": "hengshui",
+      "name": ["衡水湖旅游景区", "Hengshui Lake"],
+      "region": ["衡水", "Hengshui"],
+      "category": "5A",
+      "year": 2024,
+      "source": "rating",
+      "story": ["从湖东岸向西看，观察湖面被堤岸和岛屿分隔成的水域。", "Look west from the eastern shore to see how embankments and islands divide the water."],
+      "stops": [
+        {
+          "id": "hengshui",
+          "role": "site"
+        }
+      ]
+    },
+    {
+      "id": "jinshan",
+      "name": ["金山岭长城景区", "Jinshanling Great Wall"],
+      "region": ["承德", "Chengde"],
+      "category": "5A",
+      "year": 2020,
+      "source": "rating",
+      "story": ["选择东西两个门址，比较两侧山脊的起伏。城墙走向需要结合影像辨认。", "Compare the ridges near the east and west gates. Look closely at the imagery to find the wall."],
+      "stops": [
+        {
+          "id": "jinshan",
+          "role": "site"
+        },
+        {
+          "id": "east",
+          "role": "gate"
+        },
+        {
+          "id": "westwall",
+          "role": "gate"
+        }
+      ]
+    },
+    {
+      "id": "western",
+      "name": ["清西陵景区", "Western Qing Tombs"],
+      "region": ["保定", "Baoding"],
+      "category": "5A",
+      "year": 2019,
+      "source": "rating",
+      "story": ["在易县山前切换俯视和斜视，观察林地与北侧山坡的交界。", "Switch between overhead and oblique views in Yi County to trace the forest edge below the hills."],
+      "stops": [
+        {
+          "id": "qingwest",
+          "role": "site"
+        }
+      ]
+    },
+    {
+      "id": "baishi",
+      "name": ["白石山景区", "Baishi Mountain"],
+      "region": ["保定", "Baoding"],
+      "category": "5A",
+      "year": 2017,
+      "source": "rating",
+      "story": ["从白石山景区切换到山盟台，转动视角，沿山脊观察两侧谷地。", "Switch to Shanmeng Terrace. Rotate the view to compare the valleys on either side of the ridge."],
+      "stops": [
+        {
+          "id": "baishi",
+          "role": "site"
+        },
+        {
+          "id": "shanmeng",
+          "role": "view"
+        }
+      ]
+    },
+    {
+      "id": "guangfu",
+      "name": ["广府古城景区", "Guangfu Old City"],
+      "region": ["邯郸", "Handan"],
+      "category": "5A",
+      "year": 2017,
+      "source": "rating",
+      "story": ["先看城外水面和方整街巷，再对比西侧保和门与南侧阳明门的位置。", "Look at the water around the street grid. Compare Baohe Gate in the west with Yangming Gate to the south."],
+      "stops": [
+        {
+          "id": "guangfu",
+          "role": "site"
+        },
+        {
+          "id": "baohe",
+          "role": "gate"
+        },
+        {
+          "id": "yangming",
+          "role": "gate"
+        }
+      ]
+    },
+    {
+      "id": "nuwa",
+      "name": ["娲皇宫景区", "Wahuang Palace"],
+      "region": ["邯郸", "Handan"],
+      "category": "5A",
+      "year": 2015,
+      "source": "rating",
+      "story": ["从补天湖移向娲皇宫，看看水面、山坡和建筑的位置关系。", "Move from Butian Lake to Wahuang Palace to see how the buildings fit into the slope above the water."],
+      "stops": [
+        {
+          "id": "nuwa",
+          "role": "site"
+        },
+        {
+          "id": "butian",
+          "role": "view"
+        }
+      ]
+    },
+    {
+      "id": "eastern",
+      "name": ["清东陵景区", "Eastern Qing Tombs"],
+      "region": ["唐山", "Tangshan"],
+      "category": "5A",
+      "year": 2015,
+      "source": "rating",
+      "story": ["从遵化的山麓向外看，辨认山地向开阔地带过渡的位置。", "Look out from the foothills in Zunhua and trace where the hills open onto the plain."],
+      "stops": [
+        {
+          "id": "qingeast",
+          "role": "site"
+        }
+      ]
+    },
+    {
+      "id": "xibaipo",
+      "name": ["西柏坡景区", "Xibaipo"],
+      "region": ["石家庄", "Shijiazhuang"],
+      "category": "5A",
+      "year": 2011,
+      "source": "rating",
+      "story": ["纪念馆和纪念碑相距不远。从高处俯看，找出它们与水岸的相对位置。", "The memorial hall and monument stand close together. Look down to see their positions relative to the shoreline."],
+      "stops": [
+        {
+          "id": "xibaipo",
+          "role": "site"
+        },
+        {
+          "id": "monument",
+          "role": "landmark"
+        }
+      ]
+    },
+    {
+      "id": "yesanpo",
+      "name": ["野三坡景区", "Yesanpo"],
+      "region": ["保定", "Baoding"],
+      "category": "5A",
+      "year": 2011,
+      "source": "rating",
+      "story": ["选取百里峡片区作为观察窗口。从正门看向峡谷，体会谷地与山脊的高差。", "Explore the Baili Gorge section of Yesanpo. Look inland from the main gate to see the steep sides of the valley."],
+      "stops": [
+        {
+          "id": "baili",
+          "role": "site"
+        },
+        {
+          "id": "bailigate",
+          "role": "gate"
+        }
+      ]
+    },
+    {
+      "id": "lake",
+      "name": ["白洋淀景区", "Baiyangdian"],
+      "region": ["雄安新区", "Xiong’an"],
+      "category": "5A",
+      "year": 2007,
+      "source": "rating",
+      "story": ["从安新县一侧进入水乡。对比文化苑和荷花大观园周围水道的形状。", "Start on the Anxin County side. Compare the channels around the Culture Garden and the Lotus Garden."],
+      "stops": [
+        {
+          "id": "lake",
+          "role": "site"
+        },
+        {
+          "id": "garden",
+          "role": "landmark"
+        },
+        {
+          "id": "lotus",
+          "role": "view"
+        }
+      ]
+    },
+    {
+      "id": "resort",
+      "name": ["避暑山庄及周围寺庙景区", "Mountain Resort & Temples"],
+      "region": ["承德", "Chengde"],
+      "category": "5A",
+      "year": 2007,
+      "source": "rating",
+      "story": ["从丽正门向北看，找到山庄东北的普宁寺。山庄与周围寺庙共用一个景区等级。", "Look north from Lizheng Gate and find Puning Temple northeast of the resort. The resort and surrounding temples share one rating."],
+      "stops": [
+        {
+          "id": "resort",
+          "role": "site"
+        },
+        {
+          "id": "lizheng",
+          "role": "gate"
+        },
+        {
+          "id": "puning",
+          "role": "landmark"
+        }
+      ]
+    },
+    {
+      "id": "longxing",
+      "name": ["隆兴寺", "Longxing Temple"],
+      "region": ["石家庄", "Shijiazhuang"],
+      "category": "4A",
+      "year": 2026,
+      "source": "municipal",
+      "story": ["寺院坐落在中山东路。石家庄市年初名录单列隆兴寺，年末获评 5A 的主体是古城旅游区。", "The municipal list records the temple on Zhongshan East Road separately. The 5A award later that year went to the old city as a whole."],
+      "stops": [
+        {
+          "id": "longxing",
+          "role": "site"
+        }
+      ]
+    },
+    {
+      "id": "rongguo",
+      "name": ["荣国府", "Rongguo Mansion"],
+      "region": ["石家庄", "Shijiazhuang"],
+      "category": "4A",
+      "year": 2026,
+      "source": "municipal",
+      "story": ["在兴荣路找到荣国府，俯看南北排列的院落。向东南看，附近就是隆兴寺。", "Find the courtyards of Rongguo Mansion on Xingrong Road. Longxing Temple lies nearby to the southeast."],
+      "stops": [
+        {
+          "id": "rongguo",
+          "role": "site"
+        }
+      ]
+    },
+    {
+      "id": "anji",
+      "name": ["赵州桥", "Zhaozhou Bridge"],
+      "region": ["石家庄", "Shijiazhuang"],
+      "category": "4A",
+      "year": 2026,
+      "source": "municipal",
+      "story": ["切换赵州桥景区和桥语展览馆，俯视洨河在桥两侧的走向。", "Switch between the scenic area and Qiaoyu Gallery, then follow the Xiao River on both sides of the bridge."],
+      "stops": [
+        {
+          "id": "anji",
+          "role": "site"
+        },
+        {
+          "id": "qiaoyu",
+          "role": "near"
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,10 @@
 'use strict'
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
+const {readFileSync} = require('node:fs')
+const {createContext,runInContext} = require('node:vm')
 const data = require('../apps/site/showcase/places/hebei.json')
+const tree = require('../apps/site/showcase/shared/kdtree')
 const {query} = require('../apps/site/showcase/places/spatial')
 
 test('Hebei preserves the Tianditu snapshot, only city and county centers', () => {
@@ -17,6 +20,34 @@ test('Hebei preserves the Tianditu snapshot, only city and county centers', () =
   for (const p of data.places) {
     if (p.level === 3) assert.equal(p.pgb, data.province.gb)
     else assert.equal(byId.get(p.pgb).level, 3)
+  }
+})
+
+test('a single tree handles custom coordinates and equal split values on both branches', () => {
+  const rows = [[0,0],[2,1],[0,-1],[-2,0],[0,0],[0,1],[-2,1]].map(([lon,lat])=>({lon,lat}))
+  const ids = [3,0,6,2,4,5,1]
+  const coordinates = p=>[p.lon,p.lat]
+  const hits = tree.query(rows,ids,0,0,0,0,coordinates)
+  assert.equal(hits.length,2)
+  assert.equal(hits[0],rows[0])
+  assert.equal(hits[1],rows[4])
+  assert.deepEqual(tree.query(rows,ids,-2,-1,2,1,coordinates),[2,0,3,6,5,4,1].map(i=>rows[i]))
+  assert.deepEqual(tree.query(rows,[],-2,-1,2,1,coordinates),[])
+})
+
+test('classic browser scripts and Node return the same original records in median order', () => {
+  const browser = createContext({})
+  browser.window = browser
+  for (const script of ['shared/kdtree','places/spatial'])
+    runInContext(readFileSync(require.resolve('../apps/site/showcase/'+script),'utf8'),browser)
+  const places = runInContext('PlaceIndex',browser)
+  const bounds = [-180,-90,180,90]
+  for (const level of [2,3]) {
+    const ids = data.index[level]
+    const expected = tree.query(data.places,ids,...bounds)
+    assert.equal(expected[0],data.places[ids[Math.floor(ids.length/2)]])
+    assert.deepEqual(Array.from(browser.ShowcaseKdTree.query(data.places,ids,...bounds)),expected)
+    assert.deepEqual(Array.from(places.query(data,level,...bounds)),expected)
   }
 })
 

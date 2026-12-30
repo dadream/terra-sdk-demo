@@ -9,7 +9,7 @@ const {Script} = require('node:vm')
 const {setImmediate: tick} = require('node:timers/promises')
 const script = name => readFileSync(join(__dirname, '../apps/site/demo/' + name + '.js'), 'utf8')
 const app = new Script(script('globe') + '\n;\n' + script('app'))
-const {imagery:images, terrain:terrains} = require('../apps/site/demo/globe')
+const {imagery:images, terrain:terrains, cameraURL, readCamera} = require('../apps/site/demo/globe')
 const TerraGrid = require('../apps/site/demo/terrain/grid')
 const TerraPreview = require('../apps/site/demo/terrain/preview')
 const data = {glo90:'globe-9b03ea07f5f005f9', srtm:'globe-57549e79cf5a5cc4',
@@ -262,8 +262,10 @@ test('Globe registers two public terrains and six imagery settings, including no
   assert.equal(home.imagery.resolveTile(),'/terra/v1/imagery/blue-marble/revisions/'+data.blueMarble+'/0/1/0.jpg')
   assert.equal(home.node('.imagery-control').hidden,true)
   assert.equal(home.node('debug-toggle').hidden,true)
+  assert.equal(home.node('developer-toggle').hidden,false)
   const diagnostics = await open('?debug=1',undefined,{dual:true})
   assert.equal(diagnostics.node('debug-toggle').hidden,false)
+  assert.equal(diagnostics.node('developer-toggle').hidden,true)
   assert.equal(home.radios.length,8)
   const legacy = await open('?terrain=1',undefined,{dual:true})
   assert.equal(legacy.imagery,false)
@@ -275,6 +277,42 @@ test('Globe registers two public terrains and six imagery settings, including no
   assert.equal(offline.options.terrain,false)
   assert.equal(offline.imagery.id,'grid')
   assert.deepEqual(offline.urls,[])
+})
+
+test('public camera links retain the orbit and public layers without inheriting private or diagnostic parameters',async () => {
+  const origin = 'https://demo.invalid'
+  const home = await open('?terrain=srtm&imagery=none&job='+id+'&debug=1',undefined,{dual:true})
+  let opened = false
+  home.node('camera-dialog').showModal = () => { opened = true }
+  home.node('camera-link').select = noop
+  home.node('share-camera').click()
+  assert.equal(opened,true)
+  const link = new URL(home.node('camera-link').value)
+  assert.equal(link.search,'?terrain=srtm&imagery=none')
+  assert.deepEqual(readCamera(link.hash,'globe'),orbit)
+  const reopened = await open(link.search+link.hash,undefined,{dual:true})
+  assert.deepEqual(reopened.camera.getView(),orbit)
+  const privatePage = await open(mine+link.hash,undefined,{dual:true})
+  assert.equal(privatePage.node('share-camera').hidden,true)
+  assert.notDeepEqual(privatePage.camera.getView(),orbit)
+  assert.equal(cameraURL(origin,orbit,{terrain:'shared',imagery:'none'}),null)
+  assert.equal(cameraURL(origin,orbit,{terrain:'mine',imagery:'none'}),null)
+  assert.equal(cameraURL(origin,orbit,{terrain:'srtm',imagery:'unlisted'}),null)
+  assert.equal(new URL(cameraURL(origin,orbit,{offline:true})).search,'?offline=1')
+  const planar = {...orbit,mode:'planar',target:{x:513.02,y:384.33,heightMeters:120}}
+  const planeLink = new URL(cameraURL(origin,planar,{}))
+  assert.equal(planeLink.pathname,'/demo/planar/')
+  assert.equal(planeLink.search,'')
+  assert.deepEqual(readCamera(planeLink.hash,'planar'),planar)
+})
+
+test('malformed and out-of-bounds camera fragments leave the default view intact',async () => {
+  for (const value of ['1,2,3,4,5', '190,30,1,100,0,0', '1,90,NaN,1,1,1', '1,2,3,Infinity,5,6',
+    '116,39,0,-1,0,0', '116,39,0,1000,0,91', '1,2,3,4,5,6&job='+id])
+    assert.equal(readCamera('#camera='+value,'globe'),null)
+  const home = await open('#camera=100,100,0,1,0,0',undefined,{dual:true})
+  assert.equal(home.options.initialView,undefined)
+  assert.equal(home.options.initialTarget.longitudeDegrees,116.4074)
 })
 
 test('all 12 public combinations and 6 personal ones bind the right runtime, radio state and manifest', async () => {

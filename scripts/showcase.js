@@ -1,0 +1,38 @@
+'use strict'
+
+const implementation=require('../apps/product/showcase_guide')
+
+const assets = {
+  skyline:['model.js','map.js','skyline.js','skyline.css','tai.json'],
+  places:['spatial.js','places.js','places.css','hebei.json'],
+  passes:['model.js','map.js','profile.js','passes.js','passes.css','shanhaiguan.json'],
+  gorge:['gorge.js','gorge.css'],
+  'historic-cities':['atlas.json'],
+  'heritage-sites':['atlas.json'],
+  attractions:['atlas.json'],
+  'ancient-trails':['model.js','map.js','huihang.js','huihang.css','huihang.json'],
+  'sichuan-drive':['route.json'],
+  cycling:['route.json'],
+  gpx:['model.js','gpx.js','gpx.css','sample.json'],
+  'dem-study':['model.js','study.js','study.css','profiles.json'],
+  transect:['profile.js','transect.js','transect.css'],
+  taishan:['route.js','profile.js','stroke.js','imagery.js','taishan.js','taishan.css','trails.js','trails.json',
+    'landmarks.js','landmarks.json']
+}
+
+const shared=['panels.css','scenes.js','globe.js','kdtree.js','road-model.js','road-map.js','road.js','road.css',
+  'hebei_model.js','hebei_map.js','hebei.js','hebei.css']
+
+// Register only the cases whose assets are included in the Globe build.
+function applications(dataset) {
+  return new Set(dataset ? Object.keys(assets) : [])
+}
+
+function template(html,suffix,{globeDatasets,version,runtime}) {
+  return html.replace(/<!-- sdk:([a-z-]+) -->/,(_,id)=>implementation(id,true))
+    .replaceAll('REVISION',suffix)
+    .replace('data-glo90="TERRAIN"', 'data-glo90="'+globeDatasets.glo90+
+      '" data-sdk-version="'+version+'" data-sdk-release="'+runtime.id+'"')
+}
+
+module.exports = {assets,shared,applications,template}

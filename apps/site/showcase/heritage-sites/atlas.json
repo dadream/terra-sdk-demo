@@ -1,0 +1,327 @@
+{
+  "schema": "terra.hebei-atlas.v1",
+  "id": "heritage-sites",
+  "attribution": "国家地理信息公共服务平台·天地图地名搜索 V2",
+  "sourceCRS": "EPSG:4490",
+  "acquired": "2026-12-30",
+  "dataset": "globe-9b03ea07f5f005f9",
+  "references": {
+    "national": {
+      "name": ["河北省文物局 · 一至八批全国重点文物保护单位名单", "Hebei · National register, lists 1–8"],
+      "href": "https://wenwu.hebei.gov.cn/system/2023/10/16/030257946.shtml"
+    },
+    "descriptions": {
+      "name": ["河北省文物局 · 遗存简介", "Hebei · Site descriptions"],
+      "href": "https://wenwu.hebei.gov.cn/system/2023/10/16/030257948.shtml"
+    },
+    "mergers": {
+      "name": ["河北省文物局 · 项目合并记录", "Hebei · Listing history"],
+      "href": "https://wenwu.hebei.gov.cn/system/2023/10/16/030257953.shtml"
+    },
+    "walls": {
+      "name": ["南京市文旅局 · 宣化城墙", "Nanjing · Walls of Xuanhua"],
+      "href": "https://wlj.nanjing.gov.cn/ztzl/mcq/syyj/202411/t20241125_5017877.html"
+    }
+  },
+  "points": [
+    {
+      "sourceId": "296EFF02A7408BAE",
+      "id": "longxing",
+      "name": "正定隆兴寺",
+      "label": ["隆兴寺", "Longxing Temple"],
+      "county": "正定县",
+      "gb": "156130123",
+      "address": "河北省石家庄市正定县中山东路109号",
+      "center": [114.5764, 38.14193],
+      "h": 74.63
+    },
+    {
+      "sourceId": "73D05D963A619CE9",
+      "id": "qingyuan",
+      "name": "清远楼",
+      "label": ["清远楼", "Qingyuan Tower"],
+      "county": "宣化区",
+      "gb": "156130705",
+      "address": "钟楼大街与钟楼北路交汇",
+      "center": [115.05608, 40.61266],
+      "h": 613.86
+    },
+    {
+      "sourceId": "1E75EA6FB4ED7B27",
+      "id": "zhenshuo",
+      "name": "镇朔楼",
+      "label": ["镇朔楼", "Zhenshuo Tower"],
+      "county": "宣化区",
+      "gb": "156130705",
+      "address": "灵官庙街与牌楼北路附近",
+      "center": [115.056, 40.61086],
+      "h": 613.1
+    },
+    {
+      "sourceId": "7B1AC1DCC6B11328",
+      "id": "bell",
+      "name": "开元寺钟楼",
+      "label": ["开元寺钟楼", "Bell Tower"],
+      "county": "正定县",
+      "gb": "156130123",
+      "address": "燕赵南大街109开元寺",
+      "center": [114.5649, 38.13965],
+      "h": 72.59
+    },
+    {
+      "sourceId": "D34BDD7547157203",
+      "id": "xumi",
+      "name": "须弥塔",
+      "label": ["须弥塔", "Xumi Pagoda"],
+      "county": "正定县",
+      "gb": "156130123",
+      "address": "燕赵南大街109开元寺",
+      "center": [114.5647, 38.13984],
+      "h": 72.66
+    },
+    {
+      "sourceId": "3AA3E99B3A416131",
+      "id": "guanghui",
+      "name": "广惠寺",
+      "label": ["广惠寺", "Guanghui Temple"],
+      "county": "正定县",
+      "gb": "156130123",
+      "address": "广惠路1",
+      "center": [114.56585, 38.13169],
+      "h": 68.87
+    },
+    {
+      "sourceId": "FC8E981237526B0A",
+      "id": "anji",
+      "name": "赵州桥景区",
+      "label": ["赵州桥景区", "Zhaozhou Bridge"],
+      "county": "赵县",
+      "gb": "156130133",
+      "address": "大石桥村附近",
+      "center": [114.76457, 37.72149],
+      "h": 39.17
+    },
+    {
+      "sourceId": "321FD2D33D06EFBA",
+      "id": "lizheng",
+      "name": "承德避暑山庄丽正门",
+      "label": ["丽正门", "Lizheng Gate"],
+      "county": "双桥区",
+      "gb": "156130802",
+      "address": "丽正门大街22",
+      "center": [117.935214, 40.980119],
+      "h": 338.57
+    },
+    {
+      "sourceId": "FF1090AD643EE3EF",
+      "id": "museum",
+      "name": "避暑山庄博物馆",
+      "label": ["避暑山庄博物馆", "Palace Museum"],
+      "county": "双桥区",
+      "gb": "156130802",
+      "address": "河北省承德市双桥区中华路街道避暑山庄丽正门内",
+      "center": [117.9352, 40.98077],
+      "h": 340.42
+    },
+    {
+      "sourceId": "6591ECA04AA49A17",
+      "id": "puning",
+      "name": "普宁寺景区",
+      "label": ["普宁寺", "Puning Temple"],
+      "county": "双桥区",
+      "gb": "156130802",
+      "address": "普宁寺上客堂宾馆东侧",
+      "center": [117.94628, 41.01497],
+      "h": 358.32
+    },
+    {
+      "sourceId": "10E452DA9C57BA54",
+      "id": "qingeast",
+      "name": "清东陵",
+      "label": ["清东陵", "Eastern Qing Tombs"],
+      "county": "遵化市",
+      "gb": "156130281",
+      "address": "河北省唐山市遵化市东陵乡",
+      "center": [117.65659, 40.19239],
+      "h": 133.17
+    },
+    {
+      "sourceId": "2ECAC11CAD571A36",
+      "id": "qingwest",
+      "name": "清西陵景区",
+      "label": ["清西陵", "Western Qing Tombs"],
+      "county": "易县",
+      "gb": "156130633",
+      "address": "河北省保定市易县梁格庄镇行宫",
+      "center": [115.34491, 39.3509],
+      "h": 101.26
+    }
+  ],
+  "entries": [
+    {
+      "id": "longxing",
+      "name": ["隆兴寺", "Longxing Temple"],
+      "region": ["石家庄", "Shijiazhuang"],
+      "category": "building",
+      "year": 1961,
+      "source": "national",
+      "story": ["正定古城东部的寺院。名录以宋代标记这组古建筑。沿街道向东找寺门，再看院落向北展开的层次。", "The national register dates this complex to the Song dynasty. Find its street frontage and follow the sequence of courtyards north."],
+      "stops": [
+        {
+          "id": "longxing",
+          "role": "site"
+        }
+      ],
+      "era": ["宋", "Song"],
+      "batch": 1
+    },
+    {
+      "id": "xuanhua",
+      "name": ["宣化古城", "Old Xuanhua"],
+      "region": ["张家口", "Zhangjiakou"],
+      "category": "building",
+      "year": 1988,
+      "source": "mergers",
+      "story": ["清远楼位于镇朔楼以北。清远楼于 1988 年入选，镇朔楼和城墙分别在 1996 年、2006 年并入同一项目。", "Qingyuan Tower, north of Zhenshuo Tower, was listed in 1988. Zhenshuo Tower joined it in 1996 and the walls in 2006."],
+      "stops": [
+        {
+          "id": "qingyuan",
+          "role": "landmark"
+        },
+        {
+          "id": "zhenshuo",
+          "role": "landmark"
+        }
+      ],
+      "era": ["明", "Ming"],
+      "batch": 3
+    },
+    {
+      "id": "kaiyuan",
+      "name": ["开元寺", "Kaiyuan Temple"],
+      "region": ["石家庄", "Shijiazhuang"],
+      "category": "building",
+      "year": 1988,
+      "source": "mergers",
+      "story": ["开元寺钟楼于 1988 年列入第三批国保。2006 年，隔院相望的须弥塔并入，项目定名为开元寺。", "The bell tower was listed in 1988. Xumi Pagoda, across the courtyard, joined in 2006 under the name Kaiyuan Temple."],
+      "stops": [
+        {
+          "id": "bell",
+          "role": "landmark"
+        },
+        {
+          "id": "xumi",
+          "role": "landmark"
+        }
+      ],
+      "era": ["唐至清", "Tang–Qing"],
+      "batch": 3
+    },
+    {
+      "id": "guanghui",
+      "name": ["广惠寺华塔", "Hua Pagoda"],
+      "region": ["石家庄", "Shijiazhuang"],
+      "category": "building",
+      "year": 1961,
+      "source": "national",
+      "story": ["名录单列广惠寺华塔。地图标注寺院位置，向南可以看到古城南侧的城墙与城门。", "The Hua Pagoda holds its own listing. The marker locates Guanghui Temple. Look south toward the city wall and its gate."],
+      "stops": [
+        {
+          "id": "guanghui",
+          "role": "site"
+        }
+      ],
+      "era": ["金", "Jin"],
+      "batch": 1
+    },
+    {
+      "id": "anji",
+      "name": ["安济桥（大石桥）", "Anji Bridge"],
+      "region": ["石家庄", "Shijiazhuang"],
+      "category": "building",
+      "year": 1961,
+      "source": "descriptions",
+      "story": ["安济桥又称赵州桥，横跨洨河。以赵州桥景区为参照，俯视桥与河道的交会处。", "Anji Bridge, also called Zhaozhou Bridge, spans the Xiao River. Start at the scenic area and look for the crossing."],
+      "stops": [
+        {
+          "id": "anji",
+          "role": "site"
+        }
+      ],
+      "era": ["隋", "Sui"],
+      "batch": 1
+    },
+    {
+      "id": "resort",
+      "name": ["避暑山庄", "Mountain Resort"],
+      "region": ["承德", "Chengde"],
+      "category": "building",
+      "year": 1961,
+      "source": "national",
+      "story": ["丽正门在山庄南缘。由此向内是宫殿区，避暑山庄博物馆就在门内。", "Lizheng Gate marks the southern edge of the resort. Inside lies the palace area, home to the Mountain Resort Museum."],
+      "stops": [
+        {
+          "id": "lizheng",
+          "role": "gate"
+        },
+        {
+          "id": "museum",
+          "role": "landmark"
+        }
+      ],
+      "era": ["清", "Qing"],
+      "batch": 1
+    },
+    {
+      "id": "puning",
+      "name": ["普宁寺", "Puning Temple"],
+      "region": ["承德", "Chengde"],
+      "category": "building",
+      "year": 1961,
+      "source": "descriptions",
+      "story": ["从承德避暑山庄向东北看，山麓下的普宁寺单独列为一项国保。", "Look northeast from the Mountain Resort to find Puning Temple, a separate national listing at the foot of the hills."],
+      "stops": [
+        {
+          "id": "puning",
+          "role": "site"
+        }
+      ],
+      "era": ["清", "Qing"],
+      "batch": 1
+    },
+    {
+      "id": "eastern",
+      "name": ["清东陵", "Eastern Qing Tombs"],
+      "region": ["唐山", "Tangshan"],
+      "category": "tomb",
+      "year": 1961,
+      "source": "national",
+      "story": ["在遵化市，先从景区上空俯看北侧的山地，再切换到清西陵，对照两处陵区的山麓地形。", "Above Zunhua, look north to the hills. Switch to the Western Qing Tombs to compare the terrain at the two sites."],
+      "stops": [
+        {
+          "id": "qingeast",
+          "role": "site"
+        }
+      ],
+      "era": ["清", "Qing"],
+      "batch": 1
+    },
+    {
+      "id": "western",
+      "name": ["清西陵", "Western Qing Tombs"],
+      "region": ["保定", "Baoding"],
+      "category": "tomb",
+      "year": 1961,
+      "source": "national",
+      "story": ["清西陵在易县。沿山前地带观察林地和开阔平原的交界。地图以景区地名作定位参照。", "In Yi County, trace the meeting of wooded slopes and open plains. The marker locates the visitor area."],
+      "stops": [
+        {
+          "id": "qingwest",
+          "role": "site"
+        }
+      ],
+      "era": ["清", "Qing"],
+      "batch": 1
+    }
+  ]
+}

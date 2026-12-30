@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="same-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'">
+  <title data-en="Two profiles, one peak | Terra">同一座山的两份剖面 | Terra</title>
+  <link rel="stylesheet" href="../passes/passes.css?rev=REVISION">
+  <link rel="stylesheet" href="./study.css?rev=REVISION">
+  <link rel="stylesheet" href="/showcase/shared/panels.css?rev=REVISION">
+</head>
+<body data-glo90="TERRAIN">
+<main>
+  <section id="scene" aria-label="角山至老龙头 / Mount Jiao to Laolongtou">
+    <canvas id="globe" tabindex="0" aria-label="山海关三维地形 / Shanhai Pass terrain"></canvas>
+    <div id="overlay"></div>
+    <header>
+      <div class="brand">
+        <a href="/showcase/"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span data-en="Showcase">应用案例</span></a>
+        <h1><span data-en="Two profiles, one peak">同一座山的两份剖面</span><b aria-hidden="true">角山</b></h1>
+        <small data-en="SHANHAI PASS · HEBEI">河北 · 山海关</small>
+      </div>
+      <nav aria-label="剖面区间 / Extent">
+        <button data-range="all" aria-pressed="true" data-en="Full line">整条测线</button>
+        <button data-range="hill" aria-pressed="false" data-en="Slope">角山山坡</button>
+        <button data-range="coast" aria-pressed="false" data-en="Coast">关城至海岸</button>
+      </nav>
+      <div class="actions">
+        <button id="source" aria-haspopup="dialog" aria-label="数据说明 / Sources"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M11 11h1v6m-1 0h2m-1-10v.5"/></svg><span data-en="Sources">数据说明</span></button>
+      </div>
+    </header>
+    <aside id="summary">
+      <div><span data-en="MEAN ABS. DIFFERENCE">平均绝对差</span><small id="pairs"></small></div>
+      <strong id="mean">—</strong>
+      <p id="note"></p>
+      <button id="extreme" disabled><span data-en="Locate largest gap">定位最大差值</span><b id="biggest"></b> ↗</button>
+    </aside>
+    <div id="status" role="status" data-en="Loading terrain…">正在加载三维地形…</div>
+    <div id="quality" hidden role="status"><span data-en="Some imagery is unavailable">部分影像未加载</span><button id="retry" data-en="Retry">重试</button></div>
+    <div id="tools" hidden>
+      <button id="north" aria-label="正北向上 / North up"><svg viewBox="0 0 32 32"><path d="m16 2 7 15-7-2-7 2Z" fill="var(--red)"/><path d="m16 30 7-13-7-2-7 2Z" fill="var(--mint)"/></svg></button>
+      <button id="plus" aria-label="放大 / Zoom in">+</button>
+      <button id="minus" aria-label="缩小 / Zoom out">−</button>
+      <button id="tilt" aria-label="俯视与斜视 / Toggle tilt">2D</button>
+      <button id="reset" aria-label="全景复位 / Reset"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
+    </div>
+    <footer>
+      <span id="legend" data-en="Transect">地形测线</span>
+      <span data-en="Places · Tianditu">地名 · 天地图</span><div id="credit"></div>
+    </footer>
+  </section>
+  <section id="profile" aria-label="高程对比 / Elevation profiles">
+    <div class="bar">
+      <h2 data-en="Elevation">地形高程</h2>
+      <span id="location">—</span>
+      <div class="values"><span>GLO-90 <b id="glo">—</b></span><span>SRTM <b id="srtm">—</b></span><span><i data-en="Δ">差值</i> <b id="delta">—</b></span></div>
+      <span id="hint" data-en="Point to read · Click to locate">悬停读数 · 点击定位</span>
+      <div id="ranges" role="group" aria-label="图表 / Plot">
+        <button data-view="both" aria-pressed="true" data-en="Profiles">双曲线</button>
+        <button data-view="delta" aria-pressed="false" data-en="Difference">差值图</button>
+      </div>
+    </div>
+    <div id="chart">
+      <svg id="plot" aria-hidden="true"></svg>
+      <div id="slider" tabindex="0" role="slider" aria-label="样点，方向键预览，回车定位 / Samples. Arrows to explore, Enter to locate"></div>
+    </div>
+    <div class="meta"><span id="scale"></span><span data-en="Δ = GLO-90 − SRTM · Differences do not measure accuracy">差值 = GLO-90 − SRTM · 差值不代表精度</span></div>
+  </section>
+</main>
+<dialog id="info" aria-labelledby="info-title">
+  <form method="dialog"><button aria-label="关闭 / Close">×</button></form>
+  <h2 id="info-title" data-en="Reading the profiles">如何读这两条线</h2>
+  <!-- sdk:dem-study -->
+  <h3 data-en="One horizontal scale">共用一条水平距离轴</h3>
+  <p data-en="Two great-circle arcs connect Mount Jiao, First Pass and Laolongtou. The distance axis always starts at Mount Jiao, even when zoomed in. Vertical scales adapt to each extent.">从角山景区经天下第一关到老龙头，以两段大圆弧观察地形。局部图横轴仍从角山起算，纵轴按当前区间自动调整。虚线仅为测线。</p>
+  <h3 data-en="Compare paired observations">同一地点，两次采样</h3>
+  <p data-en="Green values above zero mean GLO-90 is higher. Gold values below zero mean SRTM is higher. The mean uses absolute differences for valid pairs only. Missing data leave gaps.">差值图中，绿色正值表示 GLO-90 较高，金色负值表示 SRTM 较高。平均绝对差只统计两边都有值的样点。缺测处留空。</p>
+  <p data-en="Both profiles were sampled offline with queryTerrain. The requested spacing was 90 m. Terrain spacing differs from the distance between samples. The globe stays on GLO-90. Neither dataset is a ground control survey.">两组曲线均用 queryTerrain 预采样，请求间距 90 米。数据源实际采样间距与测线上相邻样点的距离不同。三维地形保持 GLO-90。垂直精度未知，不能用两者的差值判断哪一份更准。</p>
+  <p id="revisions" class="meta"></p>
+  <p class="meta">CGCS2000 · EPSG:4490<br>GLO-90 + Bing Aerial · EPSG:3857</p>
+  <a href="/showcase/passes/" data-en="See the same transect in Shanhai Pass ↗">到山海关案例查看同一条测线 ↗</a>
+</dialog>
+<script src="/site.js?rev=REVISION"></script>
+<script src="/product.js?rev=REVISION"></script>
+<script src="/showcase/shared/scenes.js?rev=REVISION"></script>
+<script src="/assets/terra_browser_bundle.js?rev=REVISION"></script>
+<script src="/demo/imagery_stream.js?rev=REVISION"></script>
+<script src="/demo/globe.js?rev=REVISION"></script>
+<script src="/showcase/shared/globe.js?rev=REVISION"></script>
+<script src="../taishan/stroke.js?rev=REVISION"></script>
+<script src="../passes/map.js?rev=REVISION"></script>
+<script src="./model.js?rev=REVISION"></script>
+<script src="./study.js?rev=REVISION"></script>
+</body>
+</html>

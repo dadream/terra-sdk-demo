@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="same-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'">
+  <title data-en="Identify the peaks | Terra">观景台辨山 | Terra</title>
+  <link rel="stylesheet" href="../passes/passes.css?rev=REVISION">
+  <link rel="stylesheet" href="./skyline.css?rev=REVISION">
+  <link rel="stylesheet" href="/showcase/shared/panels.css?rev=REVISION">
+</head>
+<body data-glo90="TERRAIN">
+<main>
+  <section id="scene" aria-label="泰山观景台 / Mount Tai lookouts">
+    <canvas id="globe" tabindex="0" aria-label="拖动环视泰山 / Drag to look around Mount Tai"></canvas>
+    <div id="overlay"></div>
+    <header>
+      <div class="brand">
+        <a href="/showcase/"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span data-en="Showcase">应用案例</span></a>
+        <h1><span data-en="Identify the peaks">观景台辨山</span><b aria-hidden="true">泰山</b></h1>
+        <small data-en="MOUNT TAI · SHANDONG">山东 · 泰安</small>
+      </div>
+      <nav id="stations" aria-label="观景位置 / Viewpoint"></nav>
+      <div class="actions">
+        <button id="mode" disabled><svg viewBox="0 0 24 24"><path d="m2 12 10-7 10 7-10 7zM2 16l10 7 10-7"/></svg><span data-en="Overview">俯瞰视线</span></button>
+        <button id="source" aria-haspopup="dialog" aria-label="数据说明 / Sources"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M11 11h1v6m-1 0h2m-1-10v.5"/></svg><span data-en="Sources">数据说明</span></button>
+      </div>
+    </header>
+    <div id="bearing" hidden><div id="ticks"></div><b id="heading"></b></div>
+    <div id="status" role="status" data-en="Loading terrain…">正在加载三维地形…</div>
+    <div id="quality" hidden role="status"><span data-en="Some imagery is unavailable">部分影像未加载</span><button id="retry" data-en="Retry">重试</button></div>
+    <div id="tools" hidden>
+      <button id="left" aria-label="向左转 / Turn left">‹</button>
+      <button id="right" aria-label="向右转 / Turn right">›</button>
+      <button id="reset" aria-label="对准目标山峰 / Aim at selected peak"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 0v8m0 8v8M0 12h8m8 0h8"/></svg></button>
+    </div>
+    <footer><span id="guide" data-en="Drag to look around · Select a peak">拖动环视 · 点选山峰对准目标</span>
+      <span id="refining" data-en="Refining terrain and imagery…">地形与影像细化中…</span>
+      <span data-en="Places · Tianditu">地名 · 天地图</span><div id="credit"></div></footer>
+  </section>
+  <section id="analysis" aria-label="视线分析 / Sight line">
+    <div id="targets">
+      <div class="row"><h2 data-en="Peaks">目标山峰</h2><span data-en="Bearing / Distance">方位角 / 距离</span></div>
+      <div id="peaks"></div>
+    </div>
+    <div id="section">
+      <div class="row">
+        <h2 id="path"></h2>
+        <span id="angle"></span>
+        <div id="heights" role="group" aria-label="模拟视高 / Eye height">
+          <span data-en="Eye height">模拟视高</span>
+          <button data-eye="30">30 m</button><button data-eye="45">45 m</button>
+          <button data-eye="60">60 m</button><button data-eye="90">90 m</button>
+        </div>
+      </div>
+      <div id="readings">
+        <b id="result" aria-live="polite"></b>
+        <span id="offset"></span>
+        <span class="ground"><i data-en="Terrain">地形</i> <b id="terrain"></b></span>
+        <span class="ray"><i data-en="Sight line">视线</i> <b id="ray-value"></b></span>
+        <span><i data-en="Gap">净空</i> <b id="gap"></b></span>
+      </div>
+      <div id="profile-plot" role="slider" tabindex="0" aria-label="视线剖面，方向键读数 / Sight line, arrow keys to inspect">
+        <svg id="plot" aria-hidden="true"></svg>
+      </div>
+      <div class="row note">
+        <button id="critical" data-en="Minimum gap">定位最小净空</button>
+        <span id="warning" data-en="Terrain estimates only · No buildings or vegetation">仅估算地形遮挡，未单独建模建筑与植被</span>
+      </div>
+    </div>
+  </section>
+</main>
+<dialog id="info" aria-labelledby="info-title">
+  <form method="dialog"><button aria-label="关闭 / Close">×</button></form>
+  <h2 id="info-title" data-en="Reading the skyline">怎样辨认山峰</h2>
+  <!-- sdk:skyline -->
+  <h3 data-en="Follow a bearing">从观景位置看向目标</h3>
+  <p data-en="Pick a viewpoint and a peak. The bearing runs clockwise from true north. The labels indicate direction even when terrain may hide the summit. Switch to Overview to trace the line on the map.">选择观景位置和目标山峰。方位角从正北起顺时针计算。峰名标示山峰所在方向，即便有山脊遮挡也会保留。切到俯瞰视线，可以在地图上追踪剖面位置。</p>
+  <h3 data-en="Try a different eye height">试着调低模拟视高</h3>
+  <p data-en="Start 90 m above the terrain at Zhanlu Terrace. Lower the simulated eye to 60 m, 45 m and 30 m. The gold line joins your eye to the target terrain. A negative gap means a terrain sample rises above the line. The minimum excludes both ends.">初始视点在瞻鲁台地形上方 90 米。试着依次降到 60、45、30 米，比较三座山峰。金线连接视点与目标地形，净空等于视线高度减去地形高程。负值表示地形样点高于视线，最小净空不计两个端点。</p>
+  <p data-en="Place names and coordinates are references. The profile uses offline GLO-90 samples. Vertical accuracy is unknown. Nearby ridges may be smoothed. The estimates cannot confirm real-world visibility.">地名及点位仅供参考。剖面使用预先采集的 GLO-90 高程，垂直精度未知，近处山脊可能被平滑。未单独考虑建筑、植被和天气，无法据此确认现场能否看见山峰。</p>
+  <p id="sampling" class="meta"></p>
+  <p class="meta">GLO-90 + Bing Aerial · EPSG:3857</p>
+  <a href="/showcase/taishan/" data-en="Explore the four ascents of Mount Tai ↗">查看泰山四条登山路线 ↗</a>
+</dialog>
+<script src="/site.js?rev=REVISION"></script>
+<script src="/product.js?rev=REVISION"></script>
+<script src="/showcase/shared/scenes.js?rev=REVISION"></script>
+<script src="/assets/terra_browser_bundle.js?rev=REVISION"></script>
+<script src="/demo/imagery_stream.js?rev=REVISION"></script>
+<script src="/demo/globe.js?rev=REVISION"></script>
+<script src="/showcase/shared/globe.js?rev=REVISION"></script>
+<script src="./model.js?rev=REVISION"></script>
+<script src="./map.js?rev=REVISION"></script>
+<script src="./skyline.js?rev=REVISION"></script>
+</body>
+</html>

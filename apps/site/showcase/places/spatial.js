@@ -1,19 +1,9 @@
 'use strict'
 
-// Median order per level, alternating longitude and latitude. End is exclusive.
 const PlaceIndex = (() => {
+  const tree = typeof module !== 'undefined' ? require('../shared/kdtree') : window.ShowcaseKdTree
   function query({places, index}, level, west, south, east, north) {
-    const ids = index[level], matches = []
-    function visit(start, end, axis) {
-      if (end <= start) return
-      const mid = (start + end) >>> 1
-      const point = places[ids[mid]], [x, y] = point.center
-      if (west <= x && x <= east && south <= y && y <= north) matches.push(point)
-      if ((axis ? south : west) <= point.center[axis]) visit(start, mid, 1-axis)
-      if ((axis ? north : east) >= point.center[axis]) visit(mid+1, end, 1-axis)
-    }
-    visit(0, ids.length, 0)
-    return matches
+    return tree.query(places, index[level], west, south, east, north)
   }
   // Bound the diagonal of a 30° vertical camera, padded for terrain and curvature.
   // At grazing angles use the full level and let SDK projection reject the far side.

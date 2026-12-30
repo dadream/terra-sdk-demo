@@ -2,14 +2,16 @@
 
 此目录只用于采集、核对和生成地名数据。页面读取 [hebei.json](../hebei.json)，构建和浏览均不需要工作簿、Python 或行政区划服务密钥。构建脚本按清单发布运行时文件，整个 `tools/` 目录留在站点之外。
 
+通用查询、Excel 查码和索引构建已移到 [Showcase 共用数据工具](../../../../../tools/showcase/README.md)。这里保留一份原始工作簿、河北对照与导出逻辑。其他案例可以直接按地名、分类或视野范围准备 POI。
+
 ## 数据来源与处理方案
 
 数据来源为[国家地理信息公共服务平台·天地图（行政区划服务 V2）](http://lbs.tianditu.gov.cn/server/administrative2.html)。点位文件保存署名、接口参数、响应摘要和快照时间。页面在底图署名旁提供区划数据来源链接。
 
 1. 本目录随代码保存天地图提供的[省市县行政区划名称及编码对照表（2020 年 3 月版）](xzqh2020-03.xlsx)。首表有 2,897 条数据行，使用省、市、县名称及九位 `gb` 字符串。原表用于确定省级查询编码和对照历史区划。
-2. [天地图查询脚本](fetch_tianditu_province.js)在服务端按省发送一次 `GET https://api.tianditu.gov.cn/v2/administrative`。河北使用 `keyword=156130000&childLevel=2&extensions=false`，`tk` 取自代理容器的 `TIANDITU_TOKEN`。脚本禁用重定向，超时 18 秒，校验业务状态和根区划。只保留到县级的 `gb`、`pgb`、`name`、`level`、`center` 和父子结构，不请求乡镇和边界。
+2. [天地图查询脚本](../../../../../tools/showcase/tianditu.js)在服务端按省发送一次 `GET https://api.tianditu.gov.cn/v2/administrative`。河北使用 `keyword=156130000&childLevel=2&extensions=false`，`tk` 取自代理容器的 `TIANDITU_TOKEN`。脚本禁用重定向，超时 18 秒，校验业务状态和根区划。只保留到县级的 `gb`、`pgb`、`name`、`level`、`center` 和父子结构，不请求乡镇和边界。
 3. [Python 处理脚本](tianditu_places.py)使用标准库校验层级、编码唯一性、父子引用和坐标范围，按编码对照名称、上级和层级。生成点位时沿用服务的原始次序、名称与编码，历史差异记录在报告中。省级点只用于分组，市县点按层级分别生成平衡 k-d 树，索引保存点数组下标。
-4. 中心点与天地图 img_c 均采用 CGCS2000（EPSG:4490）。`center` 保存十进制度数组 `[center.lng, center.lat]`，供投影、飞行和距离估算共用。它表示行政区划中心点，无法据此推断政府办公地点。脚本目前只验证河北采用的省、市、县三级结构，扩展前应核查直辖市、省直辖县级地区等例外。
+4. 天地图中心点采用 CGCS2000（EPSG:4490）。`center` 保存十进制度数组 `[center.lng, center.lat]`，供投影、飞行和距离估算共用。Bing 航拍影像使用 EPSG:3857 瓦片，中心点保留原经纬度。它表示行政区划中心点，无法据此推断政府办公地点。脚本目前只验证河北采用的省、市、县三级结构，扩展前应核查直辖市、省直辖县级地区等例外。
 
 ## 离线复核
 
@@ -39,8 +41,9 @@ node --test tests/places.test.js
 set -eu
 folder=$(mktemp -d "${PLACES_DATA:?}/hebei-XXXXXXXX")
 response="$folder/hebei-v2.json"
-ssh -o BatchMode=yes "${GATEWAY_HOST:?}" sudo -n docker exec -i "${GATEWAY_CONTAINER:?}" node - 156130000 \
-  < "$tools/fetch_tianditu_province.js" > "$response"
+gb=$(python3 -B tools/showcase/divisions.py 河北省)
+ssh -o BatchMode=yes "${GATEWAY_HOST:?}" sudo -n docker exec -i "${GATEWAY_CONTAINER:?}" node - admin "$gb" 2 \
+  < tools/showcase/tianditu.js > "$response"
 TZ=Asia/Shanghai python3 -B "$tools/tianditu_places.py" "$book" "$response" "$folder"
 ```
 

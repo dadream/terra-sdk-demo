@@ -11,13 +11,30 @@
   <main class="page-main">
     <section class="page-hero"><p class="eyebrow" data-i18n="quickstart.eyebrow">快速开始</p><h1 data-i18n="quickstart.heading">接入桌面 Web SDK</h1><p data-i18n="quickstart.intro">在桌面浏览器中使用 ES 模块或全局脚本。脚本、Worker 和 Wasm 必须来自同一版本。</p></section>
     <section class="content-band prose quickstart-content">
+      <div class="starter" id="grid">
+        <small>01 &nbsp; / &nbsp; SDK __TERRA_VERSION__</small>
+        <h2 data-en="Your first globe without a data service">无需数据服务，先运行网格地球</h2>
+        <p data-en="Download and unpack the Web archive. In the directory containing example.html, start a local HTTP server. You only need Python 3 and a desktop browser for this launch method.">下载并解压 Web 包，进入含 example.html 的目录。使用 Python 3 启动本地静态服务，再用桌面浏览器打开下方地址。</p>
+        <pre><code>python3 -m http.server 8000 --bind localhost</code></pre>
+        <pre><code>http://localhost:8000/example.html?sample=grid</code></pre>
+        <p data-en="Drag to rotate the numbered tiles. Keep ?sample=grid in the URL. Without it, the example requests terrain and imagery from the same origin.">看到带编号的网格后，拖动地球即可验证交互。请保留 ?sample=grid 参数，省略时示例会请求同源地形和影像。</p>
+        <div class="resource-bar">
+          <a class="solid" href="/downloads/#web" data-en="Get the Web archive">下载 Web 包</a>
+          <a href="/assets/example.html?sample=grid" data-en="Try the grid here ↗">直接体验网格地球 ↗</a>
+          <a href="/docs/self-host/" data-en="Build and host with Docker →">用 Docker 构建与托管 →</a>
+        </div>
+      </div>
+      <small>02 &nbsp; / &nbsp; SDK</small>
       <h2>ESM + TypeScript</h2>
       <p data-i18n="quickstart.esm.intro">安装下载的 npm 归档，或从 Web 包直接导入 terra.mjs。</p>
       <pre><code>npm install ./terra-sdk-__TERRA_VERSION__-npm.tgz</code></pre>
       <pre><code>import { TerraViewer, bindInteraction } from '@terra/sdk'</code></pre>
       <p data-i18n="quickstart.esm.body">模块会自动加载对应 Worker 和 Wasm。应用也可以显式传入 workerUrl 和 wasmUrl。</p>
 
-      <h2 data-i18n="quickstart.web.title">桌面 Web</h2>
+      <div class="resource-bar"><a href="/docs/manual/quickstart/#在应用里加载自己的影像" data-en="Integration example">完整接入示例</a>
+      <a href="/docs/api/" data-en="API reference">API 参考</a><a href="/showcase/transect/" data-en="Explore a terrain transect">案例 · 自选地形剖面</a></div>
+      <small>03 &nbsp; / &nbsp; TERRA V1</small>
+      <h2 data-en="Connect a terrain service">接入地形服务</h2>
       <p data-runtime-version>__TERRA_RUNTIME__</p>
       <p data-i18n="quickstart.web.intro">解压 Web 发行包，通过 HTTPS 或本机回环 HTTP 打开 example.html?sample=grid。下例改用同源地形服务，保留同包的 Worker 与 Wasm。</p>
       <pre><code>const sdk = window.TerraWebSdk

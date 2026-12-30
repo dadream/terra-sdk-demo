@@ -19,15 +19,46 @@ const sdk = 'https://github.com/dadream/terra-sdk-public'
 const builder = 'https://github.com/dadream/terra-builder'
 const brand = `<a class="brand" href="/"><svg width="33" height="30" viewBox="0 0 33 30" fill="none" aria-hidden="true"><path d="M1 21l15 8 16-8M1 15l15 8 16-8M1 9l15 8 16-8L16 1Z" stroke="currentColor" stroke-width="2"/></svg>Terra</a>`
 
+function navigation(page,online,terrainDemo) {
+  const path='/'+page
+  function item(url,zh,en,cls='nav-item') {
+    const current=path===url?' aria-current="page"':''
+    return `<a class="${cls}" href="${escape(url)}"${current}>${t(zh,en)}</a>`
+  }
+  function group(zh,en,links) {
+    const active=links.some(([url])=>path.startsWith(url))?' current':''
+    return `<details class="nav-group${active}" name="terra-nav">
+      <summary>${t(zh,en)}</summary>
+      <div>${links.map(args=>item(...args)).join('')}</div>
+    </details>`
+  }
+  const products=group('产品','Products',[
+    ['/products/','产品概览','Overview'],['/products/sdk/','Terra SDK','Terra SDK'],
+    ['/products/builder/','Terra Builder','Terra Builder'],['/products/server/','Terra Server','Terra Server']
+  ])
+  const demos=online?group('在线体验','Live demos',[
+    ['/demo/globe/','三维地球','Globe'],['/demo/planar/','平面地形','Planar terrain']
+  ]):item('/demo/globe/','网格地球','Grid globe')
+  const terrain=terrainDemo?group('地形生产','Build terrain',[
+    ['/demo/terrain/','选择区域','Select an area'],['/demo/terrain/#jobs','我的任务','My jobs']
+  ]):item('/docs/self-host/','本地构建','Self-host')
+  const developers=group('开发者','Developers',[
+    ['/docs/','文档与示例','Documentation'],['/docs/quickstart/','快速接入 SDK','SDK quick start'],
+    ['/docs/api/','API 参考','API reference'],['/docs/self-host/','构建与托管','Build and host'],
+    ['/skills/','智能体 Skills','Agent skills'],['/docs/#faq','常见问题','FAQ']
+  ])
+  return `<nav class="site-nav" aria-label="Terra">
+    <button type="button" class="nav-toggle" hidden aria-controls="nav-links" aria-expanded="false">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 4h16M2 10h16M2 16h16"/></svg>
+      ${t('菜单','Menu')}
+    </button>
+    <div id="nav-links">${products}${item('/showcase/','应用案例','Showcase',path.startsWith('/showcase/')?'nav-item current':'nav-item')}
+      ${demos}${item('/services/','数据集','Datasets')}${terrain}${developers}</div>
+    ${item('/downloads/','下载','Downloads','nav-download')}
+  </nav>`
+}
+
 function layout({suffix,info,terrainDemo},page,heading,main) {
-  const entries = [
-    ['/products/','产品','Products'], ['/showcase/','应用案例','Showcase'], ['/demo/globe/','地球','Globe'], ['/demo/planar/','平面','Planar'],
-    ['/services/','数据集','Datasets'], ['/docs/','文档','Docs'], ['/skills/','Skills','Skills'],
-    ...(terrainDemo ? [['/demo/terrain/','地形生产','Build terrain'],['/demo/terrain/#jobs','我的任务','My jobs']] : []),
-    ['/downloads/','下载','Downloads']
-  ]
-  const nav = entries.map(([url,zh,en])=>link(url,zh,en,'nav-item'+(url==='/downloads/'?' action':'')+
-    (('/'+page).startsWith(url)?' current':''))).join('')
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark"><meta name="referrer" content="same-origin">
@@ -36,7 +67,7 @@ function layout({suffix,info,terrainDemo},page,heading,main) {
 <title data-en="${escape(heading[1])} | Terra">${escape(heading[0])} | Terra</title>
 <link rel="stylesheet" href="/styles.css?rev=${suffix}"><link rel="stylesheet" href="/product.css?rev=${suffix}"></head>
 <body class="product" data-mode="${info.deployment}">
-<header class="site-header">${brand}<nav aria-label="Terra">${nav}</nav></header>
+<header class="site-header">${brand}${navigation(page,info.deployment==='production',terrainDemo)}</header>
 ${main}
 <footer>${brand}<div>${link('/docs/#compatibility','版本兼容','Compatibility')} ${link('/docs/#faq','常见问题','FAQ')} ${link('/license/','许可与数据','License & data')}</div>
 <div>${link(sdk,'GitHub ↗ SDK')} ${link(builder,'GitHub ↗ Builder')}</div></footer>

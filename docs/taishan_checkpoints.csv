@@ -1,0 +1,11 @@
+id,name,priority,purpose,batch_id,waypoint_id,time_iso8601,source_crs,longitude,latitude,accuracy_m,evidence_id,part_id,distance_m,offset_m,review_status,notes
+hongmen,红门,core,确认实际起步标志并与红门宫区分,,,,,,,,,,,,pending,
+zhongtianmen,中天门,core,记录步道经过位置,,,,,,,,,,,,pending,
+yunbuqiao,云步桥,check,检查步道走向,,,,,,,,,,,,pending,
+wudafusong,五大夫松,check,核对与云步桥的先后关系,,,,,,,,,,,,pending,
+kaishan,开山,core,十八盘下端并留向上取景参考,,,,,,,,,,,,pending,
+longmen,龙门,check,核实慢十八上端,,,,,,,,,,,,pending,
+shengxianfang,升仙坊,check,核实紧十八下端,,,,,,,,,,,,pending,
+nantianmen,南天门,core,十八盘上端并留回望取景参考,,,,,,,,,,,,pending,
+tianjie,天街,core,记录选定的步道代表点,,,,,,,,,,,,pending,
+yuhuangding,玉皇顶,core,分别确认步行终点与峰位,,,,,,,,,,,,pending,

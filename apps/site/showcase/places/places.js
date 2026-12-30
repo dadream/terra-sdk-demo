@@ -1,19 +1,17 @@
 (async () => {
   'use strict'
   const $ = id => document.getElementById(id)
-  const canvas = $('globe'), sdk = window.TerraWebSdk
+  const canvas = $('globe')
   const rev = new URL(document.currentScript.src).search
   const english = TerraSiteI18n.language === 'en'
   const tr = (zh,en) => english ? en : zh
   const lifetime = new AbortController()
   const {signal} = lifetime
-  let viewer, input, observer, pending, data, next, flight, selected
+  let viewer, pending, data, next, flight, selected
   let counties = false, visible = [], recent = []
   const events = {statechange:schedule,camerachange:schedule,cameramotion:schedule}
   const heights = new Map()
   const points = new Map(), pins = new Map()
-  const viewport = () => ({width:canvas.clientWidth, height:canvas.clientHeight,
-    devicePixelRatio:Math.min(devicePixelRatio,2)})
   const home = () => ({
     schema:'terra.view-state.v2',mode:'globe',
     target:{longitudeDegrees:116.6,latitudeDegrees:39.17},
@@ -31,51 +29,13 @@
     document.documentElement.dataset.scene = 'failed'
   }
   function destroy() {
-    lifetime.abort()
-    observer?.disconnect()
+    if (signal.aborted) return
     cancel()
-    input?.destroy()
-    if (viewer) {
-      for (const [event,listener] of Object.entries(events)) viewer.off(event,listener)
-      viewer.destroy()
-    }
+    if (viewer) for (const [event,listener] of Object.entries(events)) viewer.off(event,listener)
+    lifetime.abort()
   }
   window.addEventListener('pagehide',destroy,{once:true})
   window.addEventListener('pageshow',e=>{if (e.persisted) location.reload()})
-
-  // On HTTP LAN hosts keep the SDK origin loopback-only. Route every transport
-  // back through the same browser origin, including batched imagery requests.
-  async function createViewer() {
-    const dataset = document.body.dataset.glo90
-    const manifest = await fetch('/terra/v1/datasets/'+dataset+'/manifest',{signal}).then(r=>r.json())
-    TerraGlobe.checkManifest({dataset,patchDim:128,name:'glo90'},manifest)
-    const lan = location.protocol==='http:' && !['localhost','127.0.0.1','[::1]'].includes(location.hostname)
-    const origin = lan ? 'http://127.0.0.1' : location.origin
-    function local(value) {
-      if (!lan) return value
-      const url = new URL(value, location.href)
-      return url.origin===origin ? url.pathname+url.search : value
-    }
-    canvas.createImage = () => {
-      const image = new Image()
-      image.decoding = 'async'
-      if (lan) {
-        const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src')
-        Object.defineProperty(image,'src',{get:()=>src.get.call(image),set:v=>src.set.call(image,local(v))})
-      }
-      return image
-    }
-    const options = {
-      canvas, mode:'globe', manifest, serviceOrigin:origin, viewport:viewport(), initialView:home(),
-      wasmUrl:'/assets/terra_sdk.wasm', workerUrl:'/assets/terra_worker.js'+rev,
-      imagery:sdk.imagery.resolveImageryProfile('tianditu-img-c','','tianditu-img-c',origin),
-      request:o=>sdk.transport.browserRequest({...o,url:local(o.url)}),
-      fetchTextures:(url,init)=>fetch(local(url),init),
-      configureImageTransport:(transport,platform)=>TerraDemoImagery(transport,platform,origin,options),
-      attributionContainer:$('credit'), interaction:{inertiaEnabled:true}
-    }
-    return sdk.viewer.TerraViewer.create(options)
-  }
 
   function path(point) {
     return [data.province.name, ...(point.level===2?[points.get(point.pgb).name]:[]), point.name]
@@ -104,11 +64,13 @@
       ' The nearby '+neighbor.name+' marker is about '+distance(neighbor).toFixed(1)+' km away.')
   }
   function closeDetail() {
+    window.ShowcaseScene?.update({place:null})
     selected = null
     $('detail').hidden = true
     schedule()
   }
   function show(p, arrived=false) {
+    window.ShowcaseScene?.update({place:p.gb})
     cancel()
     toggleList(false)
     selected = p
@@ -184,7 +146,7 @@
   }
 
   function renderMap(view) {
-    const {width,height} = viewport(), focus = flight?.point || selected
+    const {width,height} = ShowcaseGlobe.viewport(canvas), focus = flight?.point || selected
     const range = view.rangeMeters
     counties = range < (counties ? 630000 : 520000)
     const candidates = PlaceIndex.candidates(data,view,width/height,counties)
@@ -278,11 +240,12 @@
     if (data.sourceCRS!=='EPSG:4490') throw Error('Unexpected place coordinates')
     for (const point of data.places) points.set(point.gb,point)
     recommend()
-    const ready = await createViewer()
-    if (signal.aborted) return ready.destroy()
-    viewer = ready
+    viewer = await ShowcaseGlobe.create({
+      canvas,initialView:home(),credit:$('credit'),signal,onStart:cancel,onResize:schedule
+    })
+    if (signal.aborted) return
     for (const [event,listener] of Object.entries(events)) viewer.on(event,listener)
-    input = sdk.viewer.bindInteraction(viewer,canvas,{onStart:cancel})
+    $('source').onclick = ()=>$('info').showModal()
     $('random').onclick = ()=>fly(next)
     $('fly').onclick = ()=>fly(selected)
     $('close').onclick = closeDetail
@@ -303,22 +266,15 @@
       schedule()
     }
     window.addEventListener('keydown',e=>{
-      if (e.key==='Escape') {cancel();closeDetail();toggleList(false)}
+      if (e.key==='Escape' && !$('info').open) {cancel();closeDetail();toggleList(false)}
     },{signal})
     document.addEventListener('visibilitychange',()=>{
       if (document.hidden) {cancel();viewer.pause()}
       else {viewer.resume();schedule()}
     },{signal})
-    let size = viewport()
-    observer = new ResizeObserver(()=>{
-      const now = viewport()
-      if (now.width===size.width && now.height===size.height && now.devicePixelRatio===size.devicePixelRatio) return
-      size = now
-      viewer.resize(size)
-      schedule()
-    })
-    observer.observe(canvas)
     if (document.hidden) viewer.pause()
+    const target=points.get(window.ShowcaseScene?.initial.get('place'))
+    if (target) fly(target)
     schedule()
   } catch (cause) {
     if (!signal.aborted) {

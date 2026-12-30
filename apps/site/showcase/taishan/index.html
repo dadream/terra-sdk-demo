@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="same-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'">
+  <title data-en="Mount Tai · Four ascents | Terra">登泰山 · 四条上山路线 | Terra</title>
+  <link rel="stylesheet" href="./taishan.css?rev=REVISION">
+  <link rel="stylesheet" href="/showcase/shared/panels.css?rev=REVISION">
+</head>
+<body data-glo90="TERRAIN">
+<main>
+  <section id="scene" aria-label="三维地形 / 3D terrain">
+    <canvas id="globe" aria-label="泰山三维地形 / Mount Tai in 3D"></canvas>
+    <div id="pins">
+      <svg id="stroke" aria-hidden="true"><path id="track"/><path id="highlight"/></svg>
+      <i id="cursor" hidden></i>
+    </div>
+    <header>
+      <a href="/showcase/collections/hiking/"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span data-en="Hiking trails">徒步路线</span></a>
+      <div class="title"><h1 data-en="Mount Tai">登泰山</h1><span class="seal" aria-hidden="true">東嶽</span>
+        <span class="roman" aria-hidden="true" data-en="登泰山">MOUNT TAI</span>
+      </div>
+    </header>
+    <div id="routes" class="glass" role="group" aria-label="选择路线 / Choose a trail"></div>
+    <nav>
+      <a id="panorama" class="glass" href="https://tsgw.taian.gov.cn/picture/0/92634d383ad0477bbb2cf0a7ead9fd07.jpg" target="_blank" rel="noopener" aria-label="在新标签中打开景区官网全景图 / Open official visitor map">
+        <svg viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15M15 6v15"/></svg><span data-en="Visitor map ↗">景区全景图 ↗</span>
+      </a>
+      <button id="home" class="glass"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg><span data-en="Overview">全程</span></button>
+      <button id="play" class="glass" disabled><svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8Z"/></svg><span data-en="Play">播放</span></button>
+      <button id="help" class="glass" aria-label="如何实现 / How it works"><svg viewBox="0 0 24 24"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></svg><span data-en="How it works">如何实现</span></button>
+    </nav>
+    <button id="toggle" class="glass" aria-controls="panel" aria-expanded="false" data-en="Stops">沿途站点</button>
+    <button id="directory" class="glass" aria-haspopup="dialog" aria-controls="atlas" hidden>
+      <svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+      <span data-en="Sights">景点</span><b id="count"></b>
+    </button>
+    <aside id="panel">
+      <button id="close" aria-label="收起 / Collapse">×</button>
+      <div class="route-heading">
+        <svg id="summit" viewBox="0 0 180 84" aria-hidden="true">
+          <g id="summit-art">
+          <defs>
+            <linearGradient id="mist"><stop stop-color="#1b3935"/><stop offset="1" stop-color="#1b3935" stop-opacity="0"/></linearGradient>
+            <path id="pine" d="M0 0V-15m0-1-3 6 2-1-4 6 4-2-5 6 6-2 6 2-5-6 4 2-4-6 2 1Z"/>
+          </defs>
+          <circle cx="116" cy="26" r="15" fill="#ffb66b"/>
+          <path fill="#698779" d="M0 68 24 51 39 53 61 38 68 39 81 28 87 30 103 19 123 39 136 39 150 29 165 34 180 22V84H0Z"/>
+          <path fill="#487367" d="m0 76 43-12 21-14 8 1 14-12 15 6 7-1 19 14 24-14 7 1 22-19v58H0Z"/>
+          <path fill="#285347" d="M30 84 57 70 72 69 94 56 100 56 112 48 142 47 152 56 170 45 180 45V84Z"/>
+          <path fill="#143b34" d="M31 84 72 74 90 76 132 62 146 65 169 53 180 51V84Z"/>
+          <g fill="#0d2e2a" stroke="#0d2e2a" stroke-width=".7">
+            <use href="#pine" x="101" y="58"/><use href="#pine" x="91" y="62"/><use href="#pine" x="151" y="54"/>
+            <use href="#pine" x="161" y="55"/><use href="#pine" x="176" y="49"/>
+          </g>
+          <path d="m127 52-9 8 7 2-22 12 16-3 11-9-6-1 6-9" fill="#ecd7a2"/>
+          <path fill="#c95837" d="M111 42h32v11h-12v-5a4 4 0 0 0-8 0v5h-12Z"/>
+          <path d="M110 43h34M110 40h34" stroke="#ffe5ac" stroke-width="1.5"/>
+          <path fill="#283e34" d="M114 31h26v9h-26Z"/>
+          <path d="M116 32v8m5-8v8m12-8v8m5-8v8" stroke="#ff9d5a" stroke-width="2"/>
+          <path fill="#1f4134" d="M107 27q7 3 13-5h14q6 8 13 5l-5 5h-30ZM106 36q6 4 11 0h20q6 4 11 0l-5 5h-32Z"/>
+          <path d="M108 28q17 3 38 0m-30-8q11 2 22 0" fill="none" stroke="#efb873" stroke-width="1.4"/>
+          <path d="M0 0h88v84H0Z" fill="url(#mist)"/>
+          </g>
+        </svg>
+        <h2 id="route-title"></h2>
+        <span id="trail-name"></span>
+      </div>
+      <div class="summary">
+        <div><small data-en="Distance">总里程</small><b id="distance"></b></div>
+        <div><small data-en="Elevation gain">累计爬升</small><b id="gain"></b></div>
+      </div>
+      <p id="intro"></p>
+      <div id="detail" hidden aria-live="polite"></div>
+      <div id="stops" role="group" aria-label="沿途站点 / Stops"></div>
+    </aside>
+    <article id="tour" aria-label="沿途景点 / Sights along the trail" hidden></article>
+    <template id="sight-card">
+      <div class="story">
+        <div class="story-head">
+          <svg viewBox="0 0 180 84" aria-hidden="true"><use href="#summit-art"/></svg>
+          <small></small>
+          <h2></h2>
+        </div>
+        <p class="story-copy"></p>
+      </div>
+    </template>
+    <div id="tools" class="glass" hidden>
+      <button id="north" aria-label="正北 / North up"><svg viewBox="0 0 28 28"><path fill="currentColor" stroke="none" d="M14 2 7 15l7-3 7 3Z"/><path fill="#ffffff70" stroke="none" d="M14 26 7 15l7-3 7 3Z"/></svg></button>
+      <button id="in" aria-label="放大 / Zoom in">+</button>
+      <button id="out" aria-label="缩小 / Zoom out">−</button>
+      <button id="tilt">3D</button>
+    </div>
+    <div id="status" role="status" data-en="Loading trail…">正在加载路线…</div>
+    <div id="notice" class="glass" hidden>
+      <span role="status" data-en="Some imagery is unavailable">部分影像暂未加载</span>
+      <button id="retry" data-en="Retry">重试</button>
+    </div>
+    <div id="choices" class="glass" hidden></div>
+    <footer>
+      <span id="scale" hidden></span>
+      <span id="credit"></span><a href="https://tubudili.com/zh/trails/" target="_blank" rel="noopener" data-en="GPX · Tubu Dili ↗">轨迹 · 徒步地理 ↗</a>
+      <span id="layers">GLO-90 + Bing Aerial · EPSG:3857</span>
+    </footer>
+  </section>
+  <section id="profile" aria-label="高程剖面 / Elevation profile">
+    <div class="bar">
+      <h2>
+        <svg class="ridge" viewBox="0 0 48 30" aria-hidden="true">
+          <circle cx="32" cy="10" r="7" fill="#ffb66b"/>
+          <path fill="#93b5a4" d="M1 26 10 16 13 18 22 5 25 8 31 18 37 13 47 26Z"/>
+          <path fill="#508677" d="M0 26 6 21 10 22 17 15 22 17 24 14 31 22 37 19 42 23 48 26Z"/>
+          <path fill="#31574c" d="M6 26 18 22 25 24 35 21 46 26Z"/>
+        </svg>
+        <span data-en="Elevation">沿线高程</span><small>GPX · m</small>
+      </h2>
+      <output id="readout"></output>
+      <button id="bends" disabled data-en="Eighteen Bends">看十八盘</button>
+      <button id="source" aria-label="路线与数据说明 / Trail data"><span data-en="Trail data">路线与数据说明</span><i aria-hidden="true">i</i></button>
+    </div>
+    <div id="scenic" role="group" aria-label="沿线景点 / Trail sights" hidden>
+      <button id="along" aria-haspopup="dialog" aria-controls="atlas"></button>
+      <div id="clusters"></div>
+    </div>
+    <div id="chart">
+      <svg id="plot" role="img" aria-label="沿线高程与里程 / Elevation along the trail"></svg>
+      <svg class="foothills" viewBox="0 0 420 55" preserveAspectRatio="none" aria-hidden="true">
+        <path fill="#6e977e" d="M0 55 43 50 89 45 127 34 142 36 163 29 194 36 232 25 247 28 276 15 307 21 333 7 359 16 369 12 420 28V55Z"/>
+        <path fill="#436f5c" d="M64 55 96 50 139 47 183 37 199 35 211 37 244 29 273 31 292 37 340 27 360 28 394 12 420 8V55Z"/>
+        <path fill="#254e41" d="M161 55 201 51 247 45 282 46 345 36 368 37 420 25V55Z"/>
+        <g fill="#254e41" stroke="#254e41">
+          <use href="#pine" transform="translate(294 46) scale(.6)"/>
+          <use href="#pine" transform="translate(303 45) scale(.86)"/>
+          <use href="#pine" transform="translate(312 44) scale(.55)"/>
+          <use href="#pine" transform="translate(367 39) scale(.88)"/>
+          <use href="#pine" transform="translate(379 36) scale(1.2)"/>
+          <use href="#pine" transform="translate(392 33) scale(.66)"/>
+          <use href="#pine" transform="translate(408 31) scale(1.45)"/>
+        </g>
+      </svg>
+      <div id="markers"></div><i id="line" hidden></i>
+    </div>
+  </section>
+</main>
+<dialog id="atlas" class="glass" aria-labelledby="atlas-title">
+  <form method="dialog"><button aria-label="关闭 / Close">×</button></form>
+  <h2 id="atlas-title" data-en="Sights on Mount Tai">泰山景点</h2>
+  <div class="filters">
+    <input type="search" id="find" aria-label="搜索景点 / Find a sight" autofocus>
+    <select id="zone" aria-label="浏览分区 / Browse area"><option value="" data-en="All areas">全部区域</option></select>
+  </div>
+  <div class="directory-options">
+    <button id="all-sights" hidden data-en="All sights">全部景点</button>
+    <label><input id="show-sights" type="checkbox" checked><span data-en="Show map labels">显示景点标注</span></label>
+    <output id="matches"></output>
+  </div>
+  <div id="sights"></div>
+  <small id="catalog-note" data-en="Tianditu · Approximate straight-line distance to this trail">天地图地名 · 到所选路线的直线距离估算</small>
+</dialog>
+<dialog id="info" class="glass" aria-labelledby="heading">
+  <form method="dialog"><button aria-label="关闭 / Close">×</button></form>
+  <h2 id="heading"></h2>
+  <!-- sdk:taishan -->
+  <div id="methods" hidden>
+    <p data-en="The globe, profile and list share one distance along the track. Hover to preview, click to lock. The camera follows the display line, whose vertices retain their original distance.">地图、剖面和站点共用一条累计里程轴。悬停预览，点击锁定。相机沿显示折线移动，每个顶点保留原始轨迹里程。</p>
+    <p data-en="project positions the labels and path. After the camera stops, pickGround checks visibility in small steps. Clicks use both screen and ground distance. camera.playRoute drives playback.">用 project 定位站点和路线。镜头停稳后用 pickGround 分帧抽查山体遮挡，点击时同时核对屏幕与地面距离。camera.playRoute 驱动沿线回放。</p>
+  </div>
+  <div id="sources" hidden>
+    <p data-en="Diamonds mark sights within 100 m of the trail at the nearest GPX position and elevation. Choose a name to read about a sight or + to browse the group in trail order.">剖面用菱形标记距所选路线直线距离不超过 100 米的景点，横纵坐标取最近的轨迹里程与 GPX 高程。点击名称查看介绍，点击加号按里程浏览同段景点。</p>
+    <p data-en="Sights retain their original Tianditu coordinates. The two matching gates are about 4 m from the estimated trail markers. They do not support a shift across the mountain. Heights are GLO-90 estimates. A nearby trail point does not imply access.">景点保留天地图原坐标。中天门、南天门距离推断站点各约 4 米，两个参考点不足以支持全山平移。景点高程取自 GLO-90 地形，按直线找出的路线最近点不代表有路相通。</p>
+    <p data-en="All four GPX routes are from Tubu Dili. Only the endpoints were marked in the files. Intermediate stops and the Eighteen Bends are approximate. Playback follows distance without original timestamps.">四条路线均来自徒步地理。原文件只标出起终点，沿途站点和十八盘范围为近似定位。轨迹点没有时间记录，回放按里程推进。</p>
+    <p data-en="The globe shows GLO-90 terrain. Elevations on the chart come from GPX points and can differ from the rendered terrain. The East Imperial Trail has some widely spaced points, up to about 260 m apart.">地球采用 GLO-90 地形。剖面使用 GPX 点高程，可能与画面地形有差异。东御道部分点较稀疏，最大间距约 260 米。</p>
+    <p data-en="Distance is horizontal. Total gain sums positive changes on the GPX profile. Net rise uses only the two endpoints. Sample spacing does not describe height accuracy.">里程按水平距离累计。累计爬升取 GPX 曲线上所有正高差之和，净高差只比较首尾。采样间距不能代表垂直精度。</p>
+    <p data-en="The Eighteen Bends span the trail marker to South Heavenly Gate on the Red Gate and East Imperial tracks. On the other two tracks, the featured kilometre has the greatest net rise.">红门线和东御道线以十八盘起点碑附近至南天门为示意区间。天外村和桃花峪线显示全程净高差最大的连续一公里。</p>
+    <div class="links">
+      <a href="https://tsgw.taian.gov.cn/picture/0/92634d383ad0477bbb2cf0a7ead9fd07.jpg" target="_blank" rel="noopener" data-en="Official visitor map · JPG 4.3 MB ↗">泰山景区全景图 · 官网原图 4.3 MB ↗</a>
+      <a href="http://lbs.tianditu.gov.cn/server/search2.html" target="_blank" rel="noopener" data-en="Sights · Tianditu Search V2 ↗">景点 · 天地图地名搜索 V2 ↗</a>
+      <a href="https://tubudili.com/zh/trails/" target="_blank" rel="noopener" data-en="GPX · Tubu Dili ↗">轨迹 · 徒步地理 ↗</a>
+      <a href="https://tubudili.com/zh/taishan-hongmen-yuhuangding/" target="_blank" rel="noopener" data-en="Red Gate route ↗">红门线介绍 ↗</a>
+      <a href="https://tsgw.taian.gov.cn/art/2021/5/26/art_363479_10320188.html" target="_blank" rel="noopener" data-en="Mount Tai Scenic Area · Red Gate ↗">泰山景区 · 红门 ↗</a>
+      <a href="https://tsgw.taian.gov.cn/art/2024/10/5/art_363479_10320192.html" target="_blank" rel="noopener" data-en="East Imperial Trail ↗">东御道 ↗</a>
+      <a href="https://tsgw.taian.gov.cn/art/2026/1/21/art_363479_10320191.html" target="_blank" rel="noopener" data-en="Tianwaicun ↗">天外村 ↗</a>
+      <a href="https://tsgw.taian.gov.cn/art/2021/5/26/art_363479_10320186.html" target="_blank" rel="noopener" data-en="Taohuayu ↗">桃花峪 ↗</a>
+      <a href="https://tsgw.taian.gov.cn/art/2026/3/23/art_363608_10320978.html" target="_blank" rel="noopener" data-en="Summit temple ↗">玉皇庙 ↗</a>
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" data-en="Landmark references · © OpenStreetMap contributors ↗">地标参考 · © OpenStreetMap 贡献者 ↗</a>
+    </div>
+    <p data-en="For exploration only. Do not use for navigation.">仅供浏览和讲解，请勿用于出行导航。</p>
+  </div>
+</dialog>
+<script src="/site.js?rev=REVISION"></script>
+<script src="/product.js?rev=REVISION"></script>
+<script src="/showcase/shared/scenes.js?rev=REVISION"></script>
+<script src="/assets/terra_browser_bundle.js?rev=REVISION"></script>
+<script src="/demo/imagery_stream.js?rev=REVISION"></script>
+<script src="/demo/globe.js?rev=REVISION"></script>
+<script src="/demo/viewer_status.js?rev=REVISION"></script>
+<script src="../shared/globe.js?rev=REVISION"></script>
+<script src="./route.js?rev=REVISION"></script>
+<script src="./trails.js?rev=REVISION"></script>
+<script src="./landmarks.js?rev=REVISION"></script>
+<script src="./profile.js?rev=REVISION"></script>
+<script src="./stroke.js?rev=REVISION"></script>
+<script src="./imagery.js?rev=REVISION"></script>
+<script src="./taishan.js?rev=REVISION"></script>
+</body></html>

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="same-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'">
+  <title data-en="Western Sichuan drive | Terra">川西自驾路书 | Terra</title>
+  <link rel="stylesheet" href="/showcase/shared/road.css?rev=REVISION">
+  <link rel="stylesheet" href="/showcase/shared/panels.css?rev=REVISION">
+</head>
+<body data-glo90="TERRAIN" data-case="sichuan-drive">
+<main>
+  <section id="scene" aria-label="三维地形 / Terrain">
+    <canvas id="globe" tabindex="0" aria-label="川西 / Western Sichuan"></canvas>
+    <div id="overlay">
+      <svg width="100%" height="100%" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+        <path id="outline"/><path id="track"/><path id="highlight"/>
+      </svg>
+      <div id="cursor" hidden></div>
+    </div>
+    <header>
+      <div class="brand">
+        <a href="/showcase/"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span data-en="Showcase">应用案例</span></a>
+        <h1 data-en="Western Sichuan drive">川西自驾路书</h1>
+        <small data-en="SICHUAN · GARZÊ">四川 · 甘孜藏族自治州</small>
+      </div>
+      <nav aria-label="行程 / Legs">
+        <button id="overview" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M2 19 10 5l8 14ZM14 12l3-5 6 12h-5M8 10l3 2 2-2"/></svg><span data-en="Overview">全程</span></button>
+        <button data-leg="0"><i>01</i><span data-en="Kangding – Xinduqiao">康定 → 新都桥</span></button>
+        <button data-leg="1"><i>02</i><span data-en="Xinduqiao – Yajiang">新都桥 → 雅江</span></button>
+      </nav>
+      <div class="actions">
+        <button id="guide" aria-controls="panel" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1m-1 6h1m-1 6h1"/></svg><span data-en="Stops">路书</span></button>
+        <button id="source" aria-haspopup="dialog" aria-label="数据说明 / Sources"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M11 11h1v6m-1 0h2m-1-10v.5"/></svg><span data-en="Sources">数据说明</span></button>
+      </div>
+    </header>
+    <aside id="panel">
+      <button id="close" aria-label="收起 / Close">×</button>
+      <div id="eyebrow" data-en="PLANNED DRIVE">西行 · 规划路线</div>
+      <h2 id="chapter"></h2>
+      <p id="summary"></p>
+
+      <div class="metrics"><div><small data-en="Planned">规划里程</small><strong id="distance"></strong></div>
+        <div><small data-en="Terrain high">最高采样点</small><strong id="high"></strong></div></div>
+      <h3><span data-en="Waypoints">沿途地标</span><small data-en="km from start">距起点 km</small></h3>
+      <div id="stops"></div>
+    </aside>
+    <div id="tools" hidden>
+      <button id="north" aria-label="正北朝上 / North up"><svg viewBox="0 0 32 32"><path d="m16 2 7 15-7-2-7 2Z" fill="var(--red)"/><path d="m16 30 7-13-7-2-7 2Z" fill="var(--mint)"/></svg></button>
+      <button id="plus" aria-label="放大 / Zoom in">+</button>
+      <button id="minus" aria-label="缩小 / Zoom out">−</button>
+      <button id="tilt" aria-label="俯视与斜视 / Toggle tilt">2D</button>
+      <button id="reset" aria-label="复位 / Reset"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
+    </div>
+    <div id="status" role="status" data-en="Loading terrain…">正在加载三维地形…</div>
+    <div id="quality" role="status" hidden><span data-en="Some imagery is unavailable">部分影像未加载</span><button id="retry" data-en="Retry">重试</button></div>
+    <footer><span data-en="Planned route · Terrain estimates">规划线路 · 地形高程估算</span>
+      <span id="credit"></span><span data-en="Route &amp; places · Tianditu">路线与地名 · 天地图</span>
+    </footer>
+  </section>
+  <section id="profile">
+    <div class="bar">
+      <svg viewBox="0 0 42 27" aria-hidden="true"><circle cx="30" cy="9" r="6" fill="var(--gold)"/><path fill="#40786a" d="M1 25 13 4l8 13 3-5 8 9 9 4Z"/><path d="M2 24 13 5l6 10 3-1 5 5 13 4" stroke="var(--mint)" fill="none" stroke-width="2"/></svg>
+      <h2 data-en="Terrain profile">地形剖面</h2>
+      <output id="readout"></output>
+      <small id="hint" data-en="Click a point to start here">点击剖面，从该处出发</small>
+
+      <button id="play" disabled data-state="play"><svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8Z"/></svg><span data-en="Play">播放</span></button>
+    </div>
+    <div id="chart" role="slider" tabindex="0" aria-orientation="horizontal" aria-label="里程，方向键浏览，回车定位 / Distance, arrows to explore, Enter to locate">
+      <svg id="plot" width="100%" height="100%" aria-hidden="true"></svg>
+      <div id="line" hidden></div>
+    </div>
+  </section>
+</main>
+<dialog id="info" aria-labelledby="info-title">
+  <form method="dialog"><button aria-label="关闭 / Close">×</button></form>
+  <h2 id="info-title" data-en="Sources &amp; methods">数据与方法</h2>
+  <!-- sdk:sichuan-drive -->
+
+  <p data-en="Two Tianditu driving plans meet at Xinduqiao. The pass is a reference point. Playback is a simulation with a compressed clock. It does not show recorded driving, travel times or verified stops.">两段天地图驾车规划线在新都桥镇衔接，折多山口是邻近地标。回放为模拟镜头，不代表实际车速、行程日期或停车位置。</p>
+  <p id="sampling"></p>
+  <p data-en="Terrain heights can differ from the roadway at tunnels, bridges and bends. The chart measures distance along the polyline. Tianditu's reported distance may differ.">桥梁、隧道和弯道处的地形高程可能与真实路面有较大偏差。图表里程沿规划折线累计，可能与接口报告里程不同。地标标注对应其在折线上的最近位置。</p>
+  <p data-en="Route and places · Tianditu · CGCS2000">路线与地名 · 天地图 · CGCS2000</p>
+  <p class="meta">GLO-90 + Bing Aerial · EPSG:3857</p>
+</dialog>
+<script src="/site.js?rev=REVISION"></script>
+<script src="/product.js?rev=REVISION"></script>
+<script src="/showcase/shared/scenes.js?rev=REVISION"></script>
+<script src="/assets/terra_browser_bundle.js?rev=REVISION"></script>
+<script src="/demo/imagery_stream.js?rev=REVISION"></script>
+<script src="/demo/globe.js?rev=REVISION"></script>
+<script src="/showcase/shared/globe.js?rev=REVISION"></script>
+<script src="../taishan/stroke.js?rev=REVISION"></script>
+<script src="../taishan/trails.js?rev=REVISION"></script>
+<script src="/showcase/shared/road-model.js?rev=REVISION"></script>
+<script src="/showcase/shared/road-map.js?rev=REVISION"></script>
+<script src="/showcase/shared/road.js?rev=REVISION"></script>
+</body>
+</html>

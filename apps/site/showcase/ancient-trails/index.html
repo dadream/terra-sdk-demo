@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="same-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'">
+  <title data-en="Ancient trails · Huihang Trail | Terra">中国古道 · 徽杭古道 | Terra</title>
+  <link rel="stylesheet" href="./huihang.css?rev=REVISION">
+  <link rel="stylesheet" href="/showcase/shared/panels.css?rev=REVISION">
+</head>
+<body data-glo90="TERRAIN">
+<main>
+  <section id="scene" aria-label="三维地形 / Terrain">
+    <canvas id="globe" tabindex="0" aria-label="徽杭古道三维路线 / Huihang Trail in 3D"></canvas>
+    <div id="overlay"></div>
+    <header>
+      <div class="brand">
+        <a href="/showcase/collections/hiking/"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span data-en="Hiking trails">徒步路线</span></a>
+        <h1><span data-en="Huihang Trail">徽杭古道</span><b aria-hidden="true">皖浙</b></h1>
+        <small data-en="ANHUI · ZHEJIANG">HUIHANG TRAIL</small>
+      </div>
+      <nav aria-label="路线分段 / Chapters">
+        <button data-section="all" aria-pressed="true"><span data-en="Overview">全程</span><small></small></button>
+        <button data-section="valley"><span data-en="Valley">入山</span><small></small></button>
+        <button data-section="turn"><span data-en="Turn">折返</span><small></small></button>
+        <button data-section="climb"><span data-en="Ascent">翻岭</span><small></small></button>
+        <button data-section="descent"><span data-en="Descent">东下</span><small></small></button>
+      </nav>
+      <div class="actions">
+        <button id="toggle-guide" aria-controls="story" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Zm6-2v16m6-14v16"/></svg><span data-en="Guide">导览</span></button>
+        <button id="toggle-places" aria-controls="localities" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M19 10c0 5-7 12-7 12s-7-7-7-12a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><span data-en="Places">地名</span><small id="count"></small></button>
+        <button id="help" aria-label="如何实现 / How it works"><svg viewBox="0 0 24 24"><path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></svg><span data-en="How it works">如何实现</span></button>
+      </div>
+    </header>
+    <aside id="panel">
+      <svg class="village" viewBox="0 0 320 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="mist" x2="0" y2="1">
+            <stop stop-color="#1c3b38"/><stop offset=".8" stop-color="#9e8c65"/>
+          </linearGradient>
+          <g id="house">
+            <path d="M1 33V9L13 2l11 7v24Z" fill="#e6ce99"/>
+            <path d="M24 9h19v24H24" fill="#a89a73"/>
+            <path d="M13 2h21l11 7-20 2Z" fill="#0c2b29"/>
+            <path d="M0 11h5V6h5V2h6v4h5v5h4" fill="#e6ce99" stroke="#153732" stroke-width="2"/>
+            <path d="M11 33V22h5v11M6 14h4v4H6m10-4h4v4h-4m13-4h4v4h-4m7-4h4v4h-4" fill="#28483c"/>
+          </g>
+          <g id="tree" fill="#0c302b"><path d="M-1 0h2L0-26Z"/><path d="m0-37-4 17 2-1-4 11 5-2 1-8 2 9 4 1-4-11 2 1Z"/></g>
+        </defs>
+        <path fill="url(#mist)" d="M0 0h320v90H0z"/>
+        <circle cx="218" cy="25" r="14" fill="#ffb66b"/>
+        <path fill="#64847a" d="M0 54 42 20l9 4L75 8l42 18 10-3 32 16 21-6 16 5 51-19 16 4 28-14 29 10v46H0Z"/>
+        <path fill="#407064" d="m0 19 24 10 14-3 60 21 24-8 15 1 27-13 62 25 94-26v45H0Z"/>
+        <path fill="#28554b" d="M0 42 30 32l22 8 6-3 45 22 89-6 39-14 14 4 34-20 9 2 32-12v60H0Z"/>
+        <path fill="#49786d" d="M0 77Q177 51 320 73v17H0Z"/>
+        <use href="#tree" transform="translate(19 79) scale(1.5)"/><use href="#tree" x="115" y="70"/>
+        <use href="#tree" transform="translate(256 70) scale(1.4)"/><use href="#tree" x="244" y="70"/>
+        <use href="#house" transform="translate(84 44) scale(.84)"/><use href="#house" transform="translate(120 54) scale(.55)"/>
+        <use href="#house" transform="translate(46 32) scale(1.23)"/><use href="#house" x="22" y="44"/>
+        <use href="#house" transform="translate(210 48) scale(.78)"/><use href="#house" x="264" y="39"/>
+        <path d="M103 76Q169 31 232 76l-38 2a26 19 0 0 0-52 0Z" fill="#958763"/>
+        <path d="M103 73Q169 28 232 73M141 77a27 20 0 0 1 54 0" fill="none" stroke="#153931" stroke-width="2"/>
+        <path fill="#10362e" d="m0 57 26 14 13-3 22 8 20-5 59 6-68 6H0Zm320-20-10 25-11-3-26 10-17-4-59 12 123 6Z"/>
+        <path fill="var(--surface)" d="m0 77 109 5 43-3 40 3 128-7v15H0Z"/>
+        <path d="m128 76 27 1m31 2 38-1m-92 6h40" stroke="#d7bb80" opacity=".6"/>
+        <path d="m116 13 4 2 4-3m6 8 3 1 3-3m49 1 4 2 3-3" fill="none" stroke="#b1c9b0"/>
+      </svg>
+      <button id="close" aria-label="收起 / Close">×</button>
+      <article id="story">
+        <div aria-live="polite">
+          <div id="kicker"></div>
+          <h2 id="chapter"></h2>
+          <dl><div><dt data-en="Distance">里程</dt><dd id="length"></dd></div>
+            <div><dt data-en="Net change">净高差</dt><dd id="rise"></dd></div>
+            <div><dt data-en="High point">最高点</dt><dd id="high"></dd></div></dl>
+          <p id="text"></p>
+        </div>
+        <div class="row"><h3 data-en="Trail landmarks">沿途地标</h3><small data-en="Nearest km">最近里程 · km</small></div>
+        <div id="stops"></div>
+      </article>
+      <section id="localities" hidden>
+        <h2 data-en="Nearby places">周边地名</h2>
+        <div class="filters">
+          <label><span data-en="Box margin">外扩范围</span>
+            <select id="radius"><option value="0" data-en="GPX box">原框</option>
+              <option value="1">+1 km</option><option value="2" selected>+2 km</option><option value="3">+3 km</option>
+            </select>
+          </label>
+          <label><span data-en="Locate a place">定位地名</span><select id="places"></select></label>
+        </div>
+        <div id="place" aria-live="polite">
+          <strong id="place-name"></strong><span id="kind"></span>
+          <p id="note"></p><p id="details"></p>
+          <button id="nearest" hidden data-en="View nearest point →">查看轨迹最近点 →</button>
+        </div>
+        <button id="back-guide" data-en="← Trail guide">← 返回路线导览</button>
+      </section>
+    </aside>
+    <div id="quality" hidden role="status">
+      <span data-en="Some imagery is unavailable">部分影像未加载</span>
+      <button id="retry-images" data-en="Retry">重试</button>
+    </div>
+    <div id="status" role="status"><span data-en="Loading trail…">正在加载古道…</span></div>
+    <div id="tools" hidden>
+      <button id="north" aria-label="正北向上 / North up"><svg viewBox="0 0 32 32"><path d="m16 2 7 15-7-2-7 2Z" fill="var(--red)"/><path d="m16 30 7-13-7-2-7 2Z" fill="var(--mint)"/></svg></button>
+      <button id="plus" aria-label="放大 / Zoom in">+</button>
+      <button id="minus" aria-label="缩小 / Zoom out">−</button>
+      <button id="tilt" aria-label="俯视与斜视 / Toggle tilt">2D</button>
+    </div>
+    <footer><span id="credit"></span><a href="http://lbs.tianditu.gov.cn/server/search2.html" target="_blank" rel="noopener" data-en="Places · Tianditu ↗">地名 · 天地图 ↗</a></footer>
+  </section>
+  <section id="profile" aria-label="高程剖面 / Elevation profile">
+    <div class="bar">
+      <svg class="ridge" viewBox="0 0 48 32" aria-hidden="true">
+        <circle cx="33" cy="10" r="7" fill="#ffb66b"/>
+        <path fill="#568375" d="M1 27 14 9l15 11 9-5 9 12Z"/>
+        <path fill="var(--mint)" d="m0 27 8-12 5 6L24 7l18 20Z"/>
+        <path d="m10 27 8-6 4 1 4-6 9 11Z" fill="var(--surface)"/>
+      </svg>
+      <h2 data-en="Elevation">沿线高程</h2><small>GPX · m</small>
+      <output id="readout"></output>
+      <span id="hint" data-en="Hover to preview · Click to locate">悬停预览，点击定位</span>
+      <button id="focus-turn" data-en="View bend ↗">看折返 ↗</button>
+      <button id="source" aria-label="路线与数据说明 / Sources"><i aria-hidden="true">i</i><span data-en="Sources">路线与数据说明</span></button>
+    </div>
+    <div id="chart">
+      <svg id="plot" role="img" aria-label="沿线 GPX 高程 / GPX elevation along the route"></svg>
+      <div id="markers"></div><i id="line" hidden></i>
+    </div>
+  </section>
+</main>
+<dialog id="info" aria-labelledby="heading">
+  <form method="dialog"><button aria-label="关闭 / Close">×</button></form>
+  <h2 id="heading"></h2>
+  <!-- sdk:ancient-trails -->
+  <div id="methods">
+    <p data-en="Display the GPX track on the GLO-90 globe with Bing Aerial imagery. Project the visible trail and labels, then check for occlusion with pickGround one sample per frame after the camera settles.">使用 GLO-90 地形与 Bing 航拍影像。用 project 投影轨迹与地名，相机停稳后用 pickGround 分帧抽查山体遮挡，每帧最多一次。</p>
+    <p data-en="Each place keeps its source coordinate. The nearest position on the GPX line links the profile to that place. Chapter frames fit the chosen track segment.">地名使用原坐标。剖面按里程插值，定位到离地名最近的路段。切换章节时，根据选中路段的范围调整三维视角。</p>
+  </div>
+  <div id="sources">
+    <p data-en="The modern GPX track runs 15.57 km. County tourism material describes a 25 km route. The protected section is about 15 km from Yankou Pavilion to Yonglai. Each has distinct endpoints.">本页展示 15.57 公里的现代徒步轨迹。绩溪县景区介绍的古道长约 25 公里，文保资料所述岩口亭至永来村段约 15 公里，三者起止范围不同。</p>
+    <p data-en="The profile uses GPX heights and horizontal WGS84 distances. Some points are up to 154 m apart. The highest recorded point has no confirmed pass name.">剖面按 WGS84 椭球累计水平距离，使用 GPX 记录高程。相邻点最远约 154 米。最高点是轨迹记录值，尚未核实其与南天凹的对应关系。</p>
+    <p data-en="Tianditu place names were filtered by the track bounding box with a margin on all sides. Offsets are straight-line distances to the nearest GPX segment. Labels are references only.">天地图地名按轨迹外包框向四边外扩筛选。距线为地名到最近轨迹线段的水平距离，地名点仅供参考，不能据此判定古道经过村内。</p>
+    <p>GLO-90 + Bing Aerial · EPSG:3857　/　GPX · WGS84</p>
+    <div class="links">
+      <a href="https://tubudili.com/zh/huihang-trail/" target="_blank" rel="noopener" data-en="Tubu Dili ↗">徒步地理 ↗</a>
+      <a href="https://www.cnjx.gov.cn/Content/show/1121214.html" target="_blank" rel="noopener" data-en="Jixi tourism ↗">绩溪景区介绍 ↗</a>
+      <a href="https://www.cnjx.gov.cn/OpennessContent/show/2726792.html" target="_blank" rel="noopener" data-en="Heritage record ↗">文保资料 ↗</a>
+      <a href="https://qlf.lanews.com.cn/contenet/2012-05/10/content_5012877.htm" target="_blank" rel="noopener" data-en="Zhechuan village ↗">浙川村概况 ↗</a>
+      <a href="http://lbs.tianditu.gov.cn/server/search2.html" target="_blank" rel="noopener" data-en="Tianditu place search ↗">天地图地名搜索 ↗</a>
+    </div>
+    <p data-en="For terrain exploration only. Do not use for navigation.">仅供地形浏览与讲解，请勿用于出行导航。</p>
+  </div>
+</dialog>
+<script src="/site.js?rev=REVISION"></script>
+<script src="/product.js?rev=REVISION"></script>
+<script src="/showcase/shared/scenes.js?rev=REVISION"></script>
+<script src="/assets/terra_browser_bundle.js?rev=REVISION"></script>
+<script src="/demo/imagery_stream.js?rev=REVISION"></script>
+<script src="/demo/globe.js?rev=REVISION"></script>
+<script src="../shared/globe.js?rev=REVISION"></script>
+<script src="../taishan/profile.js?rev=REVISION"></script>
+<script src="../taishan/stroke.js?rev=REVISION"></script>
+<script src="./model.js?rev=REVISION"></script>
+<script src="./map.js?rev=REVISION"></script>
+<script src="./huihang.js?rev=REVISION"></script>
+</body>
+</html>

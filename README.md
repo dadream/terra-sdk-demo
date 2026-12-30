@@ -1,10 +1,10 @@
 # Terra 产品网站与演示
 
-[多数据集服务和私有预览](docs/MULTI_DATASETS.md)已部署。公共目录与个人成果隔离，个人支持本人下载、预览和可撤销的限时分享。
+从首页的精选案例进入三维地图，或从「开发者」打开快速接入教程和可检索的 SDK 手册。应用案例包含 3 个合集和 10 个独立应用，共 14 张地图。便携站点提供双语案例预览和网格地球。
 
 [产品、下载与构建](SITE.md) · [工作站运行](deploy/workstation/README.md) · [HTTPS 与任务访问](deploy/production/README.md) · [Showcase 栏目与接入方案](docs/SDK_SHOWCASES.md)
 
-这是 Terra 产品网站、在线演示和影像代理的独立仓库。网站通过 SDK 0.2.2 的 Web、npm、Skills 和三份元数据生成文档与演示，按已验证的发布清单列出 Builder、Server 与工具包。地形服务由 Terra Builder 提供，本站通过 HTTP 获取数据。无需挂载任何相邻仓库的源码。
+这是 Terra 产品网站、在线演示和影像代理的独立仓库。Web 0.2.0 通过 SDK 0.3.1 的 Web、npm、Skills 和三份元数据生成文档与演示，按已验证的发布清单列出 Builder、Server 与工具包。地形服务由 Terra Builder 提供，本站通过 HTTP 获取数据。无需挂载任何相邻仓库的源码。
 
 | 仓库 | 维护内容 | 交接方式 |
 |---|---|---|
@@ -16,11 +16,11 @@
 
 ## 直接使用网站发行包
 
-从 [Web Releases](https://github.com/dadream/terra-sdk-demo/releases) 下载同一版本的站点包、`manifest.json` 和 `SHA256SUMS`，在空目录中校验并解压。以首版为例。
+从 [Web Releases](https://github.com/dadream/terra-sdk-demo/releases) 下载同一版本的站点包、`manifest.json` 和 `SHA256SUMS`，在空目录中校验并解压。以下以 Web 0.2.0 为例。
 
 ```bash
 sha256sum --check --strict SHA256SUMS
-tar -xzf terra-sdk-demo-0.1.0-site.tar.gz
+tar -xzf terra-sdk-demo-0.2.0-site.tar.gz
 python3 -m http.server 18768 --bind 127.0.0.1 --directory site
 ```
 
@@ -40,7 +40,7 @@ docker compose up -d --build
 
 ## 生产站点与回归
 
-[Globe 双地形与个人预览方案](docs/GLOBE_DATASETS.md)记录公共组合、任务预览复用、影像代理与切换验收。49 已上线。见[数据集服务架构评审与改造顺序](docs/DATASET_SERVICES.md)。
+[Globe 双地形与个人预览方案](docs/GLOBE_DATASETS.md)记录公共组合、任务预览复用、影像代理与切换验收。[多数据集服务和私有预览](docs/MULTI_DATASETS.md)说明如何隔离公共目录和个人成果，以及如何下载、预览和撤销限时分享。
 
 设置 `TERRA_DEMO_MODE=production` 后重新构建，默认入口即使用真实地形和 Blue Marble。`?offline=1` 始终可打开网格。详见[站点模式](SITE.md)、[18766 安装与有界浏览器回归](deploy/workstation/README.md)和[双地形与合包部署](deploy/globe/README.md)。SDK 通过发行文件交接，已有全球库可由 Builder 原地生成快照。发布包不包含数据库或服务凭据。
 
