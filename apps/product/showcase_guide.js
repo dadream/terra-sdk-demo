@@ -18,18 +18,23 @@ viewer.camera.setView(viewer.getRouteView())`
 
 const guides={
   skyline:{
-    prep:['用 queryTerrain 预采样泰山 9 条视线。切换视高时，在浏览器重算视线与地形的高度差。','Nine sight lines were sampled with queryTerrain. Changing the eye height recalculates the clearance locally.'],
-    code:`const {stations} = ${read('tai')}
-const p = stations.find(p => p.id === 'zhanlu')
+    prep:['用 GLO-90 预先采样山脊和视线剖面。高尔寺山视点离地 60 米，群峰镜头的水平视场为 20.26°。窗口变化时按画布宽高重新换算垂直视场，俯瞰时恢复初始视场。示例需要支持动态视场角的 SDK，旧版页面会自动裁切画布。','Ridges and sight lines were sampled from GLO-90. The fixed eye at Gaoersi sits 60 m above ground. Recalculate the vertical angle on resize to keep a 20.26° horizontal view. Overview restores the original angle. The snippet requires runtime FOV support. With older SDK builds the page crops the canvas.'],
+    code:`const {stations} = ${read('gongga')}
+const p = stations.find(p => p.id === 'gaoersi')
 viewer.camera.setView({
-  schema: 'terra.eye-view.v1', mode: 'globe',
+  schema: 'terra.eye-view.v1', mode: 'globe', fixedPosition: true,
   position: {
     longitudeDegrees: p.center[0],
     latitudeDegrees: p.center[1],
-    heightMeters: p.h + 90
+    heightMeters: p.sdkHeight + 60
   },
-  headingDegrees: 329.31, pitchDegrees: -10.7
-})`,related:'dem-study'},
+  headingDegrees: 130.35, pitchDegrees: 1.04
+})
+const {width, height} = document.querySelector('#globe')
+const horizontal = 20.26 * Math.PI / 180
+viewer.camera.setVerticalFovRadians(
+  2 * Math.atan(Math.tan(horizontal / 2) * height / width)
+)`,related:'dem-study'},
   places:{
     prep:['预先核对河北市县区划中心，建立 k-d 树。浏览时按视野筛选，再投影可见地名。','Hebei administrative centres are indexed in a k-d tree. Each view projects only candidate labels.'],
     code:`const {places} = ${read('hebei')}

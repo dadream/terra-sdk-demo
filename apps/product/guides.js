@@ -53,7 +53,7 @@ function product(id,{packages,terrainDemo,suffix,showcases}) {
   const [scene,zh,en]={
     sdk:['taishan','登泰山 · 路线播放和高程剖面','Mount Tai · route playback and terrain profiles'],
     builder:['dem-study','同一座山的两份剖面 · 对照高程数据','Two profiles · compare two elevation sources'],
-    server:['skyline','观景台辨山 · 浏览按需加载的地形与航拍影像','Identify the peaks · explore streamed terrain and imagery']
+    server:['skyline','远望贡嘎 · 浏览按需加载的地形与航拍影像','Gongga Peak Lookout · explore streamed terrain and imagery']
   }[id]
   return `<div class="commands">${link('/downloads/#'+({server:'services',sdk:'web',builder:'builder'})[id],'下载 '+pkg.tag,'Download '+pkg.tag,'solid')}
     ${link(id==='sdk'?'/docs/quickstart/':'/docs/self-host/','快速上手','Get started','outline')}

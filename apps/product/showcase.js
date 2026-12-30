@@ -44,7 +44,7 @@ function gallery(active,cover,byId,parents) {
       return `<a class="show-card" ${featured?'data-featured ':''}data-group="${filters.join(' ')}" href="${url}">
         <div class="show-art">${cover(id,featured)}</div>
         <div class="show-copy">
-          <small>${t(...groups[group])}${featured?' &nbsp; / &nbsp; '+t('泰山','Mount Tai'):''}</small>
+          <small>${t(...groups[group])}${featured?' &nbsp; / &nbsp; '+t('川西雪山','Western Sichuan'):''}</small>
           <h2>${t(...title)}</h2><p>${t(...lead)}</p>
           ${action(active.has(id))}
         </div>

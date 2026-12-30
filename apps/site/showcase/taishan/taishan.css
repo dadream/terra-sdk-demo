@@ -3,9 +3,11 @@
 :root {
   --red:#ff956d;
   --pad:clamp(18px,2.25vw,46px);
+  --rail:96px;
   background:#0b211e;color:var(--ink);font:14px/1.5 system-ui,"PingFang SC","Noto Sans CJK SC",sans-serif;
   font-variant-numeric:tabular-nums
 }
+:root:lang(en) {--rail:118px}
 body,h1,h2,p {margin:0}
 button,a {border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:0;text-decoration:none}
 button:focus-visible,a:focus-visible {outline:2px solid var(--gold);outline-offset:2px}
@@ -36,7 +38,7 @@ canvas:active {cursor:grabbing}
   clip-path:polygon(0 29%,23% 20%,50% 0,77% 20%,100% 29%,88% 40%,75% 40%,100% 56%,85% 61%,85% 96%,60% 96%,60% 72%,50% 65%,40% 72%,40% 96%,15% 96%,15% 61%,0 56%,25% 40%,12% 40%)
 }
 #cursor {background:var(--red);width:13px;height:13px;border:2px solid var(--base);border-radius:50%;box-shadow:0 0 0 5px #ffad444d,0 1px 5px #132429}
-header,nav,aside,footer,#toggle,#status,#tools,#choices,#routes,#notice {position:absolute;z-index:2}
+header,nav,aside,footer,#toggle,#status,#rail,#choices,#notice {position:absolute;z-index:2}
 header {left:var(--pad);top:var(--pad);text-shadow:0 1px 9px #00160c}
 header a,nav,nav button,nav a,.title,footer,.bar,.bar h2 {display:flex;align-items:center;gap:8px}
 header a {font-size:13px;width:fit-content}
@@ -54,8 +56,6 @@ nav .glass,#toggle,#directory,#routes button,#tools button,#bends,#look,#source 
 nav .glass:where(:hover:not(:disabled)),#toggle:hover,#directory:hover,#routes button:hover,
 #tools button:hover,#bends:hover,#look:hover,#source:hover {
   background:var(--hover);color:var(--ink);box-shadow:inset 0 0 0 1px #f8d29955}
-#tools button:first-child {border-radius:10px 10px 0 0}
-#tools button:last-child {border-radius:0 0 10px 10px}
 #routes button[aria-pressed=true],nav #play:is([data-state=playing],[data-state=paused]),
 #bends[aria-pressed=true],#toggle[aria-expanded=true],body:has(#atlas[open]) #directory,
 body:has(#info[open] #methods:not([hidden])) #help,body:has(#info[open] #sources:not([hidden])) #source,
@@ -65,15 +65,22 @@ nav {right:var(--pad);top:var(--pad);gap:8px}
 nav button,nav a,#toggle {padding:0 14px;height:42px;font-weight:570;font-size:13px;white-space:nowrap}
 #play {padding:0 18px}
 #play svg {fill:currentColor}
-#routes {left:48%;transform:translateX(-50%);top:var(--pad);display:flex;padding:5px;gap:2px;border-radius:13px}
-#routes button {min-width:86px;line-height:1.5;font-weight:650;padding:6px 10px;border-radius:8px;white-space:nowrap}
+#rail {top:calc(var(--pad) + 54px);right:var(--pad);display:grid;grid-template-columns:var(--rail);
+  gap:10px;align-items:start;pointer-events:none}
+#rail>* {pointer-events:auto}
+#routes {display:grid;padding:4px;gap:2px;border-radius:13px}
+#routes button {font-size:13px;line-height:1.4;font-weight:650;padding:5px 2px;border-radius:8px;white-space:nowrap}
+:lang(en) #routes button {font-size:12px}
 #routes button::before {content:"";display:inline-block;width:7px;height:7px;margin:0 6px 2px 0;border-radius:50%;background:var(--route)}
 #routes button[aria-pressed=true]::before {box-shadow:0 0 0 2px var(--on-gold)}
 #routes small {display:block;opacity:.8;font:480 11px/1.45 system-ui;padding-top:1px}
-#tools {right:var(--pad);top:calc(var(--pad) + 64px);width:43px;display:grid}
-#tools button {height:42px;display:grid;place-items:center;font:22px/1 system-ui}
+#directory {display:flex;align-items:center;justify-content:center;gap:5px;height:38px;font-size:13px;font-weight:600}
+#directory b {font-variant-numeric:tabular-nums}
+#tools {display:grid;grid-template-columns:1fr 1fr}
+#tools button {height:40px;display:grid;place-items:center;font:22px/1 system-ui;border-radius:8px;outline-offset:-3px}
 #north svg {color:var(--red);width:28px;height:28px}
-#tools button+button {border-top:var(--rule)}
+#tools button:nth-child(even) {border-left:var(--hair)}
+#tools button:nth-child(n+3) {border-top:var(--hair)}
 #tools #tilt {font:650 13px system-ui}
 #toggle,#close {display:none}
 
@@ -121,7 +128,7 @@ aside {width:292px;max-height:calc(100% - var(--pad) - clamp(86px,7vw,114px) - 4
 footer {bottom:9px;left:var(--pad);right:var(--pad);justify-content:flex-end;font-size:11px;text-shadow:0 1px 4px #000;pointer-events:none}
 #scale {border:solid var(--mint);border-width:0 1px 2px;text-align:center;margin-right:auto}
 #credit,footer a {pointer-events:auto}
-#notice {bottom:38px;right:var(--pad);font-size:12px;padding:7px 12px;z-index:4}
+#notice {bottom:38px;right:calc(var(--pad) + var(--rail) + 10px);font-size:12px;padding:7px 12px;z-index:4}
 #retry {color:var(--gold);margin-left:9px}
 #status,#choices {top:50%;left:55%;transform:translate(-50%,-50%);padding:13px 17px;max-width:90%;z-index:4}
 #status button,#choices button {color:var(--gold);margin-left:12px}
@@ -245,25 +252,23 @@ pre {overflow:auto;background:#021618;color:var(--mint);padding:14px;border-radi
 }
 @media (max-width:1220px) {
   .roman,nav #panorama span {display:none}
-  #routes button {min-width:76px;padding:5px 8px}
   :lang(en) nav #home span {display:none}
 }
 @media (min-width:801px) and (max-width:985px) {
-  #routes {top:calc(var(--pad) + 52px);left:auto;right:var(--pad);transform:none}
-  #tools {top:calc(var(--pad) + 120px)}
   #panel {width:252px}
   .summary div {display:block}
   #summit {width:132px}
 }
 @media (max-width:800px),(max-height:600px) {
-  :root {--pad:14px}
+  :root {--pad:14px;--rail:82px}
+  :root:lang(en) {--rail:94px}
   #panel:not(.open),#layers,#scale,nav #help span,nav #panorama span,.roman {display:none}
   #toggle,#close {display:block}
-  #panel {top:102px;max-height:calc(100% - 196px);z-index:4;width:min(292px,92vw)}
+  #panel {top:102px;max-height:calc(100% - 140px);z-index:4;width:min(292px,100% - 2 * var(--pad) - var(--rail) - 8px)}
   #toggle {top:100px}
   #close {position:absolute;right:7px;top:5px;z-index:1;border-radius:50%;background:var(--surface)}
   #panel:not(.inspecting) #detail,#panel.inspecting #stops,#panel.inspecting .route-heading {display:none}
-  #panel.inspecting {top:auto;bottom:90px;width:min(395px,100% - 2 * var(--pad));padding:9px 13px}
+  #panel.inspecting {top:auto;bottom:34px;width:min(395px,100% - 2 * var(--pad));padding:9px 13px}
   #panel:not(.inspecting) .summary {display:flex}
   #stops button {min-height:34px}
   #detail {border:0;margin:0;padding:0}
@@ -277,13 +282,15 @@ pre {overflow:auto;background:#021618;color:var(--mint);padding:14px;border-radi
   :lang(en) #look {position:static;margin-top:5px;padding:5px 8px}
   nav {gap:5px}
   nav button,nav a,#play,#toggle {height:36px;padding:0 9px;gap:5px;font-size:13px}
-  #tools {top:80px;width:36px}
+  #rail {top:60px;gap:8px}
+  #directory {font-size:12px;gap:4px;height:33px}
+  #directory svg {width:14px;height:14px}
   #tools button {height:36px}
-  #routes {top:auto;bottom:33px;left:50%;right:auto;transform:translateX(-50%);max-width:96vw;padding:3px}
-  #routes button {min-width:0;width:22vw;max-width:100px;font-size:12px;padding:4px 1px}
+  #routes {padding:3px}
+  #routes button {font-size:12px;padding:4px 1px}
   #routes button::before {width:6px;height:6px;margin-right:4px}
   #routes small {font-size:10px}
-  #notice {bottom:auto;top:58px;right:var(--pad);font-size:11px;padding:4px 7px}
+  #notice {font-size:11px;padding:4px 7px}
   #status,#choices {left:50%;width:max-content}
   .bar {gap:6px 10px;flex-wrap:wrap;padding:8px 0}
   .bar h2 {font-size:17px;gap:5px}
@@ -298,7 +305,7 @@ pre {overflow:auto;background:#021618;color:var(--mint);padding:14px;border-radi
   #chart text {font-size:10px}
   .title {margin-top:19px;gap:9px}
   .marker span {font-size:10px}
-  :lang(en) #routes button {width:23vw;font-size:11px}
+  :lang(en) #routes button {font-size:11px}
   :lang(en) #routes button::before,:lang(en) .bar h2 small {display:none}
 }
 @media (max-width:560px) {
@@ -310,16 +317,31 @@ pre {overflow:auto;background:#021618;color:var(--mint);padding:14px;border-radi
   #toggle {top:105px}
   h1 {font-size:29px}
   .seal {font-size:10px}
-  #notice {top:116px;right:58px}
 }
 @media (max-width:370px) {
   nav button,nav a,#play {padding:0 7px}
   #play svg,header a svg {display:none}
   .bar .ridge {display:none}
   #bends {font-size:11px;padding:4px}
-  :lang(en) #routes button {font-size:10px}
   #look {position:static;margin-top:5px;padding:5px 8px}
   #detail .pair div+div {padding-left:7px}
+}
+@media(max-height:690px) {
+  #rail {gap:8px}
+  #routes button {height:32px;padding-block:0}
+  #routes small {display:none}
+  #directory {height:33px}
+  #tools button {height:36px}
+}
+@media(max-height:570px) {
+  #rail {grid-template-columns:repeat(2,var(--rail))}
+  #routes {grid-column:2;grid-row:1/3}
+  #tools {grid-column:1;grid-row:2}
+}
+@media(max-height:570px) and (max-width:560px) {
+  #rail {left:var(--pad);justify-content:space-between}
+  #directory {margin-top:88px}
+  #tools button {height:28px}
 }
 @media(max-height:480px) {
   main {grid-template-rows:minmax(205px,1fr) 168px}
@@ -328,15 +350,11 @@ pre {overflow:auto;background:#021618;color:var(--mint);padding:14px;border-radi
   #readout {order:initial;width:auto;flex:1;min-height:0}
   #along,#clusters button {height:25px}
   #tools {display:none}
-  #routes {left:auto;right:var(--pad);transform:none}
+  #routes button {height:26px}
   #panel,#panel.inspecting {top:8px;bottom:auto;max-height:calc(100% - 16px)}
 }
 
 /* Muted map labels keep route stops visually dominant. */
-#directory {position:absolute;display:flex;align-items:center;gap:6px;z-index:2;
-  right:calc(var(--pad) + 53px);top:calc(var(--pad) + 64px);height:39px;
-  padding:0 12px;font-size:13px;font-weight:600}
-#directory b {font-variant-numeric:tabular-nums}
 .nature {--spot:var(--mint)}
 .temple {--spot:var(--red)}
 .water {--spot:#91d6e7}
@@ -373,13 +391,7 @@ pre {overflow:auto;background:#021618;color:var(--mint);padding:14px;border-radi
 #sights small {display:block;font-weight:450}
 #sights button>small {margin-left:auto;white-space:nowrap}
 :lang(en) .sight {font-size:11px;letter-spacing:-.02em}
-@media (min-width:801px) and (max-width:985px) {
-  #directory {top:calc(var(--pad) + 120px)}
-}
 @media (max-width:800px),(max-height:600px) {
-  #directory {right:60px;top:76px;font-size:12px;gap:4px;padding:0 9px;height:33px}
-  #directory svg {width:14px;height:14px}
-  #notice {top:117px;right:60px}
   #atlas {padding:17px}
 }
 
@@ -401,7 +413,7 @@ pre {overflow:auto;background:#021618;color:var(--mint);padding:14px;border-radi
 #detail .story ~ .steps {font-size:13px;align-items:center}
 #detail .steps a {font-size:12px;color:var(--muted)}
 #detail .steps a:hover {color:var(--red)}
-#tour {position:absolute;right:calc(var(--pad) + 54px);bottom:42px;width:304px;z-index:3;
+#tour {position:absolute;right:calc(var(--pad) + var(--rail) + 10px);bottom:42px;width:304px;z-index:3;
   background:var(--surface);color:var(--ink);border-radius:14px;box-shadow:var(--shadow);border:var(--rule);
   padding:0 14px 11px;overflow:hidden}
 #tour .steps {border-top:var(--hair);padding-top:9px;font-size:12px}
@@ -411,13 +423,13 @@ pre {overflow:auto;background:#021618;color:var(--mint);padding:14px;border-radi
 #tour>button:hover {color:var(--gold);background:var(--hover)}
 :lang(en) #detail .story-head h2,:lang(en) #tour h2 {font-size:17px;line-height:1.25;max-width:70%}
 @media (min-width:801px) and (min-height:601px) {
-  #tour:not([hidden]) ~ #notice {bottom:auto;top:calc(var(--pad) + 112px);right:calc(var(--pad) + 53px)}
+  #tour:not([hidden]) ~ #notice {bottom:auto;top:calc(var(--pad) + 54px)}
 }
 @media (max-width:800px),(max-height:600px) {
   #panel.reading.inspecting {padding:0 14px 10px}
   :root[data-scene=failed] #panel.reading.open {z-index:5}
   #panel.open ~ #tour {display:none}
-  #tour {bottom:90px;left:var(--pad);width:min(395px,100% - 2 * var(--pad));padding-bottom:9px}
+  #tour {bottom:34px;left:var(--pad);width:min(395px,100% - 2 * var(--pad));padding-bottom:9px}
   #detail .story-head,.story-head {margin-inline:-14px;padding:8px 14px 7px}
   #detail .story-head h2,#tour h2 {font-size:18px}
   #detail .story-copy,#tour .story-copy {font-size:13px;line-height:1.6;margin:7px 0}

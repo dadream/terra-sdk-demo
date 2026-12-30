@@ -6,41 +6,70 @@
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="same-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'">
-  <title data-en="Identify the peaks | Terra">观景台辨山 | Terra</title>
+  <title data-en="Gongga Peak Lookout | Terra">雪山观景台 · 远望贡嘎 | Terra</title>
   <link rel="stylesheet" href="../passes/passes.css?rev=REVISION">
   <link rel="stylesheet" href="./skyline.css?rev=REVISION">
   <link rel="stylesheet" href="/showcase/shared/panels.css?rev=REVISION">
 </head>
 <body data-glo90="TERRAIN">
 <main>
-  <section id="scene" aria-label="泰山观景台 / Mount Tai lookouts">
-    <canvas id="globe" tabindex="0" aria-label="拖动环视泰山 / Drag to look around Mount Tai"></canvas>
+  <section id="scene" aria-label="贡嘎群峰 / Gongga lookouts">
+    <canvas id="globe" tabindex="0" aria-label="拖动环视群峰 / Drag to look around the peaks"></canvas>
+    <img id="photo" data-src="./gaoersi.jpg?rev=REVISION" alt="高尔寺山远望贡嘎群峰 / Gongga peaks seen from Gaoersi" width="1657" height="1080" draggable="false" hidden>
     <div id="overlay"></div>
     <header>
       <div class="brand">
         <a href="/showcase/"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span data-en="Showcase">应用案例</span></a>
-        <h1><span data-en="Identify the peaks">观景台辨山</span><b aria-hidden="true">泰山</b></h1>
-        <small data-en="MOUNT TAI · SHANDONG">山东 · 泰安</small>
+        <h1><span data-en="Gongga Peak Lookout">雪山观景台</span><b aria-hidden="true">贡嘎</b></h1>
+        <small data-en="GONGGA · SICHUAN">四川 · 甘孜</small>
       </div>
       <nav id="stations" aria-label="观景位置 / Viewpoint"></nav>
       <div class="actions">
-        <button id="mode" disabled><svg viewBox="0 0 24 24"><path d="m2 12 10-7 10 7-10 7zM2 16l10 7 10-7"/></svg><span data-en="Overview">俯瞰视线</span></button>
-        <button id="source" aria-haspopup="dialog" aria-label="数据说明 / Sources"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M11 11h1v6m-1 0h2m-1-10v.5"/></svg><span data-en="Sources">数据说明</span></button>
+        <div class="compare-control">
+          <button id="compare" aria-pressed="false" aria-controls="photo blend" aria-label="实景对比 / Compare photo" disabled><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M12 2v20M2 16l5-6 5 6m0-2 3-3 7 7"/><circle cx="17" cy="8" r="1"/></svg><span data-en="Compare photo">实景对比</span></button>
+          <div id="blend" role="group" aria-labelledby="compare" hidden>
+            <button id="terrain-only" data-en="Terrain">地形</button>
+            <input id="mix" type="range" min="0" max="100" step="1" value="75" aria-label="实景照片占比 / Photo opacity">
+            <button id="photo-only"><span data-en="Photo">实景</span> <output id="percent" for="mix">75%</output></button>
+          </div>
+        </div>
+        <button id="ridge" aria-pressed="true" aria-label="山脊轮廓 / Ridgeline" disabled><svg viewBox="0 0 24 24"><path d="m2 18 6-10 3 4 5-8 6 14M5 13h4l2 3 3-4 3 1 2-2"/></svg><span data-en="Ridgeline">山脊轮廓</span></button>
+        <button id="mode" aria-label="俯瞰视线 / Overview" disabled><svg viewBox="0 0 24 24"><path d="m2 12 10-7 10 7-10 7zM2 16l10 7 10-7"/></svg><span data-en="Overview">俯瞰视线</span></button>
+        <button id="source" aria-haspopup="dialog" aria-label="认识贡嘎与数据说明 / About Gongga and sources" title="认识贡嘎 / About Gongga"><svg viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1zm0 0v14"/></svg><span data-en="About Gongga">认识贡嘎</span></button>
       </div>
     </header>
-    <div id="bearing" hidden><div id="ticks"></div><b id="heading"></b></div>
+    <div id="bearing" hidden>
+      <svg viewBox="0 0 284 95" aria-hidden="true">
+        <path d="M3 95A157 157 0 0 1 281 95" fill="#0b2524e8" stroke="#9fcfb395"/>
+        <path d="M42 95A124 124 0 0 1 242 95" fill="#183b36" stroke="#98ccad60"/>
+        <g id="ticks"></g>
+        <path fill="var(--gold)" d="M137 5h10l-5 13z"/>
+      </svg>
+      <div><b id="heading"></b><span id="direction"></span></div>
+      <small id="altitude"></small>
+    </div>
+    <div id="lenses" role="group" aria-label="取景 / Framing" hidden>
+      <button data-lens="wide" data-en="Panorama">远眺</button>
+      <button data-lens="group" data-en="Peaks">群峰</button>
+      <button data-lens="detail" data-en="Detail">特写</button>
+    </div>
+    <div id="photo-status" role="status" hidden></div>
+    <button id="toggle-analysis" aria-controls="analysis" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l7 7 7-7M5 17h14"/></svg>
+      <span data-en="Show analysis">展开分析</span>
+    </button>
     <div id="status" role="status" data-en="Loading terrain…">正在加载三维地形…</div>
     <div id="quality" hidden role="status"><span data-en="Some imagery is unavailable">部分影像未加载</span><button id="retry" data-en="Retry">重试</button></div>
     <div id="tools" hidden>
       <button id="left" aria-label="向左转 / Turn left">‹</button>
       <button id="right" aria-label="向右转 / Turn right">›</button>
-      <button id="reset" aria-label="对准目标山峰 / Aim at selected peak"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 0v8m0 8v8M0 12h8m8 0h8"/></svg></button>
+      <button id="reset" aria-label="恢复群峰全景 / Reset panorama"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 0v8m0 8v8M0 12h8m8 0h8"/></svg></button>
     </div>
     <footer><span id="guide" data-en="Drag to look around · Select a peak">拖动环视 · 点选山峰对准目标</span>
       <span id="refining" data-en="Refining terrain and imagery…">地形与影像细化中…</span>
-      <span data-en="Places · Tianditu">地名 · 天地图</span><div id="credit"></div></footer>
+      <span data-en="Terrain · GLO-90">高程 · GLO-90</span><div id="credit"></div></footer>
   </section>
-  <section id="analysis" aria-label="视线分析 / Sight line">
+  <section id="analysis" aria-label="视线分析 / Sight line" hidden>
     <div id="targets">
       <div class="row"><h2 data-en="Peaks">目标山峰</h2><span data-en="Bearing / Distance">方位角 / 距离</span></div>
       <div id="peaks"></div>
@@ -74,16 +103,32 @@
 </main>
 <dialog id="info" aria-labelledby="info-title">
   <form method="dialog"><button aria-label="关闭 / Close">×</button></form>
-  <h2 id="info-title" data-en="Reading the skyline">怎样辨认山峰</h2>
+  <h2 id="info-title" data-en="Looking towards Gongga">认识贡嘎</h2>
+  <div id="reading">
+    <p data-en="Gaoersi Mountain takes its name from a monastery. Look southeast from the pass and follow the snowy ridge to the right. The tallest summit is Gongga, 7,508.9 metres high and about 67.5 km from this model viewpoint.">高尔寺山因山上的高尔寺得名。从垭口向东南望，沿着雪山的轮廓往右找，最高的山尖就是海拔 7508.9 米的贡嘎主峰。它离画面中的模拟视点约 67.5 千米。</p>
+    <h3 data-en="A missing ridge">少了一道山脊</h3>
+    <p data-en="Readers retracing a Chinese National Geography cover shot found the right skyline at Gaoersi, yet one ridge was missing between the meadow and the snow peaks. They climbed higher to find it. Try moving the photo slider and watch the nearer ridges as well as the summits.">几位读者来到高尔寺山，想找到《中国国家地理》封面照片的拍摄点。远处的雪峰对上了，草甸与雪山之间却少了一道山脊。他们决定再往高处找。拖动实景滑杆时，除了山尖，也看看近处层叠的山岭。</p>
+    <h3 data-en="Why do two summits line up?">为什么两座山看起来一样高？</h3>
+    <p data-en="Switch to Yaha Pass. Gongga rises nearly 1,400 metres higher than Leduomanyin, yet their summits look level. In this simulation Gongga is 22.3 km away, twice the distance to Leduomanyin at 11.1 km.">切换到雅哈垭口，贡嘎主峰比勒多曼因高近 1400 米，两个峰顶却几乎齐平。在模拟视点上，勒多曼因距你约 11.1 千米，贡嘎主峰则远在 22.3 千米之外。</p>
+    <div class="reading-links">
+      <a href="https://www.dili360.com/cng/article/p5350c3d7e155837.htm" target="_blank" rel="noopener" data-en="Chinese National Geography · Gaoersi Pass ↗">中国国家地理 · 高尔寺山垭口 ↗</a>
+      <a href="https://www.dili360.com/cng/article/p5350c3d90dd0689.htm" target="_blank" rel="noopener" data-en="Chinese National Geography · Approaching Gongga ↗">中国国家地理 · 走近贡嘎 ↗</a>
+      <a href="https://www.forestry.gov.cn/c/www/lcdt/529413.jhtml" target="_blank" rel="noopener" data-en="National Forestry and Grassland Administration · Summit elevations ↗">国家林草局 · 贡嘎山等九座山峰高程公告 ↗</a>
+    </div>
+  </div>
   <!-- sdk:skyline -->
-  <h3 data-en="Follow a bearing">从观景位置看向目标</h3>
-  <p data-en="Pick a viewpoint and a peak. The bearing runs clockwise from true north. The labels indicate direction even when terrain may hide the summit. Switch to Overview to trace the line on the map.">选择观景位置和目标山峰。方位角从正北起顺时针计算。峰名标示山峰所在方向，即便有山脊遮挡也会保留。切到俯瞰视线，可以在地图上追踪剖面位置。</p>
-  <h3 data-en="Try a different eye height">试着调低模拟视高</h3>
-  <p data-en="Start 90 m above the terrain at Zhanlu Terrace. Lower the simulated eye to 60 m, 45 m and 30 m. The gold line joins your eye to the target terrain. A negative gap means a terrain sample rises above the line. The minimum excludes both ends.">初始视点在瞻鲁台地形上方 90 米。试着依次降到 60、45、30 米，比较三座山峰。金线连接视点与目标地形，净空等于视线高度减去地形高程。负值表示地形样点高于视线，最小净空不计两个端点。</p>
-  <p data-en="Place names and coordinates are references. The profile uses offline GLO-90 samples. Vertical accuracy is unknown. Nearby ridges may be smoothed. The estimates cannot confirm real-world visibility.">地名及点位仅供参考。剖面使用预先采集的 GLO-90 高程，垂直精度未知，近处山脊可能被平滑。未单独考虑建筑、植被和天气，无法据此确认现场能否看见山峰。</p>
+  <h3 data-en="Two views of Gongga">从两处观景台辨认贡嘎</h3>
+  <p data-en="Compare six peaks from Gaoersi and three closer summits from Yaha Pass. Choose Panorama, Peaks or Detail to change framing. Select a label to face a summit. Reset to return to the group. The dial shows the camera heading clockwise from true north.">高尔寺山可远望六峰，雅哈垭口适合近看三峰。切换远眺、群峰与特写，或点峰名转向目标。用右侧准星恢复群峰构图。角度盘显示镜头相对于正北的顺时针方向。</p>
+  <h3 data-en="Photo comparison">实景对比</h3>
+  <p data-en="Gaoersi opens with the photo at 75% opacity and the view locked 60 m above the model surface. Adjust the slider or select Terrain and Photo to switch between layers. The photo is aligned approximately using the skyline. Clouds, lens distortion and terrain detail can shift individual peaks. Press Escape or select Compare photo again to return.">高尔寺山默认开启「实景对比」，照片占比 75%，镜头固定在离模型地面 60 米的视点。拖动滑杆调整照片占比，或点击「地形」「实景」切换两端。照片按山脊近似对齐，云层、镜头畸变和地形精度都可能造成局部差异。按 Esc 或再次点击「实景对比」退出。</p>
+  <p data-en="Use the chevron at the lower right to hide or restore the peak list and sight line.">点击画面右下方的折叠按钮，可收起或恢复目标山峰和视线剖面。</p>
+  <h3 data-en="Elevation and terrain">峰顶海拔与模型地形</h3>
+  <p data-en="Labels show published elevations. The anchors, ridgeline and profiles use terrain samples, which may smooth sharp peaks. The ridgeline estimates the skyline from the current station and eye height.">标签显示资料海拔，引线落在模型地表。山脊轮廓按当前机位与模拟视高估算，地形采样会平滑山尖，轮廓与影像可能略有偏差。</p>
+  <p data-en="The gold line joins your eye to the terrain at the summit. Negative clearance means that an intermediate terrain sample rises above this line. Estimates exclude buildings, vegetation and weather.">金线连接模拟视点与山峰坐标处的地表。最小净空不计两个端点。负值表示中间地形样点高于视线。垂直精度未知，未单独考虑建筑、植被和天气，不能据此判定实地通视。</p>
   <p id="sampling" class="meta"></p>
   <p class="meta">GLO-90 + Bing Aerial · EPSG:3857</p>
-  <a href="/showcase/taishan/" data-en="Explore the four ascents of Mount Tai ↗">查看泰山四条登山路线 ↗</a>
+  <p id="sources" class="meta"></p>
+  <a href="/showcase/sichuan-drive/" data-en="Explore the Western Sichuan drive ↗">查看川西自驾路书 ↗</a>
 </dialog>
 <script src="/site.js?rev=REVISION"></script>
 <script src="/product.js?rev=REVISION"></script>

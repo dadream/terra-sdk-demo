@@ -24,7 +24,6 @@
         <span class="roman" aria-hidden="true" data-en="登泰山">MOUNT TAI</span>
       </div>
     </header>
-    <div id="routes" class="glass" role="group" aria-label="选择路线 / Choose a trail"></div>
     <nav>
       <a id="panorama" class="glass" href="https://tsgw.taian.gov.cn/picture/0/92634d383ad0477bbb2cf0a7ead9fd07.jpg" target="_blank" rel="noopener" aria-label="在新标签中打开景区官网全景图 / Open official visitor map">
         <svg viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15M15 6v15"/></svg><span data-en="Visitor map ↗">景区全景图 ↗</span>
@@ -33,11 +32,20 @@
       <button id="play" class="glass" disabled><svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8Z"/></svg><span data-en="Play">播放</span></button>
       <button id="help" class="glass" aria-label="如何实现 / How it works"><svg viewBox="0 0 24 24"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></svg><span data-en="How it works">如何实现</span></button>
     </nav>
+    <div id="rail">
+      <div id="routes" class="glass" role="group" aria-label="选择路线 / Choose a trail"></div>
+      <button id="directory" class="glass" aria-haspopup="dialog" aria-controls="atlas" hidden>
+        <svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+        <span data-en="Sights">景点</span><b id="count"></b>
+      </button>
+      <div id="tools" class="glass" hidden>
+        <button id="north" aria-label="正北 / North up"><svg viewBox="0 0 28 28"><path fill="currentColor" stroke="none" d="M14 2 7 15l7-3 7 3Z"/><path fill="var(--muted)" stroke="none" d="M14 26 7 15l7-3 7 3Z"/></svg></button>
+        <button id="tilt">3D</button>
+        <button id="in" aria-label="放大 / Zoom in">+</button>
+        <button id="out" aria-label="缩小 / Zoom out">−</button>
+      </div>
+    </div>
     <button id="toggle" class="glass" aria-controls="panel" aria-expanded="false" data-en="Stops">沿途站点</button>
-    <button id="directory" class="glass" aria-haspopup="dialog" aria-controls="atlas" hidden>
-      <svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-      <span data-en="Sights">景点</span><b id="count"></b>
-    </button>
     <aside id="panel">
       <button id="close" aria-label="收起 / Collapse">×</button>
       <div class="route-heading">
@@ -88,12 +96,6 @@
         <p class="story-copy"></p>
       </div>
     </template>
-    <div id="tools" class="glass" hidden>
-      <button id="north" aria-label="正北 / North up"><svg viewBox="0 0 28 28"><path fill="currentColor" stroke="none" d="M14 2 7 15l7-3 7 3Z"/><path fill="#ffffff70" stroke="none" d="M14 26 7 15l7-3 7 3Z"/></svg></button>
-      <button id="in" aria-label="放大 / Zoom in">+</button>
-      <button id="out" aria-label="缩小 / Zoom out">−</button>
-      <button id="tilt">3D</button>
-    </div>
     <div id="status" role="status" data-en="Loading trail…">正在加载路线…</div>
     <div id="notice" class="glass" hidden>
       <span role="status" data-en="Some imagery is unavailable">部分影像暂未加载</span>

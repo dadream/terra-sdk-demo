@@ -37,6 +37,9 @@ class StaticSite(TestCase):
             groups[product] = dict(tag='v0.2.2', assets=items)
         (self.slot/'downloads/index.json').write_text(json.dumps(groups))
         (self.slot/'downloads/index.html').write_text(''.join(links))
+        (self.slot/'manual.js').write_text('new-page')
+        (self.slot/'showcase').mkdir()
+        (self.slot/'showcase'/'index.html').write_text('gallery')
         self.old = static_site.inventory(self.mount)
         self.new = static_site.inventory(self.slot)
 

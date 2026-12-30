@@ -1,6 +1,6 @@
 # 工作站同源站点
 
-此安装器管理已有的 Linux 用户服务 `terra-sdk-web-local.service`，保留原服务的监听地址、自启动设置和重启策略。需要 Python 3.10 以上、systemd 用户实例、Node.js 22.15 以上、GNU tar 和 gzip。Demo 仓位于可读的数据盘挂载点下。SDK 输入是 0.3.1 或兼容的 Web、npm、Skills 三个包和三份校验及发行元数据。上游为已获授权的单个 HTTP 网关，工作站无需配置任何图源令牌。
+此安装器管理已有的 Linux 用户服务 `terra-sdk-web-local.service`，保留原服务的监听地址、自启动设置和重启策略。需要 Python 3.10 以上、systemd 用户实例、Node.js 22.15 以上、GNU tar 和 gzip。Demo 仓位于可读的数据盘挂载点下。SDK 输入是 0.4.0 或兼容的 Web、npm、Skills 三个包和三份校验及发行元数据。上游为已获授权的单个 HTTP 网关，工作站无需配置任何图源令牌。
 
 在 Demo 仓执行以下命令。先确认没有用户正在操作或运行测试，切换和回退会短暂重启 18766。
 

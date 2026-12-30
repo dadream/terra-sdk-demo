@@ -13,13 +13,26 @@ function observe(watch) {
   const network=watch(null,9000),errors=[]
   addEventListener('error',e=>errors.push(e.message))
   addEventListener('unhandledrejection',e=>errors.push(String(e.reason)))
-  let viewer
+  let viewer,initialFov
   Object.defineProperty(window,'TerraWebSdk',{configurable:true,set(sdk) {
     Object.defineProperty(window,'TerraWebSdk',{value:sdk,writable:true,configurable:true})
     const Viewer=sdk.viewer.TerraViewer,create=Viewer.create.bind(Viewer)
-    Viewer.create=async options=>viewer=await create(options)
+    Viewer.create=async options=>{
+      initialFov=options.verticalFovRadians
+      return viewer=await create(options)
+    }
   }})
   window.batch={
+    lens(expected) {
+      const {camera}=viewer,canvas=document.querySelector('#globe'),overlay=document.querySelector('#overlay')
+      const native=typeof camera.setVerticalFovRadians==='function'
+      const fov=native?camera.getVerticalFovRadians():initialFov
+      if (native && (canvas.clientWidth!==overlay.clientWidth || canvas.clientHeight!==overlay.clientHeight)) return false
+      if (expected===undefined) return !camera.getView().fixedPosition && Math.abs(fov-initialFov)<1e-7
+      if (native && !camera.getView().fixedPosition) return false
+      const aspect=native?canvas.width/canvas.height:canvas.clientWidth/canvas.clientHeight
+      return Math.abs(360/Math.PI*Math.atan(Math.tan(fov/2)*aspect)-expected)<(native ? .001 : .1)
+    },
     read() {
       const s=viewer?.getStatus(),scene=s?.scene
       return {errors,network,pathname:location.pathname,title:document.title,imagery:s?.imageryId,
@@ -62,6 +75,79 @@ module.exports=async ({call,evaluate,deadline})=>{
   const size=(width,height)=>call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false})
   const click=selector=>evaluate('document.querySelector('+JSON.stringify(selector)+').click()')
   const check=async expr=>assert.ok(await evaluate(expr),expr)
+  const photoOn='document.querySelector("#compare").getAttribute("aria-pressed")==="true" && '+
+    'document.querySelector("#photo").naturalWidth===1657 && document.querySelector("#photo").offsetWidth>0'
+  const photoOff='document.querySelector("#compare").getAttribute("aria-pressed")==="false" && '+
+    '!document.querySelector("#photo").offsetWidth && !document.querySelector("#mix").offsetWidth'
+  async function checkBlend() {
+    const layout=await evaluate(`(() => {
+      const button=document.querySelector('#compare').getBoundingClientRect()
+      const blend=document.querySelector('.compare-control #blend').getBoundingClientRect()
+      const slider=document.querySelector('#mix')
+      const track=slider.getBoundingClientRect()
+      const center=button.left+button.width/2
+      const elements=document.querySelectorAll('header .brand,#stations,#ridge,#mode,#source,#overlay .map-pin:not([hidden])')
+      const overlaps=Array.from(elements).filter(el=>{
+        const box=el.getBoundingClientRect()
+        return box.right>blend.left && box.left<blend.right && box.bottom>blend.top && box.top<blend.bottom
+      }).map(el=>el.id||el.dataset.id||el.className)
+      return {
+        anchored:blend.top>=button.bottom && center>=blend.left && center<=blend.right,
+        fits:blend.left>=0 && blend.right<=innerWidth && blend.bottom<=innerHeight,
+        reachable:document.elementFromPoint(track.left+track.width/2,track.top+track.height/2)===slider,
+        overlaps
+      }
+    })()`)
+    assert.deepEqual(layout,{anchored:true,fits:true,reachable:true,overlaps:[]})
+  }
+  async function defaultSkyline(ready,name) {
+    await ready(photoOn+' && document.querySelector("#mix").offsetWidth>0 && '+
+      'document.querySelectorAll("#overlay button.map-pin:not([hidden])").length===6')
+    await check('document.querySelector("#mix").value==="75" && document.querySelector("#photo").style.opacity==="0.75"')
+    await check('document.querySelector("#analysis").hidden && document.querySelector("#scene").clientHeight===innerHeight')
+    await check('document.querySelector("#toggle-analysis").getAttribute("aria-expanded")==="false"')
+    await checkBlend()
+    await shot(name)
+  }
+  const summitSpan=()=>evaluate(`(() => {
+    const peaks=Array.from(document.querySelectorAll('.sky-lines circle:not(.sample)[visibility=visible]'),p=>p.cx.baseVal.value)
+    return peaks.length===6?Math.max(...peaks)-Math.min(...peaks):0
+  })()`)
+  async function compareSkyline(ready,name,lens) {
+    const heading=await evaluate('document.querySelector("#heading").textContent')
+    const height=await evaluate('document.querySelector("#scene").clientHeight')
+    await check(photoOff)
+    await click('#compare')
+    await ready(photoOn+' && document.querySelector("#mix").offsetWidth>0')
+    await check('document.querySelector("#lenses").hidden && document.querySelector("#tools").hidden')
+    await check('document.querySelectorAll("#overlay button.map-pin:not([hidden])").length===6 && '+
+      'document.querySelector("#overlay .ridge").getAttribute("d").length>100')
+    await checkBlend()
+    await click('#terrain-only')
+    await check('document.querySelector("#photo").style.opacity==="0"')
+    await click('#photo-only')
+    await check('document.querySelector("#photo").style.opacity==="1"')
+    await evaluate(`(() => {
+      const slider=document.querySelector('#mix')
+      slider.value=65
+      for (const type of ['input','change']) slider.dispatchEvent(new Event(type,{bubbles:true}))
+    })()`)
+    await check('document.querySelector("#photo").style.opacity==="0.65"')
+    await shot(name)
+    await click('#toggle-analysis')
+    await ready('document.querySelector("#analysis").hidden && document.querySelector("#scene").clientHeight===innerHeight')
+    await check('document.querySelector("#toggle-analysis").getAttribute("aria-expanded")==="false"')
+    await check('new URL(location.href).searchParams.get("mix")==="65"')
+    await check(photoOn+' && document.querySelector("#photo").style.opacity==="0.65"')
+    await shot(name+'-full')
+    await click('#toggle-analysis')
+    await ready('!document.querySelector("#analysis").hidden && document.querySelector("#scene").clientHeight==='+height)
+    await check('document.querySelector("#toggle-analysis").getAttribute("aria-expanded")==="true"')
+    await check('document.querySelector("#profile-plot .curve")?.getTotalLength()>0')
+    await click('#compare')
+    await ready(photoOff+' && batch.lens('+lens+') && document.querySelector("#heading").textContent==='+JSON.stringify(heading))
+    await check('!document.querySelector("#lenses").hidden && !document.querySelector("#tools").hidden')
+  }
   async function navigate(url) {
     try { await call('Page.navigate',{url}) }
     catch(error) {
@@ -151,37 +237,74 @@ module.exports=async ({call,evaluate,deadline})=>{
       }
       await ready('!document.querySelector("#status")?.offsetWidth')
       await wait(380)
-      await shot(id)
+      if (id!=='skyline') await shot(id)
       if(id==='skyline') {
-        await ready('document.querySelectorAll("#overlay button.map-pin:not([hidden])").length===3')
-        await check('document.querySelector("#heading").textContent==="329°"')
+        await defaultSkyline(ready,id)
+        await click('#compare')
+        await ready(photoOff+' && batch.lens(20.26)')
+        await check('document.querySelector("#analysis").hidden')
+        await click('#toggle-analysis')
+        await ready('!document.querySelector("#analysis").hidden && document.querySelector("#profile-plot .curve")?.getTotalLength()>0')
+        await check('new URL(location.href).searchParams.get("photo")==="0" && new URL(location.href).searchParams.get("panel")==="1"')
+        const visible='document.querySelectorAll("#overlay button.map-pin:not([hidden])").length'
+        const ridge='document.querySelector("#overlay .ridge").getAttribute("d")'
+        const heading='document.querySelector("#heading").textContent'
+        await ready(visible+'===6 && '+heading+'==="130°" && '+ridge+'.length>100')
+        await check('batch.lens(20.26)')
+        await check('document.querySelector("#overlay [data-id=gongga] span").textContent==="7508.9 m"')
+        const groupSpan=await summitSpan()
+        await shot(id+'-peaks')
         await click('#right')
-        await ready('document.querySelector("#heading").textContent!=="329°"')
+        await ready(heading+'!=="130°"')
+        await click('#ridge')
+        await ready(ridge+'===""')
+        await check(heading+'!=="130°"')
+        await click('#ridge')
         await click('#reset')
-        await ready('document.querySelector("#heading").textContent==="329°"')
-        await click('[data-eye="60"]')
-        await check('document.querySelectorAll("#peaks [data-blocked=true]").length===1')
-        await click('#overlay [data-id=zhangren]')
-        await ready('document.querySelector("#result").dataset.blocked==="true"')
+        await ready(heading+'==="130°" && '+ridge+'.length>100')
+        await click('[data-lens=wide]')
+        await ready(heading+'==="132°" && '+visible+'===6')
+        await check('batch.lens(44)')
+        const wideSpan=await summitSpan()
+        assert.ok(wideSpan>0 && groupSpan>wideSpan*1.9,'Expected the peaks to fill substantially more of the group view')
+        console.log('Gaoersi six-peak span in CSS px', {panorama:wideSpan,peaks:groupSpan})
+        await shot(id+'-panorama')
+        await click('#overlay [data-id=jiazi]')
+        await ready(heading+'==="123°"')
+        await check('batch.lens(44)')
+        await click('[data-lens=detail]')
+        await ready(visible+'<6 && '+visible+'>0')
+        await check('batch.lens(12)')
+        await compareSkyline(ready,'skyline-photo',12)
+        await click('#compare')
+        await ready(photoOn)
         await click('#mode')
-        await ready('document.querySelector("#bearing").hidden')
+        await ready('document.querySelector("#bearing").hidden && '+ridge+'===""')
+        await check(photoOff+' && document.querySelector("#compare").disabled')
+        await check('batch.lens()')
         await evaluate('document.querySelector("#profile-plot").focus()')
         await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Home',code:'Home',windowsVirtualKeyCode:36})
         await check('document.querySelector("#profile-plot").getAttribute("aria-valuenow")==="0"')
         await click('#critical')
-        await check('document.querySelector("#gap").dataset.negative==="true"')
+        await check('Number(document.querySelector("#profile-plot").getAttribute("aria-valuenow"))>0')
         await shot(id+'-overview')
-        await click('[data-eye="45"]')
-        await check('document.querySelectorAll("#peaks [data-blocked=true]").length===2')
-        await click('[data-eye="30"]')
-        await check('document.querySelectorAll("#peaks [data-blocked=true]").length===3')
-        await click('#stations [data-station=wangmu]')
-        await check('document.querySelectorAll("#peaks [data-blocked=true]").length===3')
+        for (const height of [45,30,90,60]) {
+          await click('[data-eye="'+height+'"]')
+          await check('new URL(location.href).searchParams.get("eye")==="'+height+'"')
+        }
+        await click('#stations [data-station=yaha]')
+        await check('document.querySelector("#peaks button[aria-pressed=true]").dataset.peak==="gongga"')
         await click('#mode')
-        await click('#stations [data-station=zhanlu]')
-        await click('#peaks [data-peak=yuhuang]')
-        await click('[data-eye="90"]')
-        await ready('!document.querySelector("#bearing").hidden')
+        await ready(heading+'==="116°" && '+visible+'===3')
+        await check(photoOff+' && document.querySelector("#compare").disabled')
+        await check('batch.lens(55)')
+        await shot(id+'-yaha')
+        await click('[data-lens=wide]')
+        await ready('batch.lens(82) && '+visible+'===3')
+        await shot(id+'-yaha-panorama')
+        await click('#stations [data-station=gaoersi]')
+        await ready(heading+'==="130°" && '+visible+'===6')
+        await check('batch.lens(20.26)')
       } else if(id==='dem-study') {
         await check('document.querySelectorAll("[data-curve]").length===2 && document.querySelector("#mean").innerText==="5.60 m"')
         await click('[data-view=delta]')
@@ -213,6 +336,12 @@ module.exports=async ({call,evaluate,deadline})=>{
       await ready()
       await click('#source')
       await check('document.querySelector("#info").open')
+      if (id==='skyline') {
+        await check('document.querySelector("#info #reading").innerText.trim().length>0')
+        await check(`Array.from(document.querySelectorAll('#reading a[href]')).filter(a=>
+          a.offsetWidth && a.innerText.trim() && /^https?:$/.test(a.protocol) && a.origin!==location.origin).length>=2`)
+        await shot(id+'-reading')
+      }
       await click('#info .case-guide summary')
       await check('!!document.querySelector("#info details[open] .snippet [data-copy]")')
       await check('!!document.querySelector("#info [data-copy-scene]")')
@@ -222,7 +351,32 @@ module.exports=async ({call,evaluate,deadline})=>{
       await size(390,844)
       await wait(800)
       const s=await ready()
+      if (id==='skyline') await check('batch.lens(20.26)')
       await shot(id+'-narrow')
+      if (id==='skyline') {
+        await compareSkyline(ready,'skyline-photo-narrow',20.26)
+        await click('#compare')
+        await ready(photoOn)
+        await click('#stations [data-station=yaha]')
+        await ready(photoOff+' && batch.lens(55)')
+        await check('document.querySelector("#compare").disabled')
+        assert.ok(await evaluate('batch.close()'),'skyline resources after station change')
+        await navigate(home.origin+route)
+        await defaultSkyline(ready,'skyline-default-narrow')
+        assert.ok(await evaluate('batch.close()'),'skyline resources after narrow default')
+        await size(1440,900)
+        await navigate(home.origin+route+'?station=gaoersi&photo=1&mix=75&panel=0&eye=45')
+        await ready(photoOn+' && document.querySelector("#analysis").hidden')
+        await check('document.querySelector("#photo").style.opacity==="0.75"')
+        await check('document.querySelector("[data-eye][aria-pressed=true]").dataset.eye==="60"')
+        await shot('skyline-photo-shared')
+        await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27})
+        await ready(photoOff+' && batch.lens(20.26)')
+        await check('document.querySelector("[data-eye][aria-pressed=true]").dataset.eye==="45"')
+        await check('document.querySelector("#analysis").hidden')
+        await click('#toggle-analysis')
+        await ready('!document.querySelector("#analysis").hidden && document.querySelector("#profile-plot .curve")?.getTotalLength()>0')
+      }
       console.log(id,s.state,s.network.requests,s.errors)
       assert.ok(await evaluate('batch.close()'),id+' resources after pagehide')
     } catch(e) {

@@ -6,9 +6,11 @@
   const label=p=>tr(p.name,p.en)
   const rev=new URL(document.currentScript.src).search
   const lifetime=new AbortController(),{signal}=lifetime
-  const state={stationId:'zhanlu',peakId:'yuhuang',eye:90,overview:false}
+  const state={stationId:'gaoersi',peakId:'gongga',eye:60,overview:false,lens:'group',aim:false,outline:true,compare:false}
   const start={...state}
   const chart=$('profile-plot'),plot=$('plot')
+  const photo=$('photo'),mix=$('mix'),toggle=$('toggle-analysis')
+  let loadingPhoto=false,photoFailed=false
   const meters=v=>v.toFixed(1)+' m'
   const distance=d=>d<1000?Math.round(d)+' m':(d/1000).toFixed(2)+' km'
   const signed=v=>(v>0?'+':'')+v.toFixed(1)
@@ -66,24 +68,100 @@
     cursor={mark:svg('g',{}),left,right,x,y,bottom}
     inspect(index)
   }
+  function share() {
+    const {stationId,peakId,eye,overview,lens,aim,outline}=state
+    ShowcaseScene.update({station:stationId,peak:peakId,eye,overview:overview?1:null,
+      lens:lens==='group'?null:lens,aim:aim?1:null,ridge:outline?null:0,
+      panel:$('analysis').hidden?0:1,photo:state.compare?1:0,mix:state.compare?mix.value:null})
+  }
+  function panel(show) {
+    $('analysis').hidden=!show
+    toggle.setAttribute('aria-expanded',show)
+    const title=show?tr('收起分析','Hide analysis'):tr('展开分析','Show analysis')
+    toggle.title=toggle.lastElementChild.textContent=title
+    toggle.setAttribute('aria-label',title)
+    // The scene and profile ResizeObservers recompute their own geometry.
+  }
+  function opacity() {
+    photo.style.opacity=mix.valueAsNumber/100
+    $('percent').value=mix.value+'%'
+  }
+  function syncCompare() {
+    const enabled=state.stationId==='gaoersi' && !state.overview
+    const active=state.compare
+    $('compare').disabled=!enabled || !map || loadingPhoto
+    $('compare').title=!enabled?tr('请先回到高尔寺山观景台','Return to the Gaoersi lookout'):
+      active?tr('退出对比，恢复取景','Exit comparison and restore view'):tr('叠加高尔寺山照片','Overlay the Gaoersi photograph')
+    $('compare').setAttribute('aria-pressed',active)
+    $('scene').dataset.photo=active
+    photo.hidden=$('blend').hidden=!active || loadingPhoto || !photo.naturalWidth
+    $('tools').hidden=!map || active
+    $('lenses').hidden=!map || active || state.overview
+    if (!enabled || (!loadingPhoto && !photoFailed)) $('photo-status').hidden=true
+  }
+  async function loadPhoto() {
+    loadingPhoto=true
+    photoFailed=false
+    syncCompare()
+    const status=$('photo-status')
+    status.textContent=tr('正在加载实景照片…','Loading photograph…')
+    status.hidden=false
+    try {
+      if (!photo.naturalWidth) photo.src=photo.dataset.src
+      await photo.decode()
+    } catch {
+      loadingPhoto=false
+      if (signal.aborted) return
+      photoFailed=true
+      if (state.compare) select({compare:false})
+      else syncCompare()
+      if (state.overview || state.stationId!=='gaoersi') return
+      status.textContent=tr('实景照片未加载，请重试','Photo unavailable. Try again.')
+      status.hidden=false
+      return
+    }
+    loadingPhoto=false
+    if (signal.aborted) return
+    syncCompare()
+    return true
+  }
+  async function compare() {
+    if (state.compare) return select({compare:false})
+    if (!map || loadingPhoto || state.overview || state.stationId!=='gaoersi') return
+    if (await loadPhoto() && map && state.stationId==='gaoersi' && !state.overview) select({compare:true})
+  }
   function select(changes) {
     Object.assign(state,changes)
-    ShowcaseScene.update({station:state.stationId,peak:state.peakId,eye:state.eye,overview:state.overview?1:null})
+    if (state.overview || state.stationId!=='gaoersi') state.compare=false
+    const eye=state.compare?60:state.eye
+    const station=data.stations.find(p=>p.id===state.stationId)
+    if (!station.peaks.includes(state.peakId)) state.peakId='gongga'
+    share()
+    for (const b of $('lenses').children)
+      b.setAttribute('aria-pressed',b.dataset.lens===state.lens)
+    $('ridge').setAttribute('aria-pressed',state.outline)
+    $('ridge').disabled=state.overview || !map
+    syncCompare()
     for (const b of $('stations').children)
       b.setAttribute('aria-pressed',b.dataset.station===state.stationId)
-    for (const b of document.querySelectorAll('[data-eye]'))
-      b.setAttribute('aria-pressed',Number(b.dataset.eye)===state.eye)
+    for (const b of document.querySelectorAll('[data-eye]')) {
+      b.setAttribute('aria-pressed',Number(b.dataset.eye)===eye)
+      b.disabled=state.compare
+    }
     for (const b of $('peaks').children) {
-      const sight=SkylineModel.sight(data,state.stationId,b.dataset.peak,state.eye)
       const chosen=state.peakId===b.dataset.peak
-      if (chosen) path=sight
       b.setAttribute('aria-pressed',chosen)
+      b.hidden=!station.peaks.includes(b.dataset.peak)
+      if (b.hidden) continue
+      const sight=SkylineModel.sight(data,state.stationId,b.dataset.peak,eye)
+      if (chosen) path=sight
       b.dataset.blocked=sight.blocked
       b.lastElementChild.textContent=sight.bearing.toFixed(1)+'° · '+distance(sight.distance)
-      b.title=label(sight.peak)+' · '+meters(sight.peak.h)+' · '+decision(sight.blocked)
+      b.title=label(sight.peak)+' · '+sight.peak.altitude+' m · '+decision(sight.blocked)
     }
     $('mode').lastElementChild.textContent=state.overview?tr('回到观景台','Eye view'):tr('俯瞰视线','Overview')
-    $('guide').textContent=state.overview?tr('沿剖面移动，查看地形样点','Inspect the profile to locate samples'):
+    $('guide').textContent=state.compare?tr('高尔寺山实景 · 按山脊近似对齐','Gaoersi photo · Approximate ridge alignment'):
+      state.overview?tr('沿剖面移动，查看地形样点','Inspect the profile to locate samples'):
       tr('拖动环视 · 点选山峰对准目标','Drag to look around · Select a peak')
     $('path').textContent=label(path.station)+' → '+label(path.peak)
     $('angle').textContent=tr('俯仰 ','Pitch ')+signed(path.elevation)+'° · '+tr('高差 ','Rise ')+signed(path.rise)+' m'
@@ -92,31 +170,54 @@
     $('critical').textContent=tr('最小净空 ','Min gap ')+signed(path.clearance)+' m ↗'
     chart.setAttribute('aria-valuemin',0)
     chart.setAttribute('aria-valuemax',path.samples.length-1)
-    map?.set(state)
+    map?.set({...state,eye})
     index=path.critical
     draw()
   }
   function controls() {
+    $('compare').onclick=compare
+    toggle.onclick=()=>{panel($('analysis').hidden);share()}
+    mix.oninput=opacity
+    mix.onchange=share
+    for (const [id,value] of [['terrain-only',0],['photo-only',100]]) {
+      $(id).onclick=()=>{mix.value=value;opacity();share()}
+    }
+    document.addEventListener('keydown',e=>{
+      if (e.key==='Escape' && state.compare && !$('info').open) {
+        select({compare:false})
+        $('compare').focus()
+      }
+    },{signal})
     for (const p of data.stations) {
       const b=document.createElement('button')
       b.textContent=label(p)
       b.dataset.station=p.id
-      b.onclick=()=>select({stationId:p.id})
+      b.onclick=()=>select({stationId:p.id,aim:false,lens:'group'})
       $('stations').append(b)
     }
     for (const p of data.peaks) {
       const b=document.createElement('button')
       b.dataset.peak=p.id
-      b.append(label(p),document.createElement('small'))
-      b.onclick=()=>select({peakId:p.id})
+      const name=document.createElement('b')
+      name.textContent=label(p)
+      b.append(name,document.createElement('small'))
+      b.onclick=()=>select({peakId:p.id,aim:!state.compare})
       $('peaks').append(b)
     }
     for (const b of document.querySelectorAll('[data-eye]')) b.onclick=()=>select({eye:Number(b.dataset.eye)})
+    for (const b of $('lenses').children)
+      b.onclick=()=>select({lens:b.dataset.lens,aim:b.dataset.lens==='detail'})
+    $('ridge').onclick=()=>{
+      state.outline=!state.outline
+      $('ridge').setAttribute('aria-pressed',state.outline)
+      share()
+      map.setOutline(state.outline)
+    }
     $('mode').onclick=()=>select({overview:!state.overview})
     $('critical').onclick=()=>inspect(path.critical)
-    $('left').onclick=()=>map?.rotate(-10)
-    $('right').onclick=()=>map?.rotate(10)
-    $('reset').onclick=()=>map?.reset()
+    $('left').onclick=()=>map?.rotate(-5)
+    $('right').onclick=()=>map?.rotate(5)
+    $('reset').onclick=()=>state.overview?map.reset():select({lens:'group',aim:false})
     $('retry').onclick=()=>map?.retry()
     function scrub(e) {
       if (!cursor) return
@@ -132,34 +233,53 @@
     observer=new ResizeObserver(draw)
     observer.observe(chart)
   }
-  // Only update the compass when the displayed heading changes.
-  const ticks=Array.from({length:19},()=>{
-    const tick=document.createElement('span')
-    $('ticks').append(tick)
-    return tick
-  })
-  function compass({heading,overview}) {
+  // The tick ring moves beneath a fixed pointer. Rotate one SVG group per
+  // frame and keep north continuous across the 359° to 0° boundary.
+  const directions=['N','NE','E','SE','S','SW','W','NW']
+  for (let d=0;d<360;d+=2) {
+    const g=svg('g',{transform:'rotate('+d+' 142 167)'},$('ticks'))
+    svg('path',{d:'M142 12v'+(d%10===0?10:4),stroke:d%10===0?'var(--mint)':'var(--muted)'},g)
+  }
+  for (let d=0;d<360;d+=15) {
+    const t=svg('text',{x:142,y:37,'text-anchor':'middle',transform:'rotate('+d+' 142 167)'},$('ticks'))
+    t.textContent=d%45===0?directions[d/45]:d
+  }
+  function compass({heading,overview,altitude}) {
     $('bearing').hidden=overview
+    if (overview) return
     const degrees=Math.round(heading)%360
-    if (overview || $('heading').textContent===degrees+'°') return
+    $('ticks').setAttribute('transform','rotate('+(-heading).toFixed(2)+' 142 167)')
     $('heading').textContent=degrees+'°'
-    ticks.forEach((tick,i)=>{
-      const d=Math.floor(degrees/5)*5+(i-9)*5
-      const angle=(d+360)%360
-      tick.style.left=(d-degrees)*4+'px'
-      tick.textContent=angle%15===0?(['N','E','S','W'][angle/90]||angle):''
-    })
+    $('direction').textContent=directions[Math.round(heading/45)%8]
+    $('altitude').textContent=tr('视点 ','Eye ')+Math.round(altitude)+' m'
   }
   function insets() {
-    const small=innerWidth<=880
-    return {left:12,right:small?50:82,top:small?156:125,bottom:small?60:40}
+    const small=innerWidth<=760
+    const top=state.compare?(small?166:132):(small?108:85)
+    return {left:small?8:18,right:small?8:state.compare?18:68,top,bottom:state.overview?38:96}
+  }
+  function sources() {
+    const container=$('sources')
+    container.textContent=data.attribution
+    for (const p of [...data.stations,...data.peaks]) {
+      const link=document.createElement('a')
+      link.textContent=label(p)+' ↗'
+      link.href=p.altitudeUrl || p.sourceUrl
+      link.target='_blank'
+      link.rel='noopener'
+      container.append(' ',link)
+    }
   }
   function failure(error) {
     if (signal.aborted) return
     console.error(error)
     map=null
+    state.compare=false
+    syncCompare()
+    panel(true)
+    if (data) share()
     document.documentElement.dataset.scene='failed'
-    $('tools').hidden=$('quality').hidden=$('bearing').hidden=$('mode').disabled=true
+    $('lenses').hidden=$('ridge').disabled=$('tools').hidden=$('quality').hidden=$('bearing').hidden=$('mode').disabled=true
     $('status').hidden=false
     $('status').textContent=data?tr('三维地图暂不可用，仍可查看视线剖面。','Map unavailable. Explore sight lines below.'):
       tr('视线数据未能加载。','Could not load the sight lines.')
@@ -176,26 +296,49 @@
   },{once:true})
   addEventListener('pageshow',e=>{ if (e.persisted) location.reload() })
   try {
-    const response=await fetch('./tai.json'+rev,{signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])})
+    const response=await fetch('./gongga.json'+rev,{signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])})
     if (!response.ok) throw Error('Skyline HTTP '+response.status)
     data=SkylineModel.load(await response.json())
     signal.throwIfAborted()
     const query=ShowcaseScene.initial
+    panel(query.get('panel')==='1')
+    if (/^(?:\d{1,2}|100)$/.test(query.get('mix'))) mix.value=query.get('mix')
+    opacity()
     if (data.stations.some(s=>s.id===query.get('station'))) state.stationId=query.get('station')
     if (data.peaks.some(s=>s.id===query.get('peak'))) state.peakId=query.get('peak')
     if ([30,45,60,90].includes(+query.get('eye'))) state.eye=+query.get('eye')
     state.overview=query.get('overview')==='1'
+    state.outline=query.get('ridge')!=='0'
+    const explicitLens=['wide','group','detail'].includes(query.get('lens'))
+    if (explicitLens) state.lens=query.get('lens')
+    state.aim=query.get('aim')==='1' || state.lens==='detail'
+    // Keep direct links to individual terrain lenses and peaks usable.
+    state.compare=state.stationId==='gaoersi' && !state.overview && (query.get('photo')==='1' ||
+      (query.get('photo')!=='0' && !explicitLens && !state.aim))
+    const station=data.stations.find(p=>p.id===state.stationId)
+    if (!station.peaks.includes(state.peakId)) state.peakId='gongga'
     Object.assign(start,state)
+    sources()
     $('sampling').textContent=tr('源地形间距约 ','Terrain spacing ≈ ')+Math.round(data.spacing)+' m · '+data.dataset+' · '+data.acquired
     controls()
-    map=await SkylineMap.create({canvas:$('globe'),overlay:$('overlay'),credit:$('credit'),signal,
-      data,...start,label,insets,onPeak:peakId=>select({peakId}),onError:failure,onView:compass,
-      onImageryFailure:bad=>{ $('quality').hidden=!bad }})
+    // Decode in parallel with map startup. Use the calibrated pose from the
+    // first terrain selection, avoiding both a lens jump and a second tile set.
+    if (start.compare) loadPhoto()
+    map=await SkylineMap.create({canvas:$('globe'),overlay:$('overlay'),credit:$('credit'),signal,photo,
+      data,...start,eye:start.compare?60:start.eye,label,insets,
+      onPeak:peakId=>select({peakId,aim:!state.compare}),onError:failure,onView:compass,
+      onImageryFailure:(bad,notice)=>{
+        $('quality').hidden=!bad
+        if (bad) $('quality').firstElementChild.textContent=notice==='coarse'?
+          tr('局部影像分辨率较低','Lower detail in some areas'):tr('部分影像未加载','Some imagery is unavailable')
+      }})
     signal.throwIfAborted()
     $('status').hidden=true
-    $('tools').hidden=$('mode').disabled=false
+    $('mode').disabled=false
+    $('ridge').disabled=state.overview
+    syncCompare()
     // Keep the initial frame unless a selection changed while the globe loaded.
-    if (Object.keys(start).some(key=>start[key]!==state[key])) map.set(state)
+    if (Object.keys(start).some(key=>start[key]!==state[key])) map.set({...state,eye:state.compare?60:state.eye})
     map.move(index)
   } catch (error) { failure(error) }
 })()

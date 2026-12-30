@@ -141,7 +141,7 @@ write('assets/relief.svg',require('../apps/product/relief')().replace('<svg ', '
 const showcase = require('./showcase')
 const showcases = showcase.applications(info.globeDatasets?.glo90)
 if (showcases.has('skyline'))
-  require('../apps/site/showcase/skyline/model').load(JSON.parse(read('apps/site/showcase/skyline/tai.json')))
+  require('../apps/site/showcase/skyline/model').load(JSON.parse(read('apps/site/showcase/skyline/gongga.json')))
 if (showcases.has('taishan')) {
   require('../apps/site/showcase/taishan/trails').load(JSON.parse(read('apps/site/showcase/taishan/trails.json')))
   require('../apps/site/showcase/taishan/landmarks').load(JSON.parse(read('apps/site/showcase/taishan/landmarks.json')))
