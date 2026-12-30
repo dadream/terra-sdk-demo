@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="same-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'">
+  <title data-en="Explore China · Hebei | Terra">探索中国 · 河北篇 | Terra</title>
+  <link rel="stylesheet" href="./places.css?rev=REVISION">
+  <link rel="stylesheet" href="/showcase/shared/panels.css?rev=REVISION">
+</head>
+<body data-glo90="TERRAIN">
+<main>
+  <canvas id="globe" aria-label="河北三维地球 / Hebei 3D globe"></canvas>
+  <div id="pins"></div>
+  <header>
+    <a href="/showcase/" class="back"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span data-en="Showcase">应用案例</span></a>
+    <div class="title"><h1 data-en="Explore China">探索中国</h1><span class="chapter" data-en="HEBEI">河北篇</span></div>
+    <button id="random" class="glass" disabled>
+      <svg class="shuffle" viewBox="0 0 24 24"><path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3M14 9c2-2 3-3 5-3h2m-3-3 3 3-3 3"/></svg>
+      <span><small id="next" data-en="Random destination">随机下一站</small><strong id="destination">···</strong></span>
+      <svg class="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg>
+    </button>
+  </header>
+  <nav>
+    <button id="home" class="glass"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4m10 6h-4m-6 10v-4M2 12h4"/><circle cx="12" cy="12" r="1"/></svg><span data-en="Hebei view">全省视角</span></button>
+    <div class="tools glass">
+      <button id="north" title="正北 / North up"><svg viewBox="0 0 28 28"><path fill="currentColor" stroke="none" d="M14 2 7 15l7-3 7 3Z"/><path fill="#92d6b970" stroke="none" d="M14 26 7 15l7-3 7 3Z"/></svg></button>
+      <button id="in" aria-label="放大 / Zoom in">+</button>
+      <button id="out" aria-label="缩小 / Zoom out">−</button>
+      <button id="tilt" title="切换俯视和倾斜 / Toggle tilt">3D</button>
+      <button id="source" aria-haspopup="dialog" aria-label="数据与技术实现 / Data and methods" title="数据与技术实现 / Data and methods"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg></button>
+    </div>
+  </nav>
+  <section id="near" class="glass">
+    <button id="toggle" aria-expanded="false" aria-controls="visible">
+      <svg viewBox="0 0 24 24"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></svg>
+      <span data-en="In view">当前视野</span><b id="count">0</b><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg>
+    </button>
+    <div id="visible" hidden></div>
+  </section>
+  <aside id="detail" class="glass" hidden aria-live="polite">
+    <button id="close" aria-label="关闭 / Close">×</button>
+    <small id="area"></small><h2 id="name"></h2>
+    <p id="story"></p><div id="snapshot"></div>
+    <button id="fly" data-en="Fly here ↗">飞到这里 ↗</button>
+  </aside>
+  <div id="status" role="status"><span data-en="Loading terrain…">正在加载地形…</span></div>
+  <footer>
+    <span id="scale"></span>
+    <span class="sources"><span id="credit"></span>
+      <a href="http://lbs.tianditu.gov.cn/server/administrative2.html" target="_blank" rel="noopener noreferrer" data-en="Places · Tianditu V2 ↗">地名来源 · 天地图行政区划 V2 ↗</a>
+      <span id="layers">GLO-90 + Bing Aerial · EPSG:3857</span></span>
+  </footer>
+</main>
+<dialog id="info" aria-labelledby="info-title">
+  <form method="dialog"><button aria-label="关闭 / Close">×</button></form>
+  <h2 id="info-title" data-en="Sources and scope">数据说明</h2>
+  <!-- sdk:places -->
+  <p data-en="Explore cities and counties in Hebei. Tianditu V2 provides one reference point for each administrative area. Points are not boundaries or building locations.">本页选取河北省的市、县级行政区。点位来自天地图行政区划 V2，表示行政区参考位置，不能据此判断辖区边界或建筑位置。</p>
+</dialog>
+<script src="/site.js?rev=REVISION"></script>
+<script src="/product.js?rev=REVISION"></script>
+<script src="/showcase/shared/scenes.js?rev=REVISION"></script>
+<script src="/assets/terra_browser_bundle.js?rev=REVISION"></script>
+<script src="/demo/imagery_stream.js?rev=REVISION"></script>
+<script src="/demo/globe.js?rev=REVISION"></script>
+<script src="/demo/viewer_status.js?rev=REVISION"></script>
+<script src="/showcase/shared/globe.js?rev=REVISION"></script>
+<script src="/showcase/shared/kdtree.js?rev=REVISION"></script>
+<script src="./spatial.js?rev=REVISION"></script>
+<script src="./places.js?rev=REVISION"></script>
+</body></html>

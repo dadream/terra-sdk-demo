@@ -75,6 +75,8 @@
     retryImagery: document.getElementById('retry-imagery'),
     imagery: document.getElementById('imagery-profile'),
     reset: document.getElementById('reset-view'),
+    shareCamera: document.getElementById('share-camera'),
+    developerToggle: document.getElementById('developer-toggle'),
     debugToggle: document.getElementById('debug-toggle'),
     environmentToggle: document.getElementById('environment-toggle'),
     environmentPanel: document.getElementById('environment-panel'),
@@ -154,10 +156,9 @@
     if (!elements.groundPick.hidden) renderPickedGround()
     if (state.scenarioPhase) liveReadouts.write(elements.scenarioStatus, text('demo.scenario.' + state.scenarioPhase))
     elements.workspaceTitle.textContent = text(layers ? 'demo.layers.workspace' : isGlobe ? 'demo.workspace' : 'demo.workspace.planar')
-    elements.mode.textContent = isGlobe
-      ? text('demo.globe') : text('demo.planar')
+    elements.mode.textContent = offline ? text('demo.grid') : isGlobe ? text('demo.globe') : 'PS 1k'
     liveReadouts.write(elements.cameraHeightLabel, text(isGlobe ? 'demo.cameraHeight' : 'demo.cameraRange'))
-    const resetLabel = text(layers ? 'demo.layers.reset' : beijing ? 'demo.beijing.reset' : isGlobe ? 'demo.globe' : 'demo.reset')
+    const resetLabel = text(beijing ? 'demo.beijing.reset' : isGlobe ? 'demo.layers.reset' : 'demo.reset')
     elements.reset.textContent = resetLabel
     elements.reset.title = resetLabel
     elements.reset.setAttribute('aria-label', resetLabel)
@@ -171,6 +172,7 @@
 
   document.body.dataset.embed = embedded ? 'true' : 'false'
   if (layers) elements.debugToggle.hidden = parameters.get('debug') !== '1'
+  elements.developerToggle.hidden = !layers || layers.privateView || !elements.debugToggle.hidden
   updateStaticLabels()
   window.addEventListener('terra-language-change', () => {
     updateStaticLabels()
@@ -566,8 +568,9 @@
   function setDebugVisible(visible) {
     state.debugVisible = Boolean(visible)
     elements.debug.hidden = !state.debugVisible
-    elements.scenarioControls.hidden = !state.debugVisible || !isGlobe
+    elements.scenarioControls.hidden = !state.debugVisible || !isGlobe || elements.debugToggle.hidden
     elements.debugToggle.setAttribute('aria-pressed', String(state.debugVisible))
+    elements.developerToggle.setAttribute('aria-pressed', String(state.debugVisible))
     if (!state.debugVisible) {
       state.debugCopying = false
       state.debugCopyResult = null
@@ -605,6 +608,37 @@
     const {terraTerrainSwitch, ...rest} = window.history.state
     window.history.replaceState(rest, '', window.location.href)
     return terraTerrainSwitch
+  }
+
+  function wireCameraShare() {
+    if (embedded || layers?.privateView) return
+    const dialog = document.getElementById('camera-dialog')
+    const input = document.getElementById('camera-link')
+    const result = document.getElementById('camera-copy-status')
+    const signal = state.lifetime.signal
+    elements.shareCamera.hidden = false
+    elements.shareCamera.addEventListener('click', () => {
+      if (!state.viewer) return
+      const href = TerraGlobe.cameraURL(location.origin,state.viewer.camera.getView(),{
+        offline, terrain:layers?.name || preview?.terrain || (parameters.get('terrain') === '1' ? '1' : null),
+        imagery:layers?.imagery || state.activeImage
+      })
+      if (!href) return
+      result.textContent = ''
+      input.value = href
+      dialog.showModal()
+      input.select()
+    },{signal})
+    document.getElementById('camera-copy').addEventListener('click',async () => {
+      try {
+        await navigator.clipboard.writeText(input.value)
+        result.textContent = text('demo.debug.copied')
+      } catch {
+        input.focus()
+        input.select()
+        result.textContent = text('demo.share.manual')
+      }
+    },{signal})
   }
 
   function wireControls(transfer) {
@@ -668,12 +702,19 @@
       else if (isGlobe) viewer.camera.showGlobe()
       else viewer.camera.reset()
     })
-    elements.debugToggle.addEventListener('click', () => {
+    function toggleDiagnostics() {
       if (!state.viewer) return
       const next = !state.debugVisible
       if (next) setEnvironmentPanelVisible(false)
       setDebugVisible(next)
-    })
+    }
+    elements.debugToggle.addEventListener('click', toggleDiagnostics)
+    elements.developerToggle.addEventListener('click', toggleDiagnostics)
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || document.getElementById('camera-dialog').open) return
+      if (state.debugVisible) setDebugVisible(false)
+      if (!elements.environmentPanel.hidden) setEnvironmentPanelVisible(false)
+    },{signal:state.lifetime.signal})
     elements.debugPause.addEventListener('click', () => setDebugPaused(!state.debugPaused))
     elements.debugCopy.addEventListener('click', copyDiagnostics)
     elements.retryImagery.addEventListener('click', () => {
@@ -710,6 +751,7 @@
       const source = target?.imagery || name
       const url = layers ? TerraGlobe.urlFor(layers,layers.name,source,new URL(window.location.href))
         : new URL(window.location.href)
+      if (url.hash.startsWith('#camera=')) url.hash = ''
       if (target && source === 'none') url.searchParams.delete('imagery')
       else url.searchParams.set('imagery', source)
       // Keep the current viewer and its terrain cache for texture-only switches.
@@ -734,6 +776,7 @@
         const imagery = await loadImagery(source)
         if (state.destroyed || revision !== imageryRevision) return
         state.viewer.imagery.setSource(imagery)
+        state.activeImage = source
         if (layers) {
           elements.imagery.value = layers.imagery = source
           state.controls.refresh()
@@ -815,6 +858,7 @@
 
   function renderStatus(current) {
     const view = current.view || {}, eyeMode = view.schema === 'terra.eye-view.v1'
+    elements.shareCamera.disabled = eyeMode
     viewerStatus.updateWalkControls(elements.scenarioControls, state.viewer.camera, view)
     for (const id of ['zoom-in', 'zoom-out', 'top-down', 'tilt-45', 'observe-sun'])
       document.getElementById(id).disabled = eyeMode
@@ -1110,6 +1154,7 @@
     const valid = ['blue-marble', 'none', 'tianditu-img-c', 'tianditu-img-w'].includes(requested) ||
       localNames.has(requested)
     const requestedImagery = offline ? 'grid' : layers?.imagery || preview?.imagery || (valid ? requested : fallback)
+    state.activeImage = requestedImagery
     elements.imagery.value = isGlobe ? (preview?.value || requestedImagery) : 'ps-1k'
     if (beijing && !/^bj-glo90-[0-9a-f]{16}$/.test(previewId)) throw Error(text('demo.beijing.unavailable'))
     const cacheMode = new Map([['cold', 'reload'], ['revalidate', 'no-cache'],
@@ -1145,6 +1190,8 @@
       viewport: viewport(),
       interaction: { inertiaEnabled: true }
     }
+    const camera = !layers?.privateView && TerraGlobe.readCamera(window.location.hash, mode)
+    if (camera) options.initialView = camera
     options.webgl1 = parameters.get('webgl') === '1'
     const profile = parameters.get('profile')
     if (['mini', 'mobile', 'desktop'].includes(profile)) options.profile = profile
@@ -1159,9 +1206,9 @@
       }
       if (parameters.get('bootstrap') === '0') options.terrainBootstrap = false
       if (transfer) options.initialView = transfer.view
-      else if (layers?.initial) options.initialView = layers.initial
-      else if (beijing) options.initialView = ridgeView()
-      else options.initialTarget = {
+      else if (!camera && layers?.initial) options.initialView = layers.initial
+      else if (!camera && beijing) options.initialView = ridgeView()
+      else if (!camera) options.initialTarget = {
         longitudeDegrees: 116.4074,
         latitudeDegrees: 39.9042
       }
@@ -1177,6 +1224,10 @@
     state.creating = state.manifestRequest = null
     if (state.destroyed) return
     state.viewer = viewer
+    // Planar startup fits the dataset after decoding its bounds. Restore an
+    // explicit shared view after that fit, before the first user interaction.
+    if (camera && !isGlobe) viewer.camera.setView(camera)
+    wireCameraShare()
     state.viewport = options.viewport
     state.suspended = document.hidden
     if (state.suspended) viewer.pause()
@@ -1247,6 +1298,7 @@
     if (state.destroyed || error.message === 'Navigation scenario cancelled') return
     if (layers && !window.__terraProductDemo) return failLayers(error)
     showError(error)
+    if (!isGlobe && !state.viewer) document.getElementById('planar-help').hidden = false
     if (!window.__terraProductDemo) {
       await destroy()
       if (beijing) elements.imagery.disabled = false

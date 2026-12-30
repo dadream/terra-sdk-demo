@@ -295,3 +295,42 @@ test('optional workstation pins serve only the public catalog through one upstre
     await new Promise(resolve => remote.close(resolve))
   }
 })
+
+test('workstation LAN imagery opt-in checks both socket endpoints and never expands control access', t => {
+  const {aerialGateway} = require('../aerial')
+  const {loopback} = require('../control')
+  const address = '192.168.1.2'
+  const host = address + ':18766', origin = 'http://' + host
+  const settings = {TERRA_UPSTREAM_ORIGIN:'http://127.0.0.1:1'}
+  const relay = ip => {
+    const app = aerialGateway({...settings,TERRA_WORKSTATION_LAN_ADDRESS:ip},new Set())
+    t.after(()=>app.close())
+    return app
+  }
+  const request = (socket={},headers={})=>({
+    socket:{localPort:18766,localAddress:address,remoteAddress:'192.168.1.50',...socket},
+    headers:{host,...headers}
+  })
+  const lan = relay(address)
+  assert.equal(relay().allowed(request()),false)
+  assert.equal(loopback(request()),false)
+  assert.equal(lan.allowed(request()),true)
+  assert.equal(lan.allowed(request({remoteAddress:'192.168.1.15'},
+    {origin,referer:origin+'/demo/globe/','sec-fetch-site':'same-origin'})),true)
+  assert.equal(lan.allowed(request({remoteAddress:'::ffff:192.168.1.2',localAddress:'::ffff:'+address})),true)
+  assert.deepEqual(lan.options(request()),ids)
+  assert.equal(lan.allowed(request({remoteAddress:'127.0.0.1',localAddress:'127.0.0.1'},
+    {host:'127.0.0.1:18766'})),true)
+  for (const remoteAddress of ['192.168.10.50','192.168.2.2','192.168.1.255','10.0.0.2','::1','127.0.0.1'])
+    assert.equal(lan.allowed(request({remoteAddress})),false)
+  for (const localAddress of ['192.168.1.50','127.0.0.1'])
+    assert.equal(lan.allowed(request({localAddress})),false)
+  for (const headers of [{host:address},{host:'192.168.1.50:18766'},{host:'localhost:18766'},
+    {origin:origin+'0'},{referer:origin+'0/'},{'sec-fetch-site':'cross-site'},
+    {'x-forwarded-for':address},{forwarded:'for='+address},{'x-real-ip':address}]) {
+    assert.equal(lan.allowed(request({},headers)),false)
+    assert.deepEqual(lan.options(request({},headers)),[])
+  }
+  for (const ip of ['0.0.0.0','192.168.1.0','127.0.0.1','192.168.1.2:18766','172.32.0.2','example.com'])
+    assert.throws(()=>relay(ip),/private workstation/)
+})

@@ -1,10 +1,11 @@
 'use strict'
 
 const TerraPreview = (() => {
+  const tr = (zh,en) => globalThis.window?.TerraSiteI18n?.language === 'en' ? en : zh
   function manifestPath(part) {
     if (!/^job-[0-9a-f]{32}$/.test(part.datasetId) ||
         part.manifestPath !== '/terra/v1/datasets/' + part.datasetId + '/manifest')
-      throw Error('服务地址无效，请刷新任务。')
+      throw Error(tr('服务地址无效，请刷新任务。','Invalid service URL. Refresh the job.'))
     return part.manifestPath
   }
 
@@ -69,13 +70,13 @@ const TerraPreview = (() => {
         const rect = canvas.getBoundingClientRect()
         const hit = session.viewer.pickGround({x:event.clientX-rect.left,y:event.clientY-rect.top})
         const text = $('pick')
-        if (!hit) text.textContent = '未拾取到地表，请在地形就绪后重试。'
+        if (!hit) text.textContent = tr('未拾取到地表，请在地形就绪后重试。','No surface found. Try again after the terrain loads.')
         else if (hit.mode === 'globe') {
           const id = grid.tile(hit.longitudeDegrees,hit.latitudeDegrees)
           text.textContent = hit.longitudeDegrees.toFixed(5)+'°, '+hit.latitudeDegrees.toFixed(5)+'° · '+
-            (part.tileIds.includes(id) ? id+' · 高程 '+hit.heightMeters.toFixed(1)+' 米' : '超出本分区范围')
+            (part.tileIds.includes(id) ? id+tr(' · 高程 ',' · Elevation ')+hit.heightMeters.toFixed(1)+tr(' 米',' m') : tr('超出本分区范围','Outside this part'))
         } else {
-          text.textContent = '局部坐标 X '+hit.x.toFixed(2)+' 米，Y '+hit.y.toFixed(2)+' 米 · 高程 '+hit.heightMeters.toFixed(1)+' 米'
+          text.textContent = tr('局部坐标 X ','Local X ')+hit.x.toFixed(2)+tr(' 米，Y ',' m, Y ')+hit.y.toFixed(2)+tr(' 米 · 高程 ',' m · Elevation ')+hit.heightMeters.toFixed(1)+tr(' 米',' m')
         }
       })
     }
@@ -91,19 +92,19 @@ const TerraPreview = (() => {
           devicePixelRatio:Math.min(2,window.devicePixelRatio || 1)}
       }
       const globe = job.mode === 'globe', base = document.body.dataset.runtime
-      $('preview-title').textContent = globe ? '球面地形 · 128' : '平面地形 · 64'
-      $('view-info').textContent = 'Copernicus DEM GLO-90 · '+part.tileIds.join(' / ')+' · 版本 '+part.revision+
-        ' · 每幅西南角起向东、向北各 1°。'+(job.shared ? '限时只读分享。' : '个人预览。')
+      $('preview-title').textContent = globe ? tr('球面地形 · 128','Globe terrain · 128') : tr('平面地形 · 64','Planar terrain · 64')
+      $('view-info').textContent = 'Copernicus DEM GLO-90 · '+part.tileIds.join(' / ')+tr(' · 版本 ',' · Version ')+part.revision+
+        tr(' · 每幅西南角起向东、向北各 1°。',' · Each tile extends 1° east and north from its southwest corner. ')+(job.shared ? tr('限时只读分享。','Temporary read-only preview.') : tr('个人预览。','Private preview.'))
       $('copy').hidden = Boolean(job.shared)
-      $('pick').textContent = '点击地形拾取高程，拖动平移，按住 Shift 拖动旋转。'
-      $('scene-status').textContent = '加载地形…'
+      $('pick').textContent = tr('点击地形拾取高程，拖动平移，按住 Shift 拖动旋转。','Click for elevation. Drag to pan or Shift + drag to rotate.')
+      $('scene-status').textContent = tr('加载地形…','Loading terrain…')
       dialog.showModal()
       try {
         const path = manifestPath(part)
         if (!job.shared) $('copy').onclick = async () => {
           try {
             await navigator.clipboard.writeText(location.origin + path)
-            if (active === session) $('pick').textContent = '已复制清单地址。访问需要当前账号的登录会话。'
+            if (active === session) $('pick').textContent = tr('已复制清单地址。访问需要当前账号的登录会话。','Manifest URL copied. Access requires your current session.')
           } catch {
             if (active === session) $('pick').textContent = location.origin + path
           }
@@ -122,7 +123,7 @@ const TerraPreview = (() => {
         if (globe && part.tileIds.length > 1) {
           const tiles = $('preview-tiles')
           tiles.hidden = false
-          tiles.append('定位分幅')
+          tiles.append(tr('定位分幅','Locate tile'))
           for (const id of part.tileIds) {
             const focus = document.createElement('button')
             focus.textContent = id
@@ -136,7 +137,7 @@ const TerraPreview = (() => {
           if (active !== session) return
           const scene = viewer.getSceneState()
           $('scene-status').textContent = scene.status === 'failed' || scene.status === 'degraded'
-            ? '部分数据加载失败，请刷新任务后重新预览。' : scene.coverage.available ? '' : '加载地形…'
+            ? tr('部分数据加载失败，请刷新任务后重新预览。','Some data failed to load. Refresh the job and reopen the preview.') : scene.coverage.available ? '' : tr('加载地形…','Loading terrain…')
         }
         viewer.on('statechange',session.render)
         session.render()
@@ -147,7 +148,7 @@ const TerraPreview = (() => {
         })
         session.observer.observe(canvas)
       } catch (error) {
-        if (active === session) $('scene-status').textContent = '预览不可用，请确认服务已就绪且浏览器支持 WebGL。'
+        if (active === session) $('scene-status').textContent = tr('预览不可用，请确认服务已就绪且浏览器支持 WebGL。','Preview unavailable. Check the service and WebGL support.')
       }
     }
     return {open, close}

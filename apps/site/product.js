@@ -12,12 +12,77 @@
   language()
   window.addEventListener('terra-language-change',language)
 
+  // Without scripting the links stay visible and the submenus use native details.
+  const nav=document.querySelector('.site-nav')
+  if (nav) {
+    const toggle=nav.querySelector('.nav-toggle')
+    const expanded=()=>toggle.getAttribute('aria-expanded')==='true'
+    function close() {
+      toggle.setAttribute('aria-expanded','false')
+      for (const group of nav.querySelectorAll('details[open]')) group.open=false
+    }
+    toggle.hidden=false
+    toggle.addEventListener('click',()=>{
+      if (expanded()) close()
+      else toggle.setAttribute('aria-expanded','true')
+    })
+    document.addEventListener('focusin',event=>{
+      if (!nav.contains(event.target)) return close()
+      for (const group of nav.querySelectorAll('details[open]'))
+        if (!group.contains(event.target)) group.open=false
+    })
+    document.addEventListener('click',event=>{
+      if (!nav.contains(event.target) || event.target.closest('a')) close()
+    })
+    nav.addEventListener('keydown',event=>{
+      if (event.key!=='Escape') return
+      const open=nav.querySelector('details[open]')
+      if (open) {
+        open.open=false
+        open.querySelector('summary').focus()
+      } else if (expanded()) {
+        close()
+        toggle.focus()
+      }
+    })
+    window.addEventListener('pagehide',close)
+  }
+
+  const filters = all('.show-filters button')
+  if (filters.length) {
+    function filterCases() {
+      const key = location.hash.slice(1)
+      const active = Array.from(filters).find(button=>button.dataset.filter===key) || filters[0]
+      for (const button of filters) button.setAttribute('aria-pressed',String(button===active))
+      let collections=0, cases=0
+      for (const card of all('.show-card')) {
+        card.hidden = active.dataset.filter!=='all' && !card.dataset.group.split(' ').includes(active.dataset.filter)
+        if (!card.hidden) {
+          if (card.dataset.group.split(' ').includes('collections')) collections++
+          cases+=Number(card.dataset.count||1)
+        }
+      }
+      const count=document.querySelector('#show-count')
+      if (count) {
+        count.textContent=tr((collections?collections+' 个主题合集 · ':'')+cases+' 个案例',
+          (collections?collections+(collections===1?' collection · ':' collections · '):'')+cases+(cases===1?' case':' cases'))
+      }
+    }
+    for (const button of filters) button.addEventListener('click',()=>{ location.hash=button.dataset.filter })
+    window.addEventListener('hashchange',filterCases)
+    window.addEventListener('terra-language-change',filterCases)
+    filterCases()
+  }
+
   // Keep the cover independent of the GPU and gateway until explicitly opened.
   const start=document.querySelector('[data-start]')
   if (start) {
+    start.hidden=false
     let frame
     function label() {
-      start.textContent=frame?tr('关闭预览 ×','Close preview ×'):tr('▶  加载交互地球','▶  Load interactive globe')
+      start.textContent=frame?tr('关闭预览 ×','Close preview ×'):tr('▶  在此预览','▶  Preview here')
+      start.setAttribute('aria-expanded',String(!!frame))
+      if (frame) frame.title=tr('交互地球','Interactive globe')
     }
     function stop() {
       frame?.remove()
@@ -27,13 +92,13 @@
     start.addEventListener('click',()=>{
       if (frame) return stop()
       frame=document.createElement('iframe')
-      frame.title=tr('交互地球','Interactive globe')
       frame.src='/demo/globe/?embed=1'
       start.closest('figure').prepend(frame)
       label()
     })
     window.addEventListener('pagehide',stop)
     window.addEventListener('terra-language-change',label)
+    label()
   }
   for (const pre of all('.prose pre')) {
     const group=document.createElement('div'), button=document.createElement('button')

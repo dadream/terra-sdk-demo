@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="same-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'">
+  <title data-en="Tiger Leaping Gorge · Terrain postcard | Terra">虎跳峡地形明信片 | Terra</title>
+  <link rel="stylesheet" href="./gorge.css?rev=REVISION">
+  <link rel="stylesheet" href="/showcase/shared/panels.css?rev=REVISION">
+</head>
+<body data-glo90="TERRAIN">
+<main>
+  <canvas id="globe" aria-label="虎跳峡三维地形 / Tiger Leaping Gorge in 3D"></canvas>
+  <header>
+    <a href="/showcase/" class="back"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span data-en="Showcase">应用案例</span></a>
+    <div class="place">
+      <div class="eyebrow" data-en="YUNNAN  /  TERRAIN POSTCARD">云南 · 地形明信片</div>
+      <h1><span data-en="Tiger Leaping Gorge">虎跳峡</span><i aria-hidden="true">滇</i></h1>
+      <a class="coordinates" href="https://www.wikidata.org/wiki/Q1460797" target="_blank" rel="noopener noreferrer" aria-label="区域参考坐标来源 / Area coordinates · Wikidata">27.23° N &nbsp; 100.14° E ↗</a>
+    </div>
+  </header>
+  <nav class="glass">
+    <button id="home" aria-label="恢复全景 / Reset view" disabled>
+      <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></svg><span data-en="Reset">恢复全景</span>
+    </button>
+    <button id="share" aria-label="复制预设视角链接 / Copy preset link">
+      <svg viewBox="0 0 24 24"><path d="m9 15 6-6m-5 10-1 1a5 5 0 0 1-7-7l4-4a5 5 0 0 1 7 0m1-4 1-1a5 5 0 0 1 7 7l-4 4a5 5 0 0 1-7 0"/></svg><span data-en="Share preset">分享预设</span>
+    </button>
+    <button id="help" aria-label="如何实现 / How it works">
+      <svg viewBox="0 0 24 24"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></svg><span data-en="How it works">如何实现</span>
+    </button>
+  </nav>
+  <aside hidden id="compass" aria-hidden="true">
+    <div id="needle"><b>N</b><svg viewBox="0 0 28 28"><path fill="currentColor" d="M14 1 7 15l7-3 7 3Z"/><path fill="#ffffff90" d="M14 27 7 15l7-3 7 3Z"/></svg></div>
+  </aside>
+  <div id="status" role="status">
+    <span id="message" data-en="Loading the gorge…">正在加载峡谷地形…</span>
+    <button id="retry" hidden data-en="Reload">重新加载</button>
+  </div>
+  <section class="postcard" aria-label="预设视角 / Presets">
+    <div class="caption">
+      <p id="story" aria-live="polite"></p>
+      <a href="/showcase/transect/"><svg viewBox="0 0 24 24"><path d="M2 4v16h20M5 15l5-8 4 5 7-9"/></svg><span data-en="Draw a transect ↗">自选地形剖面 ↗</span></a>
+    </div>
+    <div class="strip glass">
+      <button data-view="overview" disabled>
+        <svg viewBox="0 0 48 36"><path d="M3 11C8 5 14 7 20 3M3 19C8 12 17 13 22 7L27 3M3 27C11 19 17 21 25 12L34 3M13 33C20 23 27 28 34 19S39 13 45 11M22 33C31 28 35 30 39 23L45 19M36 33L45 27"/><path class="ink" d="M6 33C12 24 30 26 28 18S38 8 43 3"/></svg>
+        <span data-en="Above">高空俯瞰</span>
+      </button>
+      <button data-view="valley" disabled>
+        <svg viewBox="0 0 48 36"><path d="M2 4 14 9 20 20 24 22M2 12 11 16 18 24M2 20 8 23 12 26M46 3 37 9 32 19 24 22M46 12 39 16 36 21 30 24M46 19 42 22 38 26"/><path class="ink" d="M24 22C20 26 38 25 29 28S10 28 8 33"/></svg>
+        <span data-en="Downstream">顺谷远眺</span>
+      </button>
+      <button data-view="ridge" disabled>
+        <svg viewBox="0 0 48 36"><path d="M2 24 9 15 14 19 25 5 33 15 38 9 46 20M14 19 8 27M25 5 24 15 18 22M25 5 29 18M38 9 32 21"/><path class="ink" d="M2 31 11 26 19 29 36 22 46 25M22 33 36 28 46 31"/></svg>
+        <span data-en="Ridgeline">横看山脊</span>
+      </button>
+      <button id="orbit" data-state="idle" disabled>
+        <svg viewBox="0 0 24 24"><path class="play" d="m7 4 12 8-12 8Z"/><path class="pause" d="M5 4h5v16H5ZM14 4h5v16h-5Z"/></svg>
+        <span id="motion" data-en="Orbit">环绕</span>
+      </button>
+    </div>
+  </section>
+  <footer>
+    <span id="scale" hidden></span>
+    <span id="credit"></span>
+    <span id="layers">GLO-90 + Bing Aerial · EPSG:3857</span>
+  </footer>
+  <div id="feedback" role="status" hidden data-en="Preset link copied">预设视角链接已复制</div>
+</main>
+<dialog id="info" class="glass" aria-labelledby="heading">
+  <form method="dialog"><button aria-label="关闭 / Close">×</button></form>
+  <h2 id="heading" data-en="How it works">如何实现</h2>
+  <!-- sdk:gorge -->
+  <p data-en="Each preset stores a target, range, heading and tilt. flyTo moves to that frame. Orbit turns around the current target. Drag to explore, or select a preset again to restore its composition.">每个预设保存目标点、视距、朝向和倾角。用 flyTo 切换预设，用环绕从不同方向观察当前目标。拖动地图可自由探索，再点预设即可恢复构图。</p>
+  <p data-en="With an initialized viewer, this starts a clockwise orbit.">在已创建 viewer 的页面执行以下代码，绕当前目标顺时针观察。</p>
+  <pre><code id="example"></code></pre>
+  <p data-en="Pause and resume with pauseMotion and resumeMotion. Use stopMotion to give control back to the visitor. Shared links restore only the selected preset.">用 pauseMotion 和 resumeMotion 暂停或继续，手动操作时用 stopMotion 停止。分享链接仅保存所选预设。</p>
+  <p data-en="The coordinates under the title locate the region. Camera targets are illustrative viewpoints for terrain exploration.">标题下的坐标用于区域定位。镜头目标为地形取景参考点，仅供浏览。</p>
+  <div class="links">
+    <a href="https://www.wikidata.org/wiki/Q1460797" target="_blank" rel="noopener noreferrer" data-en="Area · Wikidata ↗">区域坐标 · Wikidata ↗</a>
+  </div>
+</dialog>
+<dialog id="copy" class="glass" aria-labelledby="copy-heading">
+  <form method="dialog"><button aria-label="关闭 / Close">×</button></form>
+  <h2 id="copy-heading" data-en="Copy the preset link">复制预设视角链接</h2>
+  <input id="url" readonly aria-labelledby="copy-heading">
+</dialog>
+<script src="/site.js?rev=REVISION"></script>
+<script src="/product.js?rev=REVISION"></script>
+<script src="/showcase/shared/scenes.js?rev=REVISION"></script>
+<script src="/assets/terra_browser_bundle.js?rev=REVISION"></script>
+<script src="/demo/imagery_stream.js?rev=REVISION"></script>
+<script src="/demo/globe.js?rev=REVISION"></script>
+<script src="/demo/viewer_status.js?rev=REVISION"></script>
+<script src="/showcase/shared/globe.js?rev=REVISION"></script>
+<script src="./gorge.js?rev=REVISION"></script>
+</body></html>

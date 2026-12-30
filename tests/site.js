@@ -40,6 +40,164 @@ const catalog = read('site.js')
 
 const terrain = process.env.TERRA_TERRAIN_DEMO === '1'
 const pages = ['', 'docs/', 'docs/self-host/', 'skills/', 'products/', 'products/sdk/', 'products/builder/', 'products/server/', 'downloads/', 'license/', 'services/', 'docs/quickstart/', 'demo/globe/', 'demo/planar/']
+const {cases,groups,collections} = require('../apps/product/showcase_data')
+const gallery = read('showcase/index.html')
+for (const [doc,[dir]] of Object.entries(require('../apps/product/manuals').manuals)) {
+  pages.push(dir)
+  const page=read(dir+'index.html')
+  assert.ok(page.includes('href="/docs/public/'+doc+'.md"'))
+  assert.match(page,/class="manual-toc"/)
+  assert.match(page,/src="\/manual\.js\?rev=/)
+  assert.equal(read('docs/public/'+doc+'.md'),execFileSync('tar',['-xOzf',file(info.skills),'docs/public/'+doc+'.md'],{encoding:'utf8'}))
+}
+assert.match(read('docs/quickstart/index.html'),/example\.html\?sample=grid/)
+assert.match(read('docs/api/index.html'),/id="相机飞行"/)
+const showcases = require('../scripts/showcase').applications(info.globeDatasets?.glo90)
+const revision = gallery.match(/src="\/site\.js(\?rev=[0-9a-f]{12})"/)?.[1]
+assert.ok(revision,'Missing site revision')
+const caseAssets = {
+  skyline:['model.js','map.js','skyline.js','skyline.css','tai.json'],
+  'historic-cities':['atlas.json'],
+  'heritage-sites':['atlas.json'],
+  attractions:['atlas.json'],
+  'dem-study':['model.js','study.js','study.css','profiles.json'],
+  'sichuan-drive':['route.json'],
+  cycling:['route.json'],
+  gpx:['model.js','gpx.js','gpx.css','sample.json'],
+  gorge:['gorge.js','gorge.css'],
+  passes:['model.js','map.js','profile.js','passes.js','passes.css','shanhaiguan.json'],
+  transect:['profile.js','transect.js','transect.css'],
+  'ancient-trails':['model.js','map.js','huihang.js','huihang.css','huihang.json']
+}
+assert.ok(read('index.html').includes('href="/showcase/"'))
+assert.equal(new Set(cases.map(c=>c.id)).size,cases.length)
+const parents=new Map()
+for (const {id,title,members} of collections) {
+  const dir='showcase/collections/'+id+'/'
+  const html=read(dir+'index.html')
+  pages.push(dir)
+  assert.ok(gallery.includes('href="/'+dir+'"'))
+  assert.ok(gallery.includes('src="/assets/showcase/collection-'+id+'.svg'+revision+'"'))
+  assert.ok(title.every(value=>html.includes(value)))
+  assert.doesNotMatch(html, /<iframe|<canvas|terra_browser_bundle|\/terra\/v1\//)
+  for (const member of members) {
+    assert.ok(!parents.has(member.id))
+    parents.set(member.id,dir)
+    for (const key of Object.keys(member.stops)) {
+      const href='/showcase/'+member.id+'/?'+member.param+'='+key
+      assert.equal(html.includes('href="'+href+'"'),showcases.has(member.id),href)
+    }
+  }
+}
+assert.equal((gallery.match(/class="show-card"/g)||[]).length,cases.length-parents.size+collections.length)
+assert.deepEqual(fs.readdirSync(file('assets/showcase')).sort(),
+  [...cases.map(c=>c.id+'.svg'),...collections.map(c=>'collection-'+c.id+'.svg')].sort())
+for (const id of ['long-march','chongqing','peaks','great-wall','three-gorges','terrain-story'])
+  assert.ok(!fs.existsSync(file('showcase/'+id)),id)
+assert.deepEqual(new Set(cases.map(c=>c.group)),new Set(Object.keys(groups)))
+assert.doesNotMatch(gallery, /<iframe|<canvas|terra_browser_bundle|\/terra\/v1\//)
+pages.push('showcase/')
+for (const {id,group,title} of cases) {
+  const dir = 'showcase/'+id+'/'
+  pages.push(dir)
+  const parent=parents.get(id) || 'showcase/'
+  const listing=read(parent+'index.html')
+  assert.ok(listing.includes('data-group="'+group+'" href="/'+dir+'"'),id)
+  assert.ok(listing.includes('src="/assets/showcase/'+id+'.svg'+revision+'"'),id)
+  if (parents.has(id)) assert.ok(!gallery.includes('href="/'+dir+'"'))
+  assert.ok(gallery.includes('data-filter="'+group+'"'))
+  const detail = read(dir+'index.html')
+  assert.ok(title.every(value=>detail.includes(value)),id)
+  assert.ok(detail.includes('href="/'+parent+'"'),id)
+  assert.match(detail,/Bing Aerial · EPSG:3857/)
+  assert.doesNotMatch(detail,/img_c|tianditu-img-c/)
+  const live = showcases.has(id)
+  assert.equal(detail.includes('class="case-guide"'),live,id)
+  assert.ok(detail.includes('href="/docs/api/"'),id)
+  if (live) {
+    assert.ok(detail.includes('data-glo90="'+info.globeDatasets.glo90+'"'),id)
+    assert.ok(detail.includes('data-sdk-version="'+manifest.sdk_version+'"'),id)
+    assert.ok(detail.includes('data-sdk-release="'+manifest.web_release_id+'"'),id)
+    const scripts = [...detail.matchAll(/<script src="([^"]+)"/g)].map(m=>new URL(m[1],'https://example.invalid/'+dir).href)
+    const loaders = scripts.filter(url=>url.includes('terra_browser_bundle.js') || url.includes('/shared/globe.js'))
+    assert.deepEqual(loaders,[
+      'https://example.invalid'+info.globe128Runtime.base+'terra_browser_bundle.js'+revision,
+      'https://example.invalid/showcase/shared/globe.js'+revision
+    ],id)
+  } else assert.doesNotMatch(detail,/data-sdk-version|data-sdk-release|shared\/globe\.js/)
+  if (Object.hasOwn(caseAssets,id)) {
+    const card = listing.split('href="/'+dir+'"')[1].split('</a>')[0]
+    assert.equal(card.includes('进入地图'),live)
+    assert.equal(card.includes('方案预览'),!live)
+    const assets = caseAssets[id]
+    assert.deepEqual(fs.readdirSync(file(dir)).sort(),['index.html',...(live ? assets : [])].sort())
+    if (live) {
+      assert.match(detail,/<canvas id="globe"/)
+      assert.doesNotMatch(detail,/REVISION|<iframe|data-filter=|data-fixture/)
+      for (const asset of assets) {
+        if (asset.endsWith('.json'))
+          assert.deepEqual(JSON.parse(read(dir+asset)),require('../apps/site/'+dir+asset))
+        else assert.ok(detail.includes('./'+asset+revision+'"'))
+      }
+      if (id==='ancient-trails') for (const script of ['profile','stroke'])
+        assert.ok(detail.includes('../taishan/'+script+'.js'+revision+'"'))
+      if (id==='passes') assert.ok(detail.includes('../taishan/stroke.js'+revision+'"'))
+      if (assets.includes('route.json')) {
+        for (const file of ['road.css','road-model.js','road-map.js','road.js'])
+          assert.ok(detail.includes('/showcase/shared/'+file+revision+'"'),id+' '+file)
+      }
+      if (assets.includes('atlas.json')) {
+        for (const file of ['hebei.css','hebei_model.js','hebei_map.js','hebei.js'])
+          assert.ok(detail.includes('/showcase/shared/'+file+revision+'"') ||
+            detail.includes('../shared/'+file+revision+'"'),id+' '+file)
+      }
+      if (id==='dem-study') for (const file of ['map.js','passes.css'])
+        assert.ok(detail.includes('../passes/'+file+revision+'"'))
+      if (id==='gorge') assert.match(detail,/href="\/showcase\/transect\/"/)
+      continue
+    }
+  }
+  if (id==='places') {
+    assert.deepEqual(fs.readdirSync(file(dir)).sort(),
+      live ? ['hebei.json','index.html','places.css','places.js','spatial.js'] : ['index.html'])
+    if (live) assert.deepEqual(fs.readdirSync(file('showcase/shared')).sort(),[
+      'globe.js','kdtree.js','panels.css','scenes.js','hebei.css','hebei_model.js','hebei_map.js','hebei.js',
+      'road.css','road-model.js','road-map.js','road.js'].sort())
+    else assert.ok(!fs.existsSync(file('showcase/shared/kdtree.js')))
+  }
+  if (id==='taishan') {
+    const card = listing.split('href="/'+dir+'"')[1].split('</a>')[0]
+    assert.equal(card.includes('进入地图'),live)
+    assert.deepEqual(fs.readdirSync(file(dir)).sort(),
+      (live ? ['index.html','taishan.js','profile.js','stroke.js','imagery.js','taishan.css','route.js','trails.js','trails.json',
+        'landmarks.js','landmarks.json'] : ['index.html']).sort())
+    if (live) {
+      assert.deepEqual(JSON.parse(read(dir+'trails.json')),require('../apps/site/showcase/taishan/trails.json'))
+      assert.deepEqual(JSON.parse(read(dir+'landmarks.json')),require('../apps/site/showcase/taishan/landmarks.json'))
+      assert.match(detail,/\.\/landmarks\.js\?rev=/)
+      assert.match(detail,/<canvas id="globe"/)
+      assert.doesNotMatch(detail,/data-fixture|<iframe/)
+      continue
+    }
+  }
+  if (id==='places' && live) {
+    const scripts = [...detail.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1])
+    assert.deepEqual(scripts.slice(-4),[
+      '/showcase/shared/globe.js','/showcase/shared/kdtree.js','./spatial.js','./places.js'
+    ].map(src=>src+revision))
+    assert.match(detail,/<canvas id="globe"/)
+    assert.match(detail,/href="\/showcase\/"/)
+    assert.match(detail,/id="snapshot"/)
+    assert.doesNotMatch(detail+read(dir+'places.js'),/id="coords"|° [EN]/)
+    assert.doesNotMatch(detail,/<select|<input|<iframe|data-filter=/)
+    assert.ok(gallery.includes('进入地图'))
+    assert.deepEqual(JSON.parse(read(dir+'hebei.json')),require('../apps/site/showcase/places/hebei.json'))
+    continue
+  }
+  assert.ok(detail.includes('src="/assets/showcase/'+id+'.svg'+revision+'"'))
+  assert.match(detail,/GLO-90 .*Bing Aerial · EPSG:3857/)
+  assert.doesNotMatch(detail, /<iframe|<canvas|terra_browser_bundle|data-filter=|class="show-card"/)
+}
 assert.equal(Boolean(info.terrainDemo),terrain)
 assert.equal(read('index.html').includes('href="/demo/terrain/"'),terrain)
 if (terrain) {
@@ -67,12 +225,37 @@ for (const page of pages) {
       assert.match(href,/^https:\/\/github\.com\/dadream\/terra-(?:sdk-public|builder)(?:\/|$)/)
       continue
     }
+    if (page==='showcase/taishan/' && ([
+      'http://lbs.tianditu.gov.cn/server/search2.html',
+      'https://www.openstreetmap.org/copyright',
+      'https://tsgw.taian.gov.cn/picture/0/92634d383ad0477bbb2cf0a7ead9fd07.jpg',
+      'https://tubudili.com/zh/taishan-hongmen-yuhuangding/',
+      'https://tubudili.com/zh/trails/'
+    ].includes(href) || /^https:\/\/tsgw\.taian\.gov\.cn\/art\/\d{4}\/\d+\/\d+\/art_\d+_\d+\.html$/.test(href))) continue
+    if (page==='showcase/places/' && href==='http://lbs.tianditu.gov.cn/server/administrative2.html') continue
+    if (['showcase/historic-cities/','showcase/heritage-sites/','showcase/attractions/'].includes(page) &&
+        href==='http://lbs.tianditu.gov.cn/server/search2.html') continue
+    if (page==='showcase/passes/' && [
+      'https://zhuanti.mct.gov.cn/csxz2022/hebei/detail_g7yU_707/4396.html',
+      'https://www.xiongan.gov.cn/2024-10/14/c_1212405062.htm',
+      'https://wenwu.hebei.gov.cn/system/2024/05/30/030291598.shtml',
+      'http://lbs.tianditu.gov.cn/server/search2.html'
+    ].includes(href)) continue
+    if (page==='showcase/ancient-trails/' && [
+      'https://tubudili.com/zh/huihang-trail/',
+      'https://www.cnjx.gov.cn/Content/show/1121214.html',
+      'https://www.cnjx.gov.cn/OpennessContent/show/2726792.html',
+      'https://qlf.lanews.com.cn/contenet/2012-05/10/content_5012877.htm',
+      'http://lbs.tianditu.gov.cn/server/search2.html'
+    ].includes(href)) continue
+    if (['showcase/gorge/','showcase/transect/'].includes(page) &&
+        href==='https://www.wikidata.org/wiki/Q1460797') continue
     const url = new URL(href.replaceAll('&amp;', '&'), 'https://example.invalid/' + page)
     assert.equal(url.origin, 'https://example.invalid')
     const target = url.pathname + (url.pathname.endsWith('/') ? 'index.html' : '')
     assert.ok(fs.statSync(file(target)).isFile(), target)
     if (url.hash && !(target === '/demo/terrain/index.html' && url.hash==='#jobs'))
-      assert.ok(read(target).includes('id="' + url.hash.slice(1) + '"'),href)
+      assert.ok(read(target).includes('id="' + decodeURIComponent(url.hash.slice(1)) + '"'),href)
     if (target.endsWith('.js')) new Script(read(target), {filename: target})
   }
 }

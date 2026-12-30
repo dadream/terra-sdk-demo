@@ -1,0 +1,22 @@
+{
+  "area": ["河北省", "石家庄市", "正定县"],
+  "queries": {
+    "admin": ["admin", "2"],
+    "sights": ["name", "长乐门", "正定古城南城门", "正定隆兴寺", "开元寺", "广惠寺", "阳和楼"]
+  },
+  "selection": [
+    {"id":"AA49020346D377E8", "name":"长乐门", "group":"古城"},
+    {"id":"3AA3E99B3A416131", "name":"广惠寺", "group":"古城"},
+    {"id":"6682255D736BF4B4", "name":"阳和楼", "group":"古城"},
+    {"id":"4919DD1ADC6325F1", "name":"开元寺", "group":"古城"},
+    {"id":"296EFF02A7408BAE", "name":"正定隆兴寺", "group":"古城"}
+  ],
+  "amap": {
+    "district": ["admin", "2"],
+    "temple": ["name", "正定隆兴寺"],
+    "sights": ["category", "110000"],
+    "address": ["geocode", "河北省石家庄市正定县中山东路109号"],
+    "byName": ["route", "walking", "阳和楼", "开元寺"],
+    "walk": ["route-address", "walking", "河北省石家庄市正定县燕赵南大街109号", "河北省石家庄市正定县中山东路109号"]
+  }
+}

@@ -1,6 +1,7 @@
 'use strict'
 
 const {t,link,snippet,title,sdk,builder} = require('./ui')
+const {manuals} = require('./manuals')
 const instructions = {
   sdk:[
     ['terra-sdk-integrate','用本地 npm 包创建平面 Viewer，接入容器尺寸变化，并在离开页面时释放资源。','Create a planar viewer from the local npm package. Support resizing and teardown.'],
@@ -30,7 +31,7 @@ function skills({packages}) {
     ${group('sdk','SDK Skills','skills')}${group('builder','Builder Tools','tools')}</main>`
 }
 
-function product(id,{packages,terrainDemo}) {
+function product(id,{packages,terrainDemo,suffix,showcases}) {
   const sections={
     builder:[
       ['选输入','Choose inputs','DEM 先检查坐标系、分辨率、NoData 和覆盖。按 tileList.txt 指定多幅输入。局部工程用平面，全球数据用球面。','Check CRS, resolution, NoData and coverage. List sheets in tileList.txt. Use planar for local scenes or globe for global datasets.'],
@@ -39,7 +40,7 @@ function product(id,{packages,terrainDemo}) {
     ],
     server:[
       ['只读服务','Read-only serving','原生服务按需读取地形根和细节记录。网关提供影像合包、快照清单和缓存校验。挂载已校验的成果目录，保持生产工作库离线。','The native service reads terrain roots and detail records. The gateway serves imagery packs, manifests and cache validators. Mount verified releases and keep working databases offline.'],
-      ['多数据集','Multiple datasets','独立管理公共目录和个人预览实例。公共目录只列出明确授权的修订。个人成果按分区鉴权，分享只读，下载仅限本人。','Keep public and private instances separate. List only approved public revisions. Personal partitions require authorization. Sharing permits preview and only owners can download.'],
+      ['多数据集','Multiple datasets','Server 镜像托管只读地形与影像。公共目录列出允许访问的修订。本站的账号、在线生产和限时分享另由区域 API 管理，自托管这些功能需要单独部署。','Server images host read-only terrain and imagery. Public catalogs list approved revisions. Accounts, online jobs and expiring shares require a separate regional API deployment.'],
       ['切换与回滚','Cutover and rollback','发布前检查真实记录和可用性索引，用新修订运行验证。保留上个数据目录，在校验完成后切换映射。','Verify real records and availability against the new revision. Keep the previous directory for rollback before changing the mapping.']
     ],
     sdk:[
@@ -49,12 +50,21 @@ function product(id,{packages,terrainDemo}) {
     ]
   }
   const pkg=id==='sdk'?packages.sdk:packages.builder
+  const [scene,zh,en]={
+    sdk:['taishan','登泰山 · 路线播放和高程剖面','Mount Tai · route playback and terrain profiles'],
+    builder:['dem-study','同一座山的两份剖面 · 对照高程数据','Two profiles · compare two elevation sources'],
+    server:['skyline','观景台辨山 · 浏览按需加载的地形与航拍影像','Identify the peaks · explore streamed terrain and imagery']
+  }[id]
   return `<div class="commands">${link('/downloads/#'+({server:'services',sdk:'web',builder:'builder'})[id],'下载 '+pkg.tag,'Download '+pkg.tag,'solid')}
     ${link(id==='sdk'?'/docs/quickstart/':'/docs/self-host/','快速上手','Get started','outline')}
     ${id==='builder'&&terrainDemo?link('/demo/terrain/','试做区域地形','Try a region','accent'):''}</div>
+    <a class="demo-link" href="/showcase/${scene}/">
+      <img src="/assets/showcase/${scene}.svg?rev=${suffix}" width="480" height="240" alt="">
+      <div><small>${showcases?.has(scene)?t('体验案例','Open map'):t('案例预览','Case preview')}</small><br>${t(zh,en)} ↗</div>
+    </a>
     ${sections[id].map(([zh,en,a,b],i)=>`<section class="split"><h2><small>0${i+1} &nbsp;</small>${t(zh,en)}</h2><p>${t(a,b)}</p></section>`).join('')}
     <div class="resource-bar">${link('/skills/','使用 Skills','Use skills')}${link(pkg.url,'版本说明 ↗','Release notes ↗')}
-    ${id==='sdk'?link('/docs/public/API_REFERENCE.md','API'):link(builder+'/blob/'+pkg.tag+'/docs/'+(id==='server'?'TERRAIN_SERVICE_V1':'IMAGERY_WORKFLOW')+'.md','操作手册 ↗','Manual ↗')}</div>`
+    ${id==='sdk'?link('/docs/api/','API'):link(builder+'/blob/'+pkg.tag+'/docs/'+(id==='server'?'TERRAIN_SERVICE_V1':'IMAGERY_WORKFLOW')+'.md','操作手册 ↗','Manual ↗')}</div>`
 }
 
 function guides({packages,info}) {
@@ -69,13 +79,16 @@ function guides({packages,info}) {
      '记录软件版本、公开数据修订、浏览器和复现步骤。移除登录信息、私人链接、密钥和本地路径，再选择对应的 GitHub 项目。','Include software version, public data revision, browser and steps. Remove credentials, private links, tokens and local paths before filing an issue.']
   ]
   return `<main class="wrap guide">${title('DOCUMENTATION',['文档与示例','Documentation'],
-    ['第一次使用，从 PS 1k 示例开始。已有服务时，直接接入 SDK。','Start with the PS 1k sample, or connect the SDK to an existing service.'])}
-    <div class="rows">${link('/docs/self-host/','01　PS 1k 从生产到第一帧 →','01　PS 1k from input to first frame →')}
-    ${link('/docs/quickstart/','02　JavaScript 与 TypeScript 接入 →','02　JavaScript & TypeScript →')}
-    ${link('/skills/','03　智能体 Skills →','03　Agent skills →')}</div>
-    <section><h2>${t('开发手册','Guides in Chinese')}</h2><div class="resource-bar">
-    ${['QUICKSTART','API_REFERENCE','ARCHITECTURE','DATA_AND_IMAGERY','RELEASE_NOTES'].map((name,i)=>
-      link('/docs/public/'+name+'.md',['快速上手','API 参考','架构','数据与影像','发行说明'][i],name.replaceAll('_',' '))).join('')}</div></section>
+    ['第一次接触 Terra，可以先打开网格地球，再为应用接入真实地形。已有高程和影像时，也可以从生产和托管开始。','Start with the grid globe, integrate real terrain, or build and serve data from your own files.'])}
+    <div class="rows">
+      ${link('/docs/quickstart/','01　运行网格地球 · 无需地图服务 →','01　Run a grid globe without a map service →')}
+      ${link('/docs/manual/quickstart/#在应用里加载自己的影像','02　用 JavaScript 接入自己的地图 →','02　Connect your map with JavaScript →')}
+      ${link('/docs/self-host/','03　用 Docker 生产并托管 PS 1k →','03　Build and serve PS 1k with Docker →')}
+    </div>
+    <section><h2>${t('开发手册','Developer guides in Chinese')}</h2><div class="resource-bar">
+    ${Object.values(manuals).map(([path,z,e])=>link('/'+path,z,e)).join('')}</div>
+    <p>${t('在网页中查找接口和示例，或下载原始 Markdown。五份手册同步取自当前 SDK 发行包。','Search the guides online or download the original Markdown. All five guides ship with this version of the SDK.')}</p>
+    <div class="resource-bar">${link('/showcase/','对照应用案例','Browse cases')}${link('/skills/','使用智能体 Skills','Agent skills')}${link('/downloads/#skills','离线文档包','Offline guides')}</div></section>
     <section id="compatibility"><h2>${t('版本兼容与升级','Compatibility and upgrades')}</h2>
     <dl><dt>SDK ${info.tag}</dt><dd>WebAssembly ABI ${info.runtime.abi} · Worker ${info.runtime.workerProtocol} · Desktop Web</dd>
     <dt>Builder / Server ${packages.builder.tag}</dt><dd>Linux amd64 · Docker Compose · Terra v1</dd>
@@ -93,10 +106,10 @@ function datasets({info,globe,terrainDemo,production}) {
   const rows = [
     row('ps-1k','PS 1k',t('局部平面 · 地形与合包影像','Local plane · terrain and packed imagery'),production?'/demo/planar/':'/docs/self-host/'),
     row('ps-16k','PS 16k',t('高分辨率平面构建测试样例，仅供本地生产验证','High-resolution planar test fixture for local builds only')),
-    ...[ ['glo90','Copernicus DEM GLO-90','128 · 90 m · '+t('全球','Global')],
-      ['srtm','SRTM','64 · '+t('中国','China')] ].map(([id,label,dim])=>{
+    ...[ ['glo90','Copernicus DEM GLO-90',t('全球 · 标称 90 米 · 网格 128','Global · nominal 90 m · grid 128')],
+      ['srtm','SRTM',t('中国区域 · 网格 64','China · grid 64')] ].map(([id,label,dim])=>{
         const revision=data?.[id] || (production && id==='srtm'?'globe':null)
-        return row(id,label,'patch_dim '+dim+(revision?`<code>/terra/v1/datasets/${revision}/manifest</code>`:''),
+        return row(id,label,dim+(revision?`<code>/terra/v1/datasets/${revision}/manifest</code>`:''),
           revision?'/demo/globe/?terrain='+(globe?id:'1')+'&imagery=none':null)
       }),
     ...[['blue-marble','NASA Blue Marble','EPSG:4326'],['tianditu-img-c','天地图 img_c','EPSG:4490'],
@@ -113,10 +126,12 @@ function datasets({info,globe,terrainDemo,production}) {
     <label>${t('影像','Imagery')} <select id="image-choice"></select></label>
     <a class="solid" id="open-combination" href="/demo/globe/">${t('打开组合 ↗','Open combination ↗')}</a>
     <button class="outline" type="button" data-copy-link>${t('复制公开链接','Copy public link')}</button></div>
+    <details class="layer-sample"><summary>${t('显示当前组合的 SDK 示例','Show SDK code for this combination')}</summary>
     <p>${t('下例在 HTTPS 或本机回环服务中使用同源数据，需加载 Web 包的 terra_browser_bundle.js，准备有尺寸的 canvas 和署名容器 #credits。','Serve data on the same HTTPS or loopback origin. Load terra_browser_bundle.js and provide a sized canvas and #credits element.')}</p>
-    <div data-example></div></section>`:''}
+    <div data-example></div></details></section>`:''}
     <div class="datasets">${rows.join('')}</div><div class="resource-bar">
-    ${link('/docs/public/DATA_AND_IMAGERY.md','接入自有图源','Use your own layers')}${terrainDemo?link('/demo/terrain/','导出区域生产清单','Export regional inputs'):''}
+    ${link('/docs/manual/data-and-imagery/','接入自有图源','Use your own layers')}
+    ${link('/showcase/dem-study/','案例 · 对比两份高程数据','Case · compare terrain samples')}${terrainDemo?link('/demo/terrain/','导出区域生产清单','Export regional inputs'):''}
     ${link('/license/','数据与授权说明','Data and attribution')}</div></main>`
 }
 module.exports={product,guides,skills,datasets}

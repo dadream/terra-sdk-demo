@@ -1,0 +1,19 @@
+{
+  "area": ["北京市", "门头沟区"],
+  "queries": {
+    "villages": ["name", "担礼村", "涧沟村"],
+    "landmarks": ["name", "妙峰山路", "妙峰山风景区"]
+  },
+  "selection": [
+    {"id":"28006420C6A7BBD5", "name":"担礼桥", "group":"地标"},
+    {"id":"00260237E6516B7E", "name":"担礼村", "group":"行政村"},
+    {"id":"16EEF5D3D5551039", "name":"妙峰山路", "group":"道路名"},
+    {"id":"DBB21450EBDEDD72", "name":"涧沟村", "group":"行政村"},
+    {"id":"67CE0E0DAF82771C", "name":"妙峰山风景区", "group":"地标"}
+  ],
+  "amap": {
+    "start": ["geocode", "北京市门头沟区妙峰山镇担礼村"],
+    "finish": ["geocode", "北京市门头沟区妙峰山镇涧沟村"],
+    "ride": ["route-village", "bicycling", "北京市门头沟区妙峰山镇担礼村", "北京市门头沟区妙峰山镇涧沟村"]
+  }
+}

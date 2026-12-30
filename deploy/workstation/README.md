@@ -1,17 +1,23 @@
 # 工作站同源站点
 
-此安装器管理已有的 Linux 用户服务 `terra-sdk-web-local.service`，保留原服务的监听地址、自启动设置和重启策略。需要 Python 3.10 以上、systemd 用户实例、Node.js 22.15 以上、GNU tar 和 gzip。Demo 仓位于可读的数据盘挂载点下。SDK 输入是 0.2.2 或兼容的 Web、npm、Skills 三个包和三份校验及发行元数据。上游为已获授权的单个 HTTP 网关，工作站无需配置任何图源令牌。
+此安装器管理已有的 Linux 用户服务 `terra-sdk-web-local.service`，保留原服务的监听地址、自启动设置和重启策略。需要 Python 3.10 以上、systemd 用户实例、Node.js 22.15 以上、GNU tar 和 gzip。Demo 仓位于可读的数据盘挂载点下。SDK 输入是 0.3.1 或兼容的 Web、npm、Skills 三个包和三份校验及发行元数据。上游为已获授权的单个 HTTP 网关，工作站无需配置任何图源令牌。
 
 在 Demo 仓执行以下命令。先确认没有用户正在操作或运行测试，切换和回退会短暂重启 18766。
 
 ```bash
 python3 -B deploy/workstation/service.py install \
-  --mount /mnt/1t --release /mnt/1t/terra-sdk-public/terra-sdk/dist/release \
+  --mount /path/to/volume --release /path/to/sdk-release \
   --upstream "$TERRA_UPSTREAM_ORIGIN"
 systemctl --user show terra-sdk-web-local.service -p ActiveState -p WorkingDirectory -p MainPID
 ```
 
 可在 install 命令末尾追加 `--glo90-catalog /absolute/path/to/catalog`。此目录只需要配套的 `tileList.txt` 与 `sources.jsonl`。该选项启用现有 49 上游的 GLO-90、SRTM 和 Blue Marble 固定修订、五图源目录以及本地只读选区导出。启动时解析本地清单，不会提交生产任务。用户和任务操作在此模式均被拒绝，个人功能由已启用的 HTTPS 生产服务提供。
+
+### 局域网手动测试
+
+当前工作站使用 `--lan-address 192.168.1.2`。重新安装时将它和原有 `--glo90-catalog` 一起传入上述命令。通过 [局域网地球](http://192.168.1.2:18766/demo/globe/) 验证，或直接打开 [天地图经纬度组合](http://192.168.1.2:18766/demo/globe/?terrain=glo90&imagery=tianditu-img-c)。省略该参数重新安装即可恢复仅回环访问影像。
+
+该参数仅对工作站的公共影像中继有效。服务从实际连接读取目标地址和对端地址，要求目标为指定私网 IPv4，客户端在同一 /24 网段，Host 与服务地址、端口精确匹配。拒绝转发头和跨来源请求。该网段内的设备无需登录就可以使用公共影像并消耗上游配额，仅在可信局域网启用。其他网卡地址不随之开放，控制面仍只允许回环，个人数据和生产操作保持禁用。
 
 安装器先构建并验证产品站，再原子写入 `zz-three-repos.conf`，启动后从回环控制面检查 PID 和工作目录。失败会恢复之前的配置并启动原服务。服务启动时从指定发行目录重新构建 `dist/workstation/site`，影像缓存位于 `dist/workstation/imagery-cache`。更新 SDK 后先单独构建发行目录，确认摘要，再重启用户服务。更换图源版本时按[网关说明](../../gateway/README.md)隔离缓存。
 

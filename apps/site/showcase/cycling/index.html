@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="same-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'">
+  <title data-en="Cycling climbs | Terra">骑行爬坡挑战 | Terra</title>
+  <link rel="stylesheet" href="/showcase/shared/road.css?rev=REVISION">
+  <link rel="stylesheet" href="/showcase/shared/panels.css?rev=REVISION">
+</head>
+<body data-glo90="TERRAIN" data-case="cycling">
+<main>
+  <section id="scene" aria-label="三维地形 / Terrain">
+    <canvas id="globe" tabindex="0" aria-label="妙峰山 / Mount Miaofeng"></canvas>
+    <div id="overlay">
+      <svg width="100%" height="100%" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+        <path id="outline"/><path id="track"/><path id="highlight"/>
+      </svg>
+      <div id="cursor" hidden></div>
+    </div>
+    <header>
+      <div class="brand">
+        <a href="/showcase/"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span data-en="Showcase">应用案例</span></a>
+        <h1 data-en="Cycling climbs">骑行爬坡挑战</h1>
+        <small data-en="BEIJING · MT MIAOFENG">北京 · 门头沟 · 妙峰山</small>
+      </div>
+      <nav aria-label="坡段长度 / Window">
+        <button id="overview" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M2 19 10 5l8 14ZM14 12l3-5 6 12h-5M8 10l3 2 2-2"/></svg><span data-en="Overview">全程</span></button>
+        <button data-window="500">500 m</button><button data-window="1000">1 km</button><button data-window="2000">2 km</button>
+      </nav>
+      <div class="actions">
+        <button id="guide" aria-controls="panel" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1m-1 6h1m-1 6h1"/></svg><span data-en="Climbs">坡段</span></button>
+        <button id="source" aria-haspopup="dialog" aria-label="数据说明 / Sources"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M11 11h1v6m-1 0h2m-1-10v.5"/></svg><span data-en="Sources">数据说明</span></button>
+      </div>
+    </header>
+    <aside id="panel">
+      <button id="close" aria-label="收起 / Close">×</button>
+      <div id="eyebrow" data-en="TERRAIN GRADE">地形坡度估算</div>
+      <h2 id="chapter"></h2>
+      <p id="summary"></p>
+      <div class="metrics"><div><small data-en="Mean grade">平均坡度</small><strong id="grade"></strong></div>
+        <div><small data-en="Net gain">净高差</small><strong id="rise"></strong></div>
+        <div><small data-en="Window">窗口长度</small><strong id="span"></strong></div></div>
+      <h3><span data-en="Highest net gains">同距离净升排行</span><small data-en="Non-overlapping">区间不重叠</small></h3>
+      <div id="ranks"></div>
+      <button id="continuous" data-en="Find a continuous climb">寻找连续上坡</button>
+      <h3><span data-en="Waypoints">沿途地标</span><small data-en="km from start">距起点 km</small></h3>
+      <div id="stops"></div>
+    </aside>
+    <div id="tools" hidden>
+      <button id="north" aria-label="正北朝上 / North up"><svg viewBox="0 0 32 32"><path d="m16 2 7 15-7-2-7 2Z" fill="var(--red)"/><path d="m16 30 7-13-7-2-7 2Z" fill="var(--mint)"/></svg></button>
+      <button id="plus" aria-label="放大 / Zoom in">+</button>
+      <button id="minus" aria-label="缩小 / Zoom out">−</button>
+      <button id="tilt" aria-label="俯视与斜视 / Toggle tilt">2D</button>
+      <button id="reset" aria-label="复位 / Reset"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
+    </div>
+    <div id="status" role="status" data-en="Loading terrain…">正在加载三维地形…</div>
+    <div id="quality" role="status" hidden><span data-en="Some imagery is unavailable">部分影像未加载</span><button id="retry" data-en="Retry">重试</button></div>
+    <footer><span data-en="Planned road · Terrain estimate only">驾车规划线 · 仅作地形估算</span>
+      <span id="credit"></span><span data-en="Route &amp; places · Tianditu">路线与地名 · 天地图</span>
+    </footer>
+  </section>
+  <section id="profile">
+    <div class="bar">
+      <svg viewBox="0 0 42 27" aria-hidden="true"><circle cx="30" cy="9" r="6" fill="var(--gold)"/><path fill="#40786a" d="M1 25 13 4l8 13 3-5 8 9 9 4Z"/><path d="M2 24 13 5l6 10 3-1 5 5 13 4" stroke="var(--mint)" fill="none" stroke-width="2"/></svg>
+      <h2 data-en="Climb profile">爬坡分析</h2>
+      <output id="readout"></output>
+      <small id="hint" data-en="Click to compare a window">点击图表，比较同距离坡段</small>
+      <div id="series"><button id="gradient" aria-pressed="true" data-en="Grade">坡度</button><button id="height" aria-pressed="false" data-en="Elevation">高程</button></div>
+    </div>
+    <div id="chart" role="slider" tabindex="0" aria-orientation="horizontal" aria-label="里程，方向键浏览，回车定位 / Distance, arrows to explore, Enter to locate">
+      <svg id="plot" width="100%" height="100%" aria-hidden="true"></svg>
+      <div id="line" hidden></div>
+    </div>
+  </section>
+</main>
+<dialog id="info" aria-labelledby="info-title">
+  <form method="dialog"><button aria-label="关闭 / Close">×</button></form>
+  <h2 id="info-title" data-en="Sources &amp; methods">数据与方法</h2>
+  <!-- sdk:cycling -->
+  <p data-en="This example follows a Tianditu driving plan between Danli Bridge and Mt Miaofeng. It does not establish bicycle access, actual road grade, or present conditions.">以担礼桥至妙峰山景区的天地图驾车规划线为地形研究样本。未核实骑行通行条件，不能用于导航或判断实际路面坡度。</p>
+  <p data-en="A grade is the change in terrain height divided by horizontal road distance. Each point on the grade chart represents the midpoint of its window. The ranking skips overlapping windows. A continuous climb has no decreasing samples.">窗口平均坡度取两端地形高差除以沿线水平距离。坡度图按窗口中点绘制，首尾各半个窗口留空。排行按净高差从大到小筛选不重叠区间。连续上坡要求窗口内各采样点依次不下降，且终点高于起点。</p>
+  <p data-en="The last 428 m connect directly to a scenic area point. Both charts stop at 20.09 km, the last terrain sample before the connector. Only the map shows the full plan.">末尾约 428 米直接接到景区地名点。地图保留整条规划线，高程与坡度分析截至接线前的最后一个样点，距起点 20.09 公里。选中景区地标可查看接线前的坡段。</p>
+  <p id="sampling"></p>
+  <p data-en="Terrain heights can differ from the roadway at tunnels, bridges and bends. The chart measures distance along the polyline. Tianditu's reported distance may differ.">桥梁、隧道和弯道处的地形高程可能与真实路面有较大偏差。图表里程沿规划折线累计，可能与接口报告里程不同。地标标注对应其在折线上的最近位置。</p>
+  <p data-en="Route and places · Tianditu · CGCS2000">路线与地名 · 天地图 · CGCS2000</p>
+  <p class="meta">GLO-90 + Bing Aerial · EPSG:3857</p>
+</dialog>
+<script src="/site.js?rev=REVISION"></script>
+<script src="/product.js?rev=REVISION"></script>
+<script src="/showcase/shared/scenes.js?rev=REVISION"></script>
+<script src="/assets/terra_browser_bundle.js?rev=REVISION"></script>
+<script src="/demo/imagery_stream.js?rev=REVISION"></script>
+<script src="/demo/globe.js?rev=REVISION"></script>
+<script src="/showcase/shared/globe.js?rev=REVISION"></script>
+<script src="../taishan/stroke.js?rev=REVISION"></script>
+<script src="../taishan/trails.js?rev=REVISION"></script>
+<script src="/showcase/shared/road-model.js?rev=REVISION"></script>
+<script src="/showcase/shared/road-map.js?rev=REVISION"></script>
+<script src="/showcase/shared/road.js?rev=REVISION"></script>
+</body>
+</html>

@@ -4,8 +4,8 @@
     "Planar Demo"
   ],
   "quickstart.web.intro": [
-    "解压 Web 发行包，通过 HTTPS 或本机回环 HTTP 打开 example.html。下例使用同源数据服务和同包的 terra_browser_bundle.js、Worker 与 Wasm。传入 workerUrl 为 null 可使用 Direct。",
-    "Extract the Web archive and serve example.html over HTTPS or loopback HTTP. This example uses same-origin data and the terra_browser_bundle.js, Worker and Wasm files from one archive. Set workerUrl to null for Direct mode."
+    "下例需要同源的 Terra v1 地形与 Blue Marble 影像服务。仅验证 SDK 时请使用上面的网格示例 example.html?sample=grid。脚本、Worker 和 Wasm 应来自同一个 Web 包。",
+    "The following example requires same-origin Terra v1 terrain and Blue Marble imagery. Use example.html?sample=grid above to test the SDK alone. Keep the script, Worker and Wasm from one Web archive."
   ],
   "quickstart.web.imagery": [
     "接入标准 TMS 或 WMTS 时，请参考包内 README.md。单域 HTTP/2 可使用固定地址，多域可在地址中使用 {s} 并提供 subdomains。工作站代理可选。",

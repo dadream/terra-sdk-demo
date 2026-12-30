@@ -11,6 +11,43 @@ const TerraGlobe = (() => {
   const terrain = [['glo90', 'demo.layers.glo90'], ['srtm', 'demo.layers.srtm']]
   const jobs = '/demo/terrain/#jobs'
 
+  // Public camera snapshots live in the fragment. Never copy a task, a share
+  // token, test switches or other parameters from the incoming URL.
+  function readCamera(hash, mode) {
+    if (!hash || hash.length > 170 || !hash.startsWith('#camera=')) return null
+    const parts = hash.slice(8).split(',')
+    if (parts.length !== 6 || !parts.every(s => /^-?\d+(?:\.\d+)?$/.test(s))) return null
+    const [x,y,heightMeters,rangeMeters,headingDegrees,tiltDegrees] = parts.map(Number)
+    const globe = mode === 'globe'
+    if ((!globe && mode !== 'planar') || Math.abs(x) > (globe ? 180 : 4e7) ||
+        Math.abs(y) > (globe ? 90 : 4e7) || Math.abs(heightMeters) > 1e5 ||
+        rangeMeters < 0.1 || rangeMeters > 19*6371000 ||
+        Math.abs(headingDegrees) > 360 || tiltDegrees < 0 || tiltDegrees > 89.5) return null
+    const target = globe ? {longitudeDegrees:x, latitudeDegrees:y, heightMeters} : {x,y,heightMeters}
+    return {schema:'terra.view-state.v2', mode, target, rangeMeters, headingDegrees, tiltDegrees}
+  }
+
+  function cameraURL(origin, view, {offline, terrain:name, imagery:source}) {
+    if (!view?.target || view.schema !== 'terra.view-state.v2' || ['mine','shared'].includes(name)) return null
+    const globe = view.mode === 'globe'
+    const {x,y,longitudeDegrees,latitudeDegrees,heightMeters=0} = view.target
+    const values = [globe?longitudeDegrees:x,globe?latitudeDegrees:y,heightMeters,
+      view.rangeMeters,view.headingDegrees,view.tiltDegrees]
+    if (!values.every(Number.isFinite)) return null
+    const hash = '#camera='+values.map((n,i)=>n.toFixed(i<2 && globe ? 7 : 4)).join(',')
+    if (!readCamera(hash,view.mode)) return null
+    const url = new URL('/demo/'+view.mode+'/',origin)
+    if (globe && offline) url.searchParams.set('offline','1')
+    else if (globe) {
+      if (name && !['glo90','srtm','beijing','beijing128','1'].includes(name)) return null
+      if (name) url.searchParams.set('terrain',name)
+      if (!imagery.some(([id])=>id===source)) return null
+      url.searchParams.set('imagery',source)
+    }
+    url.hash = hash
+    return url.href
+  }
+
   function select(data, params, catalog) {
     const value = params.get('terrain')
     const mine = value === 'mine', shared = value === 'shared'
@@ -233,7 +270,7 @@ const TerraGlobe = (() => {
     }}
   }
 
-  return {select, urlFor, versionedBlue, checkManifest, prepare, mount, imagery, terrain, jobs}
+  return {select, urlFor, versionedBlue, checkManifest, prepare, mount, imagery, terrain, jobs, readCamera, cameraURL}
 })()
 
 if (typeof module !== 'undefined') module.exports = TerraGlobe

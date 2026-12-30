@@ -107,7 +107,7 @@ test('private viewer loads all assets from staged runtime, uses default planar r
   assert.equal(destroyed,3)
 })
 
-async function page({browser=true,server=true}={}) {
+async function page({browser=true,server=true,i18n}={}) {
   const el = controls(), requests = [], listeners = {}
   const fields = Object.fromEntries(['username','password','email','phone'].map(key => [key,node()]))
   delete el.credentials
@@ -155,7 +155,7 @@ async function page({browser=true,server=true}={}) {
   const source = new Script(read('jobs.js')+'\n'+read('app.js'))
   source.runInNewContext({document,fetch,crypto,AbortController,URLSearchParams,
     setTimeout(fn) { timers.add(fn); return fn }, clearTimeout(id) { timers.delete(id) },
-    window:{isSecureContext:browser,addEventListener(name,listener) { listeners[name]=listener }},
+    window:{isSecureContext:browser,TerraSiteI18n:i18n,addEventListener(name,listener) { listeners[name]=listener }},
     TerraGrid:{...grid,create(value) { events=value; return {setSelection(ids) { selected=ids }, setCatalog() {}} }},
     TerraPreview:{create:() => ({close() {}})}})
   await tick()
@@ -169,12 +169,33 @@ test('both security checks are required before instantiating a password form or 
     await tick()
     el.login.click()
     assert.equal(el.secure.hidden,false)
+    assert.equal(el.online.hidden,true)
+    assert.equal(el.login.hidden,true)
+    assert.equal(el['job-help'].hidden,true)
+    assert.match(el['access-status'].textContent,/只读/)
     assert.equal(el.auth.open,false)
     assert.equal(el.credentials,undefined)
     assert.equal(el.txt.disabled,false)
     assert.equal(el.submit.disabled,true)
     assert.deepEqual(requests.map(row=>row.path),['/catalog','/tiles'])
   }
+})
+
+test('changing language preserves the selected tiles and the secure sign-in gate',async () => {
+  const i18n = {language:'en'}
+  const {el,events,requests,listeners} = await page({i18n})
+  assert.equal(el.online.hidden,false)
+  assert.equal(el.login.hidden,false)
+  assert.equal(el['access-status'].textContent,'Sign in to build')
+  events.select([tiles[0]],true)
+  await tick()
+  assert.equal(el.submit.textContent,'Sign in and submit')
+  const before = requests.length
+  i18n.language = 'zh-CN'
+  listeners['terra-language-change']()
+  assert.equal(el.submit.textContent,'登录并提交')
+  assert.equal(el.count.textContent,'1 / 4')
+  assert.equal(requests.length,before)
 })
 
 test('guest selection survives signup, optional contact omitted, retry reuses job key, logout clears private data and timers', async () => {

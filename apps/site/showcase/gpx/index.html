@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="same-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title data-en="My GPX track | Terra">我的 GPX 轨迹 | Terra</title>
+  <link rel="stylesheet" href="./gpx.css?rev=REVISION">
+  <link rel="stylesheet" href="/showcase/shared/panels.css?rev=REVISION">
+</head>
+<body data-glo90="TERRAIN">
+<main>
+  <section id="scene" aria-label="轨迹与地形 / Track and terrain">
+    <canvas id="globe" tabindex="0" aria-label="三维地形 / 3D terrain"></canvas>
+    <svg id="overlay" aria-hidden="true">
+      <path id="outline"/><path id="track"/><path id="highlight"/>
+      <g id="start" visibility="hidden"><circle r="11"/><text y="4">A</text></g>
+      <g id="finish" visibility="hidden"><circle r="11"/><text y="4">B</text></g>
+      <g id="cursor" visibility="hidden"><circle r="12" opacity=".35"/><circle r="6" stroke-width="2"/></g>
+    </svg>
+    <header>
+      <div class="brand">
+        <a href="/showcase/"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span data-en="Showcase">应用案例</span></a>
+        <h1 data-en="My GPX track">我的 GPX 轨迹</h1>
+      </div>
+      <nav>
+        <input type="file" id="file" accept=".gpx,application/gpx+xml" hidden>
+        <button id="open"><svg viewBox="0 0 24 24"><path d="M3 19V6q0-2 2-2h5l2 3h7q2 0 2 2v2M3 19l3-8h16l-3 8Z"/></svg><span data-en="Open GPX">打开 GPX</span></button>
+        <button id="sample" data-en="Sample">示例轨迹</button>
+        <button id="clear" aria-label="清除轨迹 / Clear track"><svg viewBox="0 0 24 24"><path d="M4 6h16m-11 0V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button>
+        <button id="source" aria-label="数据与隐私 / Data and privacy" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M11 11h1v6m-1 0h2m-1-10v.5"/></svg></button>
+      </nav>
+    </header>
+    <p id="privacy" data-en="Drop a GPX here. Files stay local. Map requests may reveal the area.">可拖入 GPX。文件仅在本机读取，地图请求可能反映浏览区域。</p>
+    <div id="tools" hidden>
+      <button id="north" aria-label="正北向上 / North up"><svg viewBox="0 0 32 32"><path d="m16 2 7 15-7-2-7 2Z" fill="#ef956f"/><path d="m16 30 7-13-7-2-7 2Z" fill="#92d6b9"/></svg></button>
+      <button id="plus" aria-label="放大 / Zoom in">+</button>
+      <button id="minus" aria-label="缩小 / Zoom out">−</button>
+      <button id="tilt" aria-label="俯视与斜视 / Toggle tilt">2D</button>
+      <button id="reset" aria-label="本段全景 / Segment overview"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
+    </div>
+    <div id="empty" hidden>
+      <svg viewBox="0 0 70 44"><path d="M2 42 23 6l13 22 6-9 21 23ZM17 17l6 4 5-5"/><circle cx="52" cy="9" r="6"/></svg>
+      <h2 data-en="Drop a GPX track here">将 GPX 轨迹拖到这里</h2>
+      <p data-en="Up to 10 MiB or 50,000 points">文件上限 10 MiB，最多 5 万个轨迹点</p>
+      <button id="browse" data-en="Choose file">选择文件</button>
+    </div>
+    <div id="notice" role="alert" hidden><span id="message"></span><button id="dismiss" aria-label="关闭 / Dismiss">×</button></div>
+    <div id="status" role="status"><span id="state" data-en="Loading terrain…">正在加载三维地形…</span><button id="reload" hidden data-en="Retry">重试</button></div>
+    <section id="route" hidden aria-label="分段回放 / Segment playback">
+      <button id="play" disabled><svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8Z"/></svg><span data-en="Play">回放</span></button>
+      <div><h2 id="name"></h2><small id="metadata"></small></div>
+      <div id="parts">
+        <button id="prev" aria-label="上一段 / Previous segment">‹</button>
+        <label><span id="position"></span><select id="segment" aria-label="选择轨迹段 / Select segment"></select></label>
+        <button id="next" aria-label="下一段 / Next segment">›</button>
+      </div>
+    </section>
+    <footer><span>GLO-90</span><span id="credit"></span></footer>
+  </section>
+  <section id="profile" aria-labelledby="title">
+    <div class="bar">
+      <h2 id="title"><svg viewBox="0 0 36 23"><path fill="#477666" d="M1 22 12 3l8 11 2-4 13 12Z"/><path stroke="#9be2c0" stroke-width="2" fill="none" d="M1 21 12 3l8 11 2-4 13 12"/><circle cx="27" cy="6" r="4" fill="#f4c17e"/></svg><span data-en="Elevation">海拔对照</span></h2>
+      <div class="legend">
+        <button id="record" aria-pressed="true">GPX</button>
+        <button id="ground" aria-pressed="true">GLO-90</button>
+      </div>
+      <div id="measure">
+        <span id="distance">—</span><span id="elevation">—</span><span id="terrain">—</span>
+        <span id="difference">—</span>
+      </div>
+    </div>
+    <div id="chart">
+      <canvas id="plot" aria-hidden="true"></canvas>
+      <span id="guide" hidden></span><span id="gpDot" hidden></span><span id="demDot" hidden></span>
+      <div id="slider" tabindex="0" role="slider" aria-label="采样点，方向键预览，回车定位 / Sample, arrows to inspect, Enter to fly"></div>
+      <p id="noheights" hidden></p>
+    </div>
+    <div class="notes">
+      <span id="hint" data-en="Hover to compare · Click to locate">沿曲线查看海拔 · 点击定位</span>
+      <span id="progress"></span>
+      <button id="retry" hidden data-en="Retry sampling">重新采样</button>
+    </div>
+  </section>
+</main>
+<div id="drop" hidden data-en="Drop to open one GPX track">松开以读取一个 GPX 文件</div>
+<dialog id="info" aria-labelledby="info-title">
+  <form method="dialog"><button aria-label="关闭 / Close">×</button></form>
+  <h2 id="info-title" data-en="Data and privacy">数据与隐私</h2>
+  <!-- sdk:gpx -->
+  <h3 data-en="Local tracks">本机轨迹</h3>
+  <p data-en="Open a UTF-8 GPX file of up to 10 MiB and 50,000 track points. Each track segment is shown separately. Sections under one metre are skipped. Consecutive duplicate positions keep the first reading.">支持 UTF-8 编码的 GPX 文件，最大 10 MiB，最多 5 万个轨迹点。按轨迹段分开展示，不跨段连线。略过不足 1 米的段，连续同址点保留首个读数。</p>
+  <p data-en="The browser reads coordinates and heights only. Files are not uploaded or saved. Terrain and imagery requests may reveal the area viewed. Clear the track or leave to discard it.">浏览器从轨迹中提取坐标和海拔，不上传或保存文件。地形与影像请求可能反映浏览区域。清除轨迹或离开页面会丢弃当前记录。</p>
+  <h3 data-en="Reading the profile">如何读图</h3>
+  <p data-en="Distances follow the track on a sphere. Play follows the displayed path at a uniform speed. Each segment uses up to 129 GPX positions for terrain queries at a requested spacing of 90 m. Missing heights leave gaps. Compare GPX minus terrain at the same point. Differences may reflect measurement methods and vertical datums.">按球面水平距离计算里程，沿展示折线匀速回放。每段最多选 129 个原始点查询地形，请求间距 90 米。缺测处断线。差值为同一位置的 GPX 记录减去地形高程，测量方法和垂直基准都可能影响结果。</p>
+  <p data-en="The sample uses two excerpts from the Huihang Trail track. The section between them is omitted.">示例取自徽杭古道已展示轨迹的两段节选，中间一段未收录。</p>
+  <a href="/showcase/ancient-trails/" data-en="Explore the Huihang Trail →">查看徽杭古道 →</a>
+  <p class="meta">GPX · WGS 84 · GLO-90<br>Bing Aerial · EPSG:3857</p>
+</dialog>
+<script src="/site.js?rev=REVISION"></script>
+<script src="/product.js?rev=REVISION"></script>
+<script src="/showcase/shared/scenes.js?rev=REVISION"></script>
+<script src="/assets/terra_browser_bundle.js?rev=REVISION"></script>
+<script src="/demo/imagery_stream.js?rev=REVISION"></script>
+<script src="/demo/globe.js?rev=REVISION"></script>
+<script src="/showcase/shared/globe.js?rev=REVISION"></script>
+<script src="../taishan/stroke.js?rev=REVISION"></script>
+<script src="../transect/profile.js?rev=REVISION"></script>
+<script src="./model.js?rev=REVISION"></script>
+<script src="./gpx.js?rev=REVISION"></script>
+</body>
+</html>

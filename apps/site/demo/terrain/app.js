@@ -1,5 +1,6 @@
 'use strict'
 
+const tr = (zh,en) => globalThis.window?.TerraSiteI18n?.language === 'en' ? en : zh
 const api = '/api/terrain/v1'
 const $ = id => document.getElementById(id)
 function element(tag, text, style) {
@@ -15,7 +16,7 @@ function button(text, click, style) {
   return node
 }
 function bytes(size) {
-  if (!Number.isFinite(size)) return '大小未知'
+  if (!Number.isFinite(size)) return tr('大小未知','Unknown size')
   if (size < 1024) return size+' B'
   return size < 1048576 ? (size/1024).toFixed(1)+' KiB' : (size/1048576).toFixed(2)+' MiB'
 }
@@ -39,7 +40,7 @@ async function call(path, method='GET', data, {key,signal,blob}={}) {
     const response = await fetch(api+path,options)
     if (!response.ok) {
       const payload = await response.json().catch(() => null)
-      const error = Error(payload?.error?.message || '服务请求失败（'+response.status+'）')
+      const error = Error(payload?.error?.message || tr('服务请求失败（','Request failed (')+response.status+tr('）',')'))
       error.status = response.status
       throw error
     }
@@ -47,7 +48,7 @@ async function call(path, method='GET', data, {key,signal,blob}={}) {
     return await (blob ? response.blob() : response.json())
   } catch (error) {
     if (error.status) throw error
-    throw Error('网络或服务暂不可用，请重试。')
+    throw Error(tr('网络或服务暂不可用，请重试。','Network or service unavailable. Try again.'))
   } finally {
     clearTimeout(timer)
     signal?.removeEventListener('abort',abort)
@@ -75,7 +76,7 @@ function terrainDemo() {
     } catch (error) {
       if (scope === account && error.status === 401) {
         identify(null)
-        message('登录已失效，请重新登录。')
+        message(tr('登录已失效，请重新登录。','Session expired. Sign in again.'))
       }
       throw error
     }
@@ -88,26 +89,27 @@ function terrainDemo() {
     const polar = mode() === 'planar' && !planarAllowed()
     $('submit').disabled = !secure || !details || polar || submitting
     $('submit').hidden = !secure
-    $('submit').textContent = owner ? '提交生产' : '登录并提交'
+    $('submit').textContent = owner ? tr('提交生产','Submit build') : tr('登录并提交','Sign in and submit')
     $('zip').disabled = $('txt').disabled = !details || exporting
     $('clear').disabled = !ids.length
-    if (details) $('summary').textContent = '源文件共 '+bytes(details.bytes)+' · '+parts().length+' 个地形库'
-    $('parts').textContent = polar ? '平面地形支持南纬 85° 至北纬 85°，此选区请使用球面。' :
-      (details ? parts().length+' 个分区 · ' : '') +
-      (mode() === 'globe' ? '所选分幅共用一个球面地形库' : '按连续矩形分区，采用局部米制坐标') +
-      (secure ? ' · 成果保留 24 小时' : '')
+    if (details) $('summary').textContent = tr('源文件共 ','Source files ')+bytes(details.bytes)+
+      (secure ? ' · '+parts().length+tr(' 个地形库',parts().length === 1 ? ' terrain library' : ' terrain libraries') : '')
+    $('parts').textContent = polar ? tr('平面地形支持南纬 85° 至北纬 85°，此选区请使用球面。','Planar terrain supports 85° S to 85° N. Use globe mode for this selection.') :
+      (details ? parts().length+tr(' 个分区 · ',parts().length === 1 ? ' part · ' : ' parts · ') : '') +
+      (mode() === 'globe' ? tr('所选分幅共用一个球面地形库','One globe library for all selected tiles') : tr('按连续矩形分区，采用局部米制坐标','Contiguous rectangles in local metres')) +
+      (secure ? tr(' · 成果保留 24 小时',' · Available for 24 hours') : '')
   }
   function renderTiles() {
     $('count').textContent = ids.length+' / 4'
     $('selection').replaceChildren()
-    if (!ids.length) $('selection').append(element('p','在地图上点选分幅，或点击“北京四幅”试用。框选会替换当前选择。','empty'))
+    if (!ids.length) $('selection').append(element('p',tr('在地图上点选分幅，或点击“北京四幅”试用。框选会替换当前选择。','Select tiles on the map or try Beijing × 4. Box selection replaces the current set.'),'empty'))
     for (const id of ids) {
       const source = details?.tiles.find(row => row.id === id)
       const row = element('div',null,'row tile')
       const [x,y] = TerraGrid.corner(id)
       const focus = button(id,() => map.focus(id),'flat')
       const label = element('div')
-      label.append(focus,element('small','经 '+x+'°~'+(x+1)+'° · 纬 '+y+'°~'+(y+1)+'°'))
+      label.append(focus,element('small',tr('经 ','Lon ')+x+'°~'+(x+1)+tr('° · 纬 ','° · Lat ')+y+'°~'+(y+1)+'°'))
       const info = element('div')
       if (source) {
         const date = new Date(source.lastModified)
@@ -116,19 +118,19 @@ function terrainDemo() {
         info.title = source.bytes+' B · '+source.lastModified
       }
       const remove = button('×',() => select([id],true),'remove')
-      remove.setAttribute('aria-label','移除 '+id)
+      remove.setAttribute('aria-label',tr('移除 ','Remove ')+id)
       row.append(label,info,remove)
       $('selection').append(row)
     }
     controls()
   }
   function select(chosen,toggle) {
-    if (!version) return message('分幅目录尚未就绪。')
+    if (!version) return message(tr('分幅目录尚未就绪。','The tile catalog is still loading.'))
     const missing = chosen.filter(id => !available.has(id))
-    if (missing.length) return message(missing.join('、')+' 无数据，已保留原选区。')
-    if (!chosen.length) return message('请在有效纬度内框选。')
+    if (missing.length) return message(missing.join('、')+tr(' 无数据，已保留原选区。',' unavailable. Selection unchanged.'))
+    if (!chosen.length) return message(tr('请在有效纬度内框选。','Draw a box within valid latitudes.'))
     const next = toggle ? (ids.includes(chosen[0]) ? ids.filter(id => id !== chosen[0]) : ids.concat(chosen)) : chosen
-    if (next.length > 4) return message('每次最多 4 幅。请先移除不需要的分幅。')
+    if (next.length > 4) return message(tr('每次最多 4 幅。请先移除不需要的分幅。','Select up to 4 tiles. Remove a tile first.'))
     ids = next
     attempt = null
     map.setSelection(ids)
@@ -139,8 +141,8 @@ function terrainDemo() {
   function reuse(job) {
     if (!owner || submitting) return
     const tiles = job.tileIds
-    if (tiles.some(id => !available.has(id))) return '部分分幅已不可用，请手动重新选择。'
-    if (ids.length && !window.confirm('用这项任务的分幅和模式替换当前选区？')) return
+    if (tiles.some(id => !available.has(id))) return tr('部分分幅已不可用，请手动重新选择。','Some tiles are unavailable. Choose a new selection.')
+    if (ids.length && !window.confirm(tr('用这项任务的分幅和模式替换当前选区？','Replace the selection and build mode with those from this job?'))) return
     for (const input of document.querySelectorAll('input[name=mode]')) input.checked = input.value === job.mode
     imported = true
     select([...tiles],false)
@@ -152,7 +154,7 @@ function terrainDemo() {
     details = null
     message('')
     renderTiles()
-    $('summary').textContent = ids.length ? '读取分幅信息…' : '请选择 1–4 幅。'
+    $('summary').textContent = ids.length ? tr('读取分幅信息…','Reading tile details…') : tr('请选择 1–4 幅。','Select 1–4 tiles.')
     if (!ids.length) return
     const controller = fetching = new AbortController()
     try {
@@ -164,7 +166,7 @@ function terrainDemo() {
     } catch (error) {
       if (controller.signal.aborted) return
       $('summary').textContent = error.message+' '
-      $('summary').append(button('重试',loadTiles,'flat'))
+      $('summary').append(button(tr('重试','Retry'),loadTiles,'flat'))
       $('reload').hidden = false
     }
   }
@@ -188,12 +190,16 @@ function terrainDemo() {
   }
 
   function access() {
+    $('online').hidden = !secure
+    $('job-help').hidden = !secure
+    $('access-status').textContent = !version ? '' : owner ? tr('已登录','Signed in') :
+      secure ? tr('登录可生产','Sign in to build') : tr('只读 · 可导出','Read only · Export available')
     $('login').hidden = Boolean(owner) || !secure
     $('login').disabled = !secure
     $('task-login').hidden = Boolean(owner) || !secure
     $('task-gate').hidden = Boolean(owner)
-    $('gate-message').textContent = secure ? '登录后可查看进度、预览和下载自己的成果。' :
-      version ? '请通过本站 HTTPS 入口登录。当前可选择区域并下载输入清单。' : '正在检查登录入口…'
+    $('gate-message').textContent = secure ? tr('登录后可查看进度、预览和下载自己的成果。','Sign in to track jobs, preview terrain and download your results.') :
+      version ? tr('请通过本站 HTTPS 入口登录。当前可选择区域并下载输入清单。','Sign in at the HTTPS site to access jobs. You can select tiles and export input files here.') : tr('正在检查登录入口…','Checking sign-in access…')
   }
 
   // Identity changes invalidate all in-flight user actions, task rows, and
@@ -239,8 +245,8 @@ function terrainDemo() {
     form.elements.password.autocomplete = register ? 'new-password' : 'current-password'
     $('auth-status').textContent = ''
     $('optional').hidden = $('optional').disabled = !register
-    $('authenticate').textContent = $('auth-title').textContent = register ? '注册并登录' : '登录'
-    $('switch').textContent = register ? '已有账号？登录' : '首次使用？注册账号'
+    $('authenticate').textContent = $('auth-title').textContent = register ? tr('注册并登录','Create account and sign in') : tr('登录','Sign in')
+    $('switch').textContent = register ? tr('已有账号？登录','Already registered? Sign in') : tr('首次使用？注册账号','New here? Create an account')
   }
   function authenticate(next) {
     if (!secure || owner || signingIn) return
@@ -254,7 +260,7 @@ function terrainDemo() {
     const fields = $('credentials').elements
     const data = {username:fields.username.value.trim(),password:fields.password.value}
     if (!data.username || !data.password.trim() || [...data.password].length < 12 || [...data.password].length > 128) {
-      $('auth-status').textContent = '请输入用户名和 12–128 个字符的密码。'
+      $('auth-status').textContent = tr('请输入用户名和 12–128 个字符的密码。','Enter a username and a password with 12–128 characters.')
       return
     }
     if (registering) {
@@ -262,7 +268,7 @@ function terrainDemo() {
     }
     const token = ++identityRevision
     signingIn = $('switch').disabled = $('authenticate').disabled = true
-    $('auth-status').textContent = '请稍候…'
+    $('auth-status').textContent = tr('请稍候…','Please wait…')
     try {
       const {user} = await call(registering ? '/users' : '/session','POST',data)
       if (token !== identityRevision) return
@@ -287,10 +293,10 @@ function terrainDemo() {
       if (token !== identityRevision) return
       identify(null)
       channel?.postMessage('changed')
-      message('已退出。排队和生产中的任务会继续执行。')
+      message(tr('已退出。排队和生产中的任务会继续执行。','Signed out. Queued and active jobs will continue.'))
     } catch (error) {
       if (error.status === 401) identify(null)
-      else message('退出失败，请重试。')
+      else message(tr('退出失败，请重试。','Failed to sign out. Try again.'))
     } finally {
       $('logout').disabled = false
     }
@@ -298,9 +304,9 @@ function terrainDemo() {
   function showReview() {
     if ($('submit').disabled) return
     if (!owner) return authenticate('review')
-    const divisions = parts().map((part,index) => '分区 '+(index+1)+' · '+part.join(' / '))
-    $('review-detail').textContent = (mode() === 'globe' ? '球面 · 128' : '平面 · 64')+
-      ' · '+bytes(details.bytes)+'\n'+divisions.join('\n')+'\n目录版本 '+version
+    const divisions = parts().map((part,index) => tr('分区 ','Part ')+(index+1)+' · '+part.join(' / '))
+    $('review-detail').textContent = (mode() === 'globe' ? tr('球面 · 128','Globe · 128') : tr('平面 · 64','Planar · 64'))+
+      ' · '+bytes(details.bytes)+'\n'+divisions.join('\n')+tr('\n目录版本 ','\nCatalog version ')+version
     $('review-status').textContent = ''
     $('review').showModal()
   }
@@ -309,7 +315,7 @@ function terrainDemo() {
     const scope = account
     submitting = $('confirm').disabled = true
     controls()
-    $('review-status').textContent = '正在提交…'
+    $('review-status').textContent = tr('正在提交…','Submitting…')
     try {
       // A lost response must not create a second task on confirmation retry.
       if (!attempt) attempt = {key:crypto.randomUUID(),mode:mode()}
@@ -336,9 +342,29 @@ function terrainDemo() {
       controls()
     }
   }
+  function languageLabels() {
+    $('query').placeholder = tr('N39E116 或 116.4, 39.9','N39E116 or 116.4, 39.9')
+    const form = $('credentials')
+    if (form) {
+      form.elements.username.placeholder = tr('1–40 个字符','1–40 characters')
+      form.elements.password.placeholder = tr('12–128 个字符','12–128 characters')
+      if ($('auth').open) authMode(registering)
+    }
+    if (!version && !$('reload').hidden) {
+      $('catalog').textContent = tr('目录不可用','Catalog unavailable')
+      $('gate-message').textContent = tr('无法检查登录入口，请重新读取分幅目录。','Reload the catalog to check sign-in access.')
+    } else if (version) {
+      $('catalog').textContent = available.size.toLocaleString(tr('zh-CN','en'))+tr(' 幅可用 · ',' tiles available · ')+version.slice(0,12)
+      if (!ids.length) $('summary').textContent = tr('请选择 1–4 幅。','Select 1–4 tiles.')
+    } else $('catalog').textContent = tr('读取分幅目录…','Reading the tile catalog…')
+  }
   function enableAuth() {
     if (!$('credentials')) {
       $('auth').append($('auth-form').content.cloneNode(true))
+      // Template contents were outside the document when site.js ran.
+      for (const label of $('credentials').querySelectorAll?.('[data-i18n]') || []) {
+        label.textContent = window.TerraSiteI18n.t(label.dataset.i18n)
+      }
       $('credentials').onsubmit = signIn
       $('switch').onclick = () => authMode(!registering)
       $('auth').onclose = () => $('credentials')?.reset()
@@ -352,13 +378,12 @@ function terrainDemo() {
   }
   async function catalog() {
     $('reload').hidden = true
-    $('catalog').textContent = '读取分幅目录…'
+    $('catalog').textContent = tr('读取分幅目录…','Reading the tile catalog…')
     try {
       const result = await call('/catalog')
-      if (!result.catalogVersion || !result.tiles?.length) throw Error('分幅目录为空。')
+      if (!result.catalogVersion || !result.tiles?.length) throw Error(tr('分幅目录为空。','The tile catalog is empty.'))
       version = result.catalogVersion
       available = new Set(result.tiles)
-      $('catalog').textContent = available.size.toLocaleString('zh-CN')+' 幅可用 · '+version.slice(0,12)
       $('catalog').title = version
       map.setCatalog(result.tiles)
       $('beijing').disabled = false
@@ -370,16 +395,23 @@ function terrainDemo() {
         $('credentials')?.remove()
       }
       ids = ids.filter(id => available.has(id))
+      languageLabels()
       attempt = null
       map.setSelection(ids)
       loadTiles()
     } catch (error) {
-      $('catalog').textContent = '目录不可用'
-      if (!version) $('gate-message').textContent = '无法检查登录入口，请重新读取分幅目录。'
+      $('catalog').textContent = tr('目录不可用','Catalog unavailable')
       $('reload').hidden = false
+      if (!version) languageLabels()
       message(error.message)
     }
   }
+  window.addEventListener('terra-language-change',() => {
+    access()
+    languageLabels()
+    renderTiles()
+    if (owner) jobs.refresh()
+  })
   $('reload').onclick = catalog
   $('login').onclick = () => authenticate(window.location?.hash === '#jobs' ? 'jobs' : null)
   $('task-login').onclick = () => authenticate('jobs')
@@ -411,6 +443,8 @@ function terrainDemo() {
   window.addEventListener('pageshow',event => { if (event.persisted) catalog() })
   identify(null)
   renderTiles()
+  $('reload').hidden = true
+  languageLabels()
   catalog()
 }
 
@@ -436,20 +470,20 @@ async function sharedView(fragment, expected) {
   function fail() {
     if (life.signal.aborted) return
     close()
-    status('分享已失效或暂不可用，请确认使用安全入口和最新链接。')
+    status(tr('分享已失效或暂不可用，请确认使用安全入口和最新链接。','Shared preview unavailable or expired. Use the secure site and the latest link.'))
   }
   window.addEventListener('pagehide', close, {once:true})
   window.addEventListener('pageshow', event => { if (event.persisted) here.reload() })
   $('preview').addEventListener('close', () => {
     if (life.signal.aborted) return
     close()
-    status('预览已关闭。可在分享有效期内刷新页面重新打开。')
+    status(tr('预览已关闭。可在分享有效期内刷新页面重新打开。','Preview closed. Reload to reopen it before the link expires.'))
   })
   try {
     if (!window.isSecureContext) throw Error()
     let token = fragment.slice('#share='.length)
     if (fragment ? !/^[0-9a-f]{64}$/.test(token) : !/^[0-9a-f]{32}$/.test(expected)) throw Error()
-    status('正在验证分享链接…')
+    status(tr('正在验证分享链接…','Verifying the link…'))
     const read = () => call(path,'GET',undefined,{signal:life.signal})
     let view = fragment ? await call(path,'POST',{token},{signal:life.signal}) : await read()
     token = fragment = ''
@@ -463,7 +497,7 @@ async function sharedView(fragment, expected) {
     const ends = Date.parse(view.expiresAt)
     if (!Number.isFinite(ends) || ends <= Date.now()) throw Error()
     timer = setTimeout(fail,ends-Date.now())
-    status('正在加载分享的地形…')
+    status(tr('正在加载分享的地形…','Loading shared terrain…'))
     for (let n=0; n<30 && view.part.publicationStatus === 'starting'; n++) {
       await new Promise(resolve => { poll = setTimeout(resolve,1500) })
       view = await read()
@@ -478,7 +512,7 @@ async function sharedView(fragment, expected) {
         if (part.publicationId !== pub || part.revision !== version || part.publicationStatus !== 'ready') fail()
       } catch { fail() }
     }, {signal:life.signal})
-    status('只读预览，有效至 '+new Date(ends).toLocaleString('zh-CN')+'。')
+    status(tr('只读预览，有效至 ','Read-only preview until ')+new Date(ends).toLocaleString(tr('zh-CN','en'))+tr('。','.'))
     $('preview').querySelector('.close').onclick = () => $('preview').close()
     await preview.open({mode:view.mode,shared:true},view.part)
   } catch { fail() }

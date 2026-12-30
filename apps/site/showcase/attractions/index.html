@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="same-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'">
+  <title data-en="4A and 5A attractions · Hebei | Terra">4A 与 5A 景区 · 河北篇 | Terra</title>
+  <link rel="stylesheet" href="/showcase/shared/hebei.css?rev=REVISION">
+  <link rel="stylesheet" href="/showcase/shared/panels.css?rev=REVISION">
+</head>
+<body data-glo90="TERRAIN" data-atlas="attractions">
+<main>
+  <section id="scene" aria-label="三维地形 / Terrain">
+    <canvas id="globe" tabindex="0" aria-label="河北景区三维地图 / Hebei attractions in 3D"></canvas>
+    <div id="overlay"></div>
+    <header>
+      <div class="brand">
+        <a href="/showcase/"><svg viewBox="0 0 24 24"><path d="M21 12H3m7-7-7 7 7 7"/></svg><span data-en="Showcase">应用案例</span></a>
+        <h1><span data-en="Hebei attractions">河北景区</span><b aria-hidden="true">游冀</b></h1>
+        <small data-en="Rated attractions">河北 A 级旅游景区</small>
+      </div>
+      <nav aria-label="取景 / Views">
+        <button data-view="all"><svg viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6 3V6"/></svg><span data-en="Hebei">河北全景</span></button>
+        <button data-view="group"><svg viewBox="0 0 24 24"><path d="M3 7V3h4m10 0h4v4m0 10v4h-4M7 21H3v-4M4 15l5-6 5 6 3-4 3 4"/></svg><span data-en="Around">看周边</span></button>
+        <button data-view="spot"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7M6 10h8m-4 4V6"/></svg><span data-en="Close up">看近景</span></button>
+      </nav>
+      <div class="actions">
+        <button id="toggle-panel" aria-expanded="false" aria-controls="panel" aria-label="名录 / Index"><svg viewBox="0 0 24 24"><path d="M4 3h16v18H4zM8 8h8m-8 4h8m-8 4h5"/></svg><span data-en="Index">名录</span></button>
+        <button id="source" aria-haspopup="dialog" aria-label="数据说明 / Sources"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M11 11h1v6m-1 0h2m-1-10v.5"/></svg><span data-en="Sources">数据说明</span></button>
+      </div>
+    </header>
+    <aside id="panel" hidden>
+      <div id="masthead">
+        <svg viewBox="0 0 340 90" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+          <circle fill="#ffc878" cx="273" cy="37" r="21"/>
+          <path fill="#508272" d="M0 90 105 56 140 71 188 36 216 54 232 43 246 56 266 48 286 55 325 16 340 27V90Z"/>
+          <path fill="#315e54" d="M0 90 122 65 134 73 190 56 212 62 251 44 284 61 317 43 340 55V90Z"/>
+          <path fill="#173c37" d="M0 90V40Q157 85 199 68T281 71Q309 65 340 43V90Z"/>
+          <path stroke="#81af93" fill="none" d="M160 75h117m-51 4h113m-62-7h45m-127 9h16"/><path fill="#f2ba71" d="m244 69 11-15v15Zm14 0V50l9 19ZM242 71h31l-5 3h-22Z"/>
+          <path stroke="#d8d9a8" fill="none" d="m193 23 7 2 7-4m4-5 5 2 5-3"/>
+        </svg>
+        <h2 data-en="Cities, mountains & sea">从古城到山海</h2>
+        <div id="count"></div>
+      </div>
+      <div id="filters" role="group" aria-label="筛选 / Filter"></div>
+      <div id="directory"></div>
+      <div id="empty" hidden><p data-en="No matching places">没有符合条件的条目</p><button id="clear" data-en="Clear filters">清除筛选</button></div>
+    </aside>
+    <div id="status" role="status" data-en="Loading terrain…">正在加载三维地形…</div>
+    <div id="quality" hidden role="status"><span data-en="Some imagery is unavailable">部分影像未加载</span><button id="retry" data-en="Retry">重试</button></div>
+    <div id="tools" hidden>
+      <button id="north" aria-label="正北向上 / North up"><svg viewBox="0 0 32 32"><path d="m16 2 7 15-7-2-7 2Z" fill="var(--red)"/><path d="m16 30 7-13-7-2-7 2Z" fill="var(--mint)"/></svg></button>
+      <button id="plus" aria-label="放大 / Zoom in">+</button>
+      <button id="minus" aria-label="缩小 / Zoom out">−</button>
+      <button id="tilt" aria-label="俯视与斜视 / Toggle tilt">2D</button>
+      <button id="reset" aria-label="复位 / Reset"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
+    </div>
+    <footer><span id="credit"></span><a href="http://lbs.tianditu.gov.cn/server/search2.html" target="_blank" rel="noopener" data-en="Places · Tianditu ↗">地名 · 天地图 ↗</a></footer>
+  </section>
+  <section id="guide" hidden aria-label="地名资料 / Place details">
+    <div class="story">
+      <div class="meta" id="meta"></div>
+      <h2 id="title" aria-live="polite"></h2>
+      <p id="description"></p>
+    </div>
+    <div id="focus">
+      <div class="place"><strong id="name"></strong><small id="coords"></small></div>
+      <div id="stops"></div>
+      <div id="links"></div>
+    </div>
+    <div class="pager">
+      <button id="previous" aria-label="上一项 / Previous">‹</button>
+      <span id="page"></span>
+      <button id="next" aria-label="下一项 / Next">›</button>
+    </div>
+  </section>
+</main>
+<dialog id="info" aria-labelledby="info-title">
+  <form method="dialog"><button aria-label="关闭 / Close">×</button></form>
+  <h2 id="info-title" data-en="Sources and scope">数据说明</h2>
+  <!-- sdk:attractions -->
+  <p data-en="Hebei reported 14 destinations rated 5A in December 2026. Three 4A examples come from the January 2026 Shijiazhuang list. Joint attractions count once. Check access locally before visiting.">河北省文旅厅 2026 年 12 月统计全省共 14 家 5A 景区。4A 选取石家庄市 2026 年 1 月名录中的三处样本。等级归属于景区主体，联合景区只计一次。门址及取景点供地图观察，出行前请核实开放安排。</p>
+  <h3 data-en="Selected location">当前点位</h3>
+  <p id="address"></p>
+  <p data-en="Tianditu supplies approximate positions. GLO-90 elevations describe the terrain at each marker, independent of building height.">天地图地名用于近似定位。GLO-90 高程表示标注位置的地面高度，不能据此判断建筑高度。</p>
+  <p class="meta">CGCS2000 · EPSG:4490<br>GLO-90 + Bing Aerial · EPSG:3857</p>
+  <h3 data-en="References">资料来源</h3>
+  <div id="sources"><a href="http://lbs.tianditu.gov.cn/server/search2.html" target="_blank" rel="noopener" data-en="Tianditu · Place search ↗">天地图 · 地名搜索 ↗</a></div>
+</dialog>
+<script src="/site.js?rev=REVISION"></script>
+<script src="/product.js?rev=REVISION"></script>
+<script src="/showcase/shared/scenes.js?rev=REVISION"></script>
+<script src="/assets/terra_browser_bundle.js?rev=REVISION"></script>
+<script src="/demo/imagery_stream.js?rev=REVISION"></script>
+<script src="/demo/globe.js?rev=REVISION"></script>
+<script src="/showcase/shared/globe.js?rev=REVISION"></script>
+<script src="/showcase/shared/hebei_model.js?rev=REVISION"></script>
+<script src="/showcase/shared/hebei_map.js?rev=REVISION"></script>
+<script src="/showcase/shared/hebei.js?rev=REVISION"></script>
+</body>
+</html>

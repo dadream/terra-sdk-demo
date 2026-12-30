@@ -6,58 +6,60 @@
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="same-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
-  <title>地形生产 · GLO-90 | Terra SDK</title>
+  <title data-i18n="demo.build.title">地形生产 · GLO-90 | Terra SDK</title>
   <link rel="stylesheet" href="/styles.css?rev=__TERRA_ASSET_REVISION__">
   <link rel="stylesheet" href="/demo/terrain/terrain.css?rev=__TERRA_ASSET_REVISION__">
 </head>
 <body data-runtime="__TERRA_PREVIEW_BASE__">
   <header class="site-header">
-    <a class="brand" href="/">Terra SDK</a>
-    <nav aria-label="主导航">
-      <a href="/demo/globe/">球面演示</a>
-      <a href="/demo/planar/">平面演示</a>
-      <a class="active" aria-current="page" href="/demo/terrain/">地形生产</a>
-      <a class="jobs-link" href="#jobs">我的任务</a>
+    <a class="brand" href="/" aria-label="Terra SDK">
+      <svg viewBox="0 0 33 30" aria-hidden="true"><path d="M1 21l15 8 16-8M1 15l15 8 16-8M1 9l15 8 16-8L16 1Z"/></svg>Terra
+    </a>
+    <nav data-i18n-aria-label="nav.primary" aria-label="主导航">
+      <a href="/demo/globe/" data-i18n="nav.globe">球面演示</a>
+      <a href="/demo/planar/" data-i18n="demo.build.planarDemo">平面演示</a>
+      <a class="active" aria-current="page" href="/demo/terrain/" data-i18n="nav.terrain">地形生产</a>
+      <a class="jobs-link" href="#jobs" data-i18n="demo.build.jobs">我的任务</a>
     </nav>
     <div class="account">
       <span id="username" hidden></span>
-      <button id="login" disabled>登录 / 注册</button>
-      <button id="logout" hidden>退出</button>
+      <button id="login" disabled hidden data-i18n="demo.build.account">登录 / 注册</button>
+      <button id="logout" hidden data-i18n="demo.build.logout">退出</button>
     </div>
   </header>
   <main>
     <div class="intro">
       <div>
         <p class="eyebrow">Copernicus DEM &nbsp; / &nbsp; GLO-90</p>
-        <h1>地形生产</h1>
-        <p>选取 1–4 幅高程数据，导出清单供本地构建。登录后可在线生产并预览地形。</p>
+        <div class="title-line"><h1 data-i18n="nav.terrain">地形生产</h1><span id="access-status" role="status"></span></div>
+        <p data-i18n="demo.build.intro">按经纬度或分幅编号定位，选取 1–4 幅数据。导出本地构建清单无需登录。</p>
       </div>
-      <div class="catalog"><span id="catalog" role="status">读取分幅目录…</span><button id="reload" hidden>重新读取</button></div>
+      <div class="catalog"><span id="catalog" role="status">读取分幅目录…</span><button id="reload" hidden data-i18n="demo.build.reload">重新读取</button></div>
     </div>
     <noscript>选择分幅和提交任务需要启用 JavaScript。</noscript>
-    <p class="notice" id="secure" hidden>当前入口仅提供选区和清单下载。在线生产和个人任务需要本站已配置的 HTTPS 入口。也可以<a href="/downloads/">下载 Builder</a>，在本机使用选区清单。</p>
-    <section class="workspace" id="new-job" aria-label="新建任务">
+    <p class="notice" id="secure" hidden data-i18n="demo.build.readOnly">在线生产和查看个人任务需使用已配置的 HTTPS 入口。</p>
+    <section class="workspace" id="new-job" data-i18n-aria-label="demo.build.newJob" aria-label="新建任务">
       <div class="map-side">
         <div class="toolbar">
           <form id="search" role="search">
             <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
-            <input id="query" autocomplete="off" required maxlength="64" aria-label="分幅编号或经度、纬度" placeholder="N39E116 或 116.4, 39.9">
-            <button>定位</button>
+            <input id="query" autocomplete="off" required maxlength="64" data-i18n-aria-label="demo.build.query" aria-label="分幅编号或经度、纬度" placeholder="N39E116 或 116.4, 39.9">
+            <button data-i18n="demo.build.locate">定位</button>
           </form>
-          <button id="beijing" disabled>北京四幅</button>
-          <button id="world">全球</button>
+          <button id="beijing" disabled data-i18n="demo.build.beijing">北京四幅</button>
+          <button id="world" data-i18n="demo.build.world">全球</button>
         </div>
         <div class="map-frame">
-          <canvas id="map" tabindex="0" aria-label="GLO-90 分幅地图。方向键平移，回车选取，加减键缩放。" aria-describedby="gestures"></canvas>
+          <canvas id="map" tabindex="0" data-i18n-aria-label="demo.build.map" aria-label="GLO-90 分幅地图。方向键平移，回车选取，加减键缩放。" aria-describedby="gestures"></canvas>
           <div class="tools">
-            <button id="box" aria-pressed="false" title="拖动矩形选取，也可按住 Shift 拖动">
-              <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" stroke-dasharray="4 3"/></svg>框选
+            <button id="box" aria-pressed="false" data-i18n-title="demo.build.boxTitle" title="拖动矩形选取，也可按住 Shift 拖动">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" stroke-dasharray="4 3"/></svg><span data-i18n="demo.build.box">框选</span>
             </button>
-            <button id="base" aria-pressed="true" title="切换 NASA Blue Marble 影像底图">影像</button>
+            <button id="base" aria-pressed="true" data-i18n-title="demo.build.baseTitle" title="切换 NASA Blue Marble 影像底图" data-i18n="demo.build.base">影像</button>
           </div>
           <div class="zoom">
-            <button id="zoom-in" aria-label="放大">+</button>
-            <button id="zoom-out" aria-label="缩小">−</button>
+            <button id="zoom-in" data-i18n-aria-label="demo.build.zoomIn" aria-label="放大">+</button>
+            <button id="zoom-out" data-i18n-aria-label="demo.build.zoomOut" aria-label="缩小">−</button>
           </div>
           <div class="map-foot">
             <output id="focus" aria-live="off"></output>
@@ -65,72 +67,73 @@
           </div>
         </div>
         <div class="legend">
-          <span><i></i>可选</span><span><i></i>已选</span><span><i></i>无数据</span>
-          <p id="gestures">单击切换分幅 · 拖动平移 · 滚轮缩放 · Shift 拖动框选</p>
+          <span data-i18n="demo.build.available">可选</span><span data-i18n="demo.build.selected">已选</span><span data-i18n="demo.build.missing">无数据</span>
+          <p id="gestures" data-i18n="demo.build.gestures">单击切换分幅 · 拖动平移 · 滚轮缩放 · Shift 拖动框选</p>
         </div>
       </div>
-      <aside aria-label="生产设置">
+      <aside data-i18n-aria-label="demo.build.settings" aria-label="生产设置">
         <div class="row">
-          <h2>已选分幅 <span id="count">0 / 4</span></h2>
-          <button class="flat" id="clear" disabled>清空</button>
+          <h2><span data-i18n="demo.build.tiles">已选分幅</span> <span id="count">0 / 4</span></h2>
+          <button class="flat" id="clear" disabled data-i18n="demo.build.clear">清空</button>
         </div>
         <div id="selection"></div>
         <p id="summary" role="status"></p>
+        <div class="row export-title"><h3 data-i18n="demo.build.local">本地构建</h3><a class="guide" href="/downloads/#builder" data-i18n="demo.build.builder">下载 Builder ↗</a></div>
         <div class="exports">
           <button id="txt" disabled>↓ tileList.txt</button>
-          <button id="zip" disabled>↓ 输入包 ZIP</button>
+          <button id="zip" disabled data-i18n="demo.build.zip">↓ 输入包 ZIP</button>
         </div>
-        <p class="small">输入包仅含 tileList.txt 和源文件版本清单 sources.jsonl。原始高程文件由构建器读取。</p>
-        <fieldset>
-          <legend>生产模式 <small>每条边的网格分段数</small></legend>
+        <p class="small" data-i18n="demo.build.zipHelp">输入包仅含 tileList.txt 和源文件版本清单 sources.jsonl。原始高程文件由构建器读取。</p>
+        <fieldset id="online" hidden>
+          <legend><span data-i18n="demo.build.online">在线生产</span> <small data-i18n="demo.build.mesh">每条边的网格分段数</small></legend>
           <div class="modes">
-            <label><input type="radio" name="mode" value="globe" checked>球面 <small>128</small></label>
-            <label><input type="radio" name="mode" value="planar">平面 <small>64</small></label>
+            <label><input type="radio" name="mode" value="globe" checked><span data-i18n="demo.build.globe">球面</span> <small>128</small></label>
+            <label><input type="radio" name="mode" value="planar"><span data-i18n="demo.build.planar">平面</span> <small>64</small></label>
           </div>
+          <p id="parts" class="small"></p>
+          <button id="submit" class="primary" disabled>提交生产</button>
         </fieldset>
-        <p id="parts" class="small"></p>
-        <button id="submit" class="primary" disabled>提交生产</button>
         <p id="notice" role="status"></p>
       </aside>
     </section>
     <section id="jobs" aria-labelledby="jobs-heading">
       <div class="row">
-        <h2 id="jobs-heading">我的任务 <span class="small" id="job-count"></span></h2>
+        <h2 id="jobs-heading"><span data-i18n="demo.build.jobs">我的任务</span> <span class="small" id="job-count"></span></h2>
         <div class="controls" id="job-filters" hidden>
-          <select id="filter" aria-label="按任务状态筛选" disabled>
-            <option value="">全部状态</option><option value="queued">排队中</option><option value="preparing">准备中</option>
-            <option value="building">构建中</option><option value="validating">校验中</option><option value="packaging">打包中</option>
-            <option value="succeeded">已完成</option><option value="failed">失败</option><option value="cancelling">取消中</option><option value="cancelled">已取消</option>
+          <select id="filter" data-i18n-aria-label="demo.build.filter" aria-label="按任务状态筛选" disabled>
+            <option value="" data-i18n="demo.build.all">全部状态</option><option value="queued" data-i18n="demo.build.queued">排队中</option><option value="preparing" data-i18n="demo.build.preparing">准备中</option>
+            <option value="building" data-i18n="demo.build.building">构建中</option><option value="validating" data-i18n="demo.build.validating">校验中</option><option value="packaging" data-i18n="demo.build.packaging">打包中</option>
+            <option value="succeeded" data-i18n="demo.build.succeeded">已完成</option><option value="failed" data-i18n="demo.build.failed">失败</option><option value="cancelling" data-i18n="demo.build.cancelling">取消中</option><option value="cancelled" data-i18n="demo.build.cancelled">已取消</option>
           </select>
-          <button id="refresh" disabled>刷新</button>
+          <button id="refresh" disabled data-i18n="demo.build.refresh">刷新</button>
         </div>
       </div>
-      <p class="small">每个账号同时最多一个任务排队或生产，关闭页面后任务继续。成果仅本人可下载，分享仅允许限时预览指定分区。</p>
+      <p class="small" id="job-help" hidden data-i18n="demo.build.jobHelp">每个账号同时最多一个任务排队或生产，关闭页面后任务继续。成果仅本人可下载，分享仅允许限时预览指定分区。</p>
       <div id="task-gate" class="empty">
         <p id="gate-message" role="status">正在检查登录入口…</p>
-        <button id="task-login" hidden>登录查看任务</button>
-        <a href="#new-job">选择生产区域</a>
+        <button id="task-login" hidden data-i18n="demo.build.taskLogin">登录查看任务</button>
+        <a href="#new-job" data-i18n="demo.build.selectArea">选择生产区域</a>
       </div>
       <p id="job-status" role="status"></p>
       <div id="list"></div>
       <div id="pages" class="controls" hidden>
-        <button id="previous">上一页</button><span id="page"></span><button id="next">下一页</button>
+        <button id="previous" data-i18n="demo.build.previous">上一页</button><span id="page"></span><button id="next" data-i18n="demo.build.next">下一页</button>
       </div>
     </section>
-    <p class="source">高程数据来自 Copernicus DEM GLO-90 · 每幅覆盖 1° × 1° · 标称分辨率 90 米。底图仅供定位，下载包不含底图影像。</p>
+    <p class="source" data-i18n="demo.build.source">高程数据来自 Copernicus DEM GLO-90 · 每幅覆盖 1° × 1° · 标称分辨率 90 米。底图仅供定位，下载包不含底图影像。</p>
   </main>
 
   <dialog id="auth" aria-labelledby="auth-title">
-    <div class="row"><h2 id="auth-title">登录</h2><button class="close" aria-label="关闭">×</button></div>
+    <div class="row"><h2 id="auth-title">登录</h2><button class="close" data-i18n-aria-label="demo.build.close" aria-label="关闭">×</button></div>
     <template id="auth-form">
       <form id="credentials" method="post">
-        <label>用户名<input name="username" required maxlength="40" autocomplete="username" placeholder="1–40 个字符"></label>
-        <small class="small">中文、字母、数字、点、下划线或短横线。</small>
-        <label>密码<input name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="256" placeholder="12–128 个字符"></label>
+        <label><span data-i18n="demo.build.username">用户名</span><input name="username" required maxlength="40" autocomplete="username" placeholder="1–40 个字符"></label>
+        <small class="small" data-i18n="demo.build.usernameHelp">中文、字母、数字、点、下划线或短横线。</small>
+        <label><span data-i18n="demo.build.password">密码</span><input name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="256" placeholder="12–128 个字符"></label>
         <fieldset id="optional" hidden>
-          <p class="small">用户名须唯一，不区分大小写。邮箱和电话可留空，填写后随账号保存。试用版暂不支持找回密码，请妥善保管。</p>
-          <label>邮箱（选填）<input type="email" name="email" autocomplete="email" maxlength="254"></label>
-          <label>电话（选填）<input type="tel" name="phone" autocomplete="tel" maxlength="32"></label>
+          <p class="small" data-i18n="demo.build.registerHelp">用户名须唯一，不区分大小写。邮箱和电话可留空，填写后随账号保存。试用版暂不支持找回密码，请妥善保管。</p>
+          <label><span data-i18n="demo.build.email">邮箱（选填）</span><input type="email" name="email" autocomplete="email" maxlength="254"></label>
+          <label><span data-i18n="demo.build.phone">电话（选填）</span><input type="tel" name="phone" autocomplete="tel" maxlength="32"></label>
         </fieldset>
         <p id="auth-status" role="alert"></p>
         <button id="authenticate" class="primary">登录</button>
@@ -139,33 +142,33 @@
     </template>
   </dialog>
   <dialog id="review" aria-labelledby="review-title">
-    <div class="row"><h2 id="review-title">确认生产</h2><button class="close" aria-label="关闭">×</button></div>
+    <div class="row"><h2 id="review-title" data-i18n="demo.build.review">确认生产</h2><button class="close" data-i18n-aria-label="demo.build.close" aria-label="关闭">×</button></div>
     <p id="review-detail"></p>
-    <p class="small">任务按入队顺序逐个生产，每个账号每小时最多提交 12 个任务。成果保留 24 小时，仅本人可下载 ZIP。分享链接最长有效 1 小时，可提前撤销。</p>
+    <p class="small" data-i18n="demo.build.limits">任务按入队顺序逐个生产，每个账号每小时最多提交 12 个任务。成果保留 24 小时，仅本人可下载 ZIP。分享链接最长有效 1 小时，可提前撤销。</p>
     <p id="review-status" role="alert"></p>
-    <button id="confirm" class="primary">确认加入队列</button>
+    <button id="confirm" class="primary" data-i18n="demo.build.confirm">确认加入队列</button>
   </dialog>
   <dialog id="share" aria-labelledby="share-title">
     <div class="row">
-      <h2 id="share-title">限时分享预览</h2>
-      <button class="close" aria-label="关闭分享">×</button>
+      <h2 id="share-title" data-i18n="demo.build.share">限时分享预览</h2>
+      <button class="close" data-i18n-aria-label="demo.build.closeShare" aria-label="关闭分享">×</button>
     </div>
     <p id="share-info" class="small"></p>
-    <p class="small">持有链接的人无需登录即可查看此分区，不能下载 ZIP 或管理任务。请仅发送给可信的人。</p>
-    <p id="share-tunnel" class="small" hidden>接收者也需先建立到同一服务器的本地安全隧道。</p>
-    <input id="share-link" aria-label="限时分享链接" readonly autocomplete="off" spellcheck="false">
-    <button id="share-copy" class="primary">复制链接</button>
+    <p class="small" data-i18n="demo.build.shareHelp">持有链接的人无需登录即可查看此分区，不能下载 ZIP 或管理任务。请仅发送给可信的人。</p>
+    <p id="share-tunnel" class="small" hidden data-i18n="demo.build.tunnel">接收者也需先建立到同一服务器的本地安全隧道。</p>
+    <input id="share-link" data-i18n-aria-label="demo.build.shareLink" aria-label="限时分享链接" readonly autocomplete="off" spellcheck="false">
+    <button id="share-copy" class="primary" data-i18n="demo.build.copy">复制链接</button>
     <p id="share-status" role="status" class="small"></p>
   </dialog>
-  <section id="shared" hidden aria-label="只读预览">
-    <h1>分享的地形</h1>
+  <section id="shared" hidden data-i18n-aria-label="demo.build.preview" aria-label="只读预览">
+    <h1 data-i18n="demo.build.shared">分享的地形</h1>
     <p id="shared-status" role="status"></p>
-    <a class="download" href="/demo/terrain/">进入地形生产</a>
+    <a class="download" href="/demo/terrain/" data-i18n="demo.build.enter">进入地形生产</a>
   </section>
   <dialog id="preview" aria-labelledby="preview-title">
     <div class="row">
       <h2 id="preview-title">查看地形</h2>
-      <button class="close" aria-label="关闭预览">×</button>
+      <button class="close" data-i18n-aria-label="demo.build.closePreview" aria-label="关闭预览">×</button>
     </div>
     <div class="scene">
       <div id="canvas-holder"></div>
@@ -173,14 +176,15 @@
       <small id="attribution"></small>
     </div>
     <div class="controls">
-      <button id="reset">复位</button><button id="view-in">放大</button><button id="view-out">缩小</button>
-      <button id="tilt">倾斜</button><button id="top">俯视</button>
-      <button id="copy">复制服务地址</button>
+      <button id="reset" data-i18n="demo.build.reset">复位</button><button id="view-in" data-i18n="demo.build.zoomIn">放大</button><button id="view-out" data-i18n="demo.build.zoomOut">缩小</button>
+      <button id="tilt" data-i18n="demo.build.tilt">倾斜</button><button id="top" data-i18n="demo.build.top">俯视</button>
+      <button id="copy" data-i18n="demo.build.address">复制服务地址</button>
     </div>
-    <div id="preview-tiles" class="controls" aria-label="定位球面分幅" hidden></div>
+    <div id="preview-tiles" class="controls" data-i18n-aria-label="demo.build.locateTile" aria-label="定位球面分幅" hidden></div>
     <p id="view-info" class="small"></p>
     <p id="pick" role="status">点击地形拾取高程。拖动平移，按住 Shift 拖动旋转。</p>
   </dialog>
+  <script src="/site.js?rev=__TERRA_ASSET_REVISION__"></script>
   <script src="__TERRA_PREVIEW_BASE__terra_browser_bundle.js"></script>
   <script src="/demo/terrain/grid.js?rev=__TERRA_ASSET_REVISION__"></script>
   <script src="/demo/terrain/preview.js?rev=__TERRA_ASSET_REVISION__"></script>
