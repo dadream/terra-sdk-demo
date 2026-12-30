@@ -79,6 +79,12 @@ module.exports = async ({call,evaluate,deadline}) => {
       assert.ok(initial.manifest && initial.descriptor && initial.imagery)
       console.log(JSON.stringify(initial))
       if (id==='gorge') {
+        assert.ok(await evaluate(`(() => {
+          const buttons = [...document.querySelectorAll('.strip button')]
+          const boxes = buttons.map(el=>el.getBoundingClientRect())
+          return boxes.length===4 && boxes.every((b,i)=>b.left>innerWidth/2 && b.right<=innerWidth &&
+            (!i || b.top>=boxes[i-1].bottom) && buttons[i].contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2)))
+        })()`),'Expected four reachable controls in a vertical column on the right')
         await click('[data-view=valley]')
         await wait(id,s=>s.ready && s.mode!=='flying' && s.tilt>55)
         await click('#orbit')

@@ -3,7 +3,7 @@
 const implementation=require('../apps/product/showcase_guide')
 
 const assets = {
-  skyline:['model.js','map.js','skyline.js','skyline.css','tai.json'],
+  skyline:['model.js','map.js','skyline.js','skyline.css','gongga.json','gaoersi.jpg'],
   places:['spatial.js','places.js','places.css','hebei.json'],
   passes:['model.js','map.js','profile.js','passes.js','passes.css','shanhaiguan.json'],
   gorge:['gorge.js','gorge.css'],

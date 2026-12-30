@@ -56,7 +56,7 @@ const showcases = require('../scripts/showcase').applications(info.globeDatasets
 const revision = gallery.match(/src="\/site\.js(\?rev=[0-9a-f]{12})"/)?.[1]
 assert.ok(revision,'Missing site revision')
 const caseAssets = {
-  skyline:['model.js','map.js','skyline.js','skyline.css','tai.json'],
+  skyline:['model.js','map.js','skyline.js','skyline.css','gongga.json','gaoersi.jpg'],
   'historic-cities':['atlas.json'],
   'heritage-sites':['atlas.json'],
   attractions:['atlas.json'],
@@ -138,6 +138,18 @@ for (const {id,group,title} of cases) {
         if (asset.endsWith('.json'))
           assert.deepEqual(JSON.parse(read(dir+asset)),require('../apps/site/'+dir+asset))
         else assert.ok(detail.includes('./'+asset+revision+'"'))
+      }
+      if (id==='skyline') {
+        const {stations,peaks}=JSON.parse(read(dir+'gongga.json'))
+        assert.deepEqual(stations.map(s=>[s.id,s.peaks.length]),[['gaoersi',6],['yaha',3]])
+        assert.ok(peaks.every(p=>Number.isFinite(p.altitude)))
+        assert.ok(detail.includes('./gongga.json'))
+        const photo=detail.match(/<img\b[^>]*\bid="photo"[^>]*>/)?.[0]
+        assert.ok(photo?.includes('data-src="./gaoersi.jpg'+revision+'"'))
+        assert.doesNotMatch(photo,/\ssrc=/,'Load the photograph only when comparison is requested')
+        assert.deepEqual(fs.readFileSync(file(dir+'gaoersi.jpg')),
+          fs.readFileSync(path.join(__dirname,'../apps/site',dir,'gaoersi.jpg')))
+        for (const control of ['ridge','bearing','lenses','compare','blend','mix','reading','toggle-analysis']) assert.ok(detail.includes('id="'+control+'"'),control)
       }
       if (id==='ancient-trails') for (const script of ['profile','stroke'])
         assert.ok(detail.includes('../taishan/'+script+'.js'+revision+'"'))
@@ -232,6 +244,11 @@ for (const page of pages) {
       'https://tubudili.com/zh/taishan-hongmen-yuhuangding/',
       'https://tubudili.com/zh/trails/'
     ].includes(href) || /^https:\/\/tsgw\.taian\.gov\.cn\/art\/\d{4}\/\d+\/\d+\/art_\d+_\d+\.html$/.test(href))) continue
+    if (page==='showcase/skyline/' && [
+      'https://www.dili360.com/cng/article/p5350c3d7e155837.htm',
+      'https://www.dili360.com/cng/article/p5350c3d90dd0689.htm',
+      'https://www.forestry.gov.cn/c/www/lcdt/529413.jhtml'
+    ].includes(href)) continue
     if (page==='showcase/places/' && href==='http://lbs.tianditu.gov.cn/server/administrative2.html') continue
     if (['showcase/historic-cities/','showcase/heritage-sites/','showcase/attractions/'].includes(page) &&
         href==='http://lbs.tianditu.gov.cn/server/search2.html') continue

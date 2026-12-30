@@ -1,6 +1,6 @@
 # Terra SDK 应用案例设计
 
-2026-12-30 · 以桌面 Web SDK 0.3.1 为基线。配置 Globe 后可打开 **14 张交互地图**，包括新接入的[观景台辨山](SHOWCASE_SKYLINE.md)。[数据调查](SHOWCASE_DATA_READINESS.md)保留早期查询证据，并标注已取消的 6 项选题。
+2026-12-30 · 以桌面 Web SDK 0.4.0 为基线。配置 Globe 后可打开 **14 张交互地图**，包括[雪山观景台](SHOWCASE_SKYLINE.md)。[数据调查](SHOWCASE_DATA_READINESS.md)保留早期查询证据，并标注已取消的 6 项选题。
 
 ## 目录与地图入口
 
@@ -18,7 +18,7 @@
 | 应用 | ID | 体验重点 |
 | --- | --- | --- |
 | [探索中国](#探索中国) | `places` | 从河北 11 座城市进入县区，随机飞到下一站 |
-| [观景台辨山](SHOWCASE_SKYLINE.md) | `skyline` | 在泰山比较三处观察位的山峰方位和地形遮挡 |
+| [雪山观景台 · 远望贡嘎](SHOWCASE_SKYLINE.md) | `skyline` | 从高尔寺山和雅哈垭口辨认贡嘎群峰，比较山脊轮廓和视线剖面 |
 | [虎跳峡地形明信片](#地形明信片与自选剖面) | `gorge` | 从高空、谷底和山脊观察峡谷 |
 | [文物保护单位](SHOWCASE_HEBEI.md) | `heritage-sites` | 筛选河北国保样本，查看一项多址 |
 | [4A 与 5A 景区](SHOWCASE_HEBEI.md) | `attractions` | 按等级和地区筛选河北景区，展开联合景区 |
@@ -40,12 +40,12 @@
 
 所有交互案例统一使用 **全球 GLO-90 + Bing Maps 航拍影像**（`bing-aerial`，EPSG:3857）。[公共初始化模块](../apps/site/showcase/shared/globe.js)读取构建时固定的地形修订，通过[同源网关](../gateway/README.md)发现影像源。图源密钥只留在服务端。案例不能从查询串、片段、存储、工作台选择或个人任务中读取底图设置。
 
-- 从完整的 SDK 0.3.1 发行目录[构建站点](../SITE.md)。全部交互页共用 `/assets/` 中的浏览器脚本、Worker 和 Wasm，三项请求携带同一个 `?rev=` 缓存版本。页面 `body` 上的 `data-sdk-version` 和 `data-sdk-release` 应分别与 `/assets/release.json` 的 `version` 和 `runtime.id` 一致。站点测试会逐页核对。
+- 从完整的 SDK 0.4.0 发行目录[构建站点](../SITE.md)。全部交互页共用 `/assets/` 中的浏览器脚本、Worker 和 Wasm，三项请求携带同一个 `?rev=` 缓存版本。页面 `body` 上的 `data-sdk-version` 和 `data-sdk-release` 应分别与 `/assets/release.json` 的 `version` 和 `runtime.id` 一致。站点测试会逐页核对。
 - 构建期从 `info.globeDatasets.glo90` 取已验证的公开修订 `globe-<16 位十六进制>`，球面模式 `mode: 'globe'`，清单为 `/terra/v1/datasets/<修订>/manifest`，不使用默认的 `globe` 别名。工作站当前修订为 `globe-9b03ea07f5f005f9`。
 - 请求 `GET /terra/v1/imagery/aerial/bing-aerial` 获取图层描述，核对 `options.id` 为 `bing-aerial`。按描述类型用 `sdk.viewer.createBingMapsImagerySource` 处理 `metadata`，用 `sdk.viewer.createXyzImagerySource` 处理固定版本的 `xyz`。将署名容器传给 `attributionContainer`，由 SDK 根据图源和视野动态显示影像署名。
 - 在同一图层路径下用 GET 请求单片，路径后缀分别为 `/{quadkey}` 或 `/{z}/{x}/{y}`。基础层响应声明 `X-Terra-Imagery-Stream: 2` 后，[传输模块](../apps/site/demo/imagery_stream.js)可向 `/terra/v1/imagery/aerial/bing-aerial/batch` 发起 POST 批流请求（`application/vnd.terra.tiles-v2`）。未声明时继续按单片加载。
 - 未配置修订、无权限、图源不可用或超时，显示具体原因、重试和返回目录。静态包保留文字与离线可读内容。页面不提供切源入口，失败时也不自动更换底图。成功状态需验证实际图源与固定修订。
-- EPSG:3857 仅用于影像瓦片。天地图地名沿用 CGCS2000（EPSG:4490）经纬度与独立来源署名，GPX 保留轨迹经纬度和记录高程。双 DEM 对比和观景台辨山使用预采样剖面。自选剖面只改变采样端点。
+- EPSG:3857 仅用于影像瓦片。天地图地名沿用 CGCS2000（EPSG:4490）经纬度与独立来源署名，GPX 保留轨迹经纬度和记录高程。双 DEM 对比和雪山观景台使用预采样剖面。自选剖面只改变采样端点。
 
 ### 按独立页面接入案例
 
@@ -102,7 +102,7 @@
 - 当前视野内已有目的地且镜头距离超过到达距离的五倍时，用 `direct` 在 3.2 秒内推近，避免重复拉高。
 - 其他情况用 `auto`，将近距离阈值设为 20 km，远距离阈值沿用 SDK 默认的 300 km。20 km 内直接移动，中间距离沿弧线移动，300 km 及以上分为抬升、巡航和下降。轨迹和时长由 SDK 计算，应用不插入过渡视角或等待计时器。
 
-SDK 0.3.1 按对数尺度改变观察距离，拉升和下降时持续向目的地移动。SDK 在飞行中复用可见影像并预测后续需求。网络慢时会先出现较粗的纹理。验收时同时记录 `getSceneState().revisions.presented` 和 `viewer.diagnostics.snapshot().imagery.maximumBoundLevel`。前者为 `-1` 表示地形回到根切片，后者为 0 才表示该帧可见绘制只绑定了零级影像。最高层级也不能保证整个视野都达到最终精度，到达后另查 `scene.ready`。
+SDK 0.4.0 按对数尺度改变观察距离，拉升和下降时持续向目的地移动。SDK 在飞行中复用可见影像并预测后续需求。网络慢时会先出现较粗的纹理。验收时同时记录 `getSceneState().revisions.presented` 和 `viewer.diagnostics.snapshot().imagery.maximumBoundLevel`。前者为 `-1` 表示地形回到根切片，后者为 0 才表示该帧可见绘制只绑定了零级影像。最高层级也不能保证整个视野都达到最终精度，到达后另查 `scene.ready`。
 
 ### 河北飞行回归
 
@@ -112,7 +112,7 @@ SDK 0.3.1 按对数尺度改变观察距离，拉升和下降时持续向目的�
 node --test tests/showcase.test.js tests/showcase_globe.test.js tests/imagery_stream.js
 ```
 
-用 SDK 0.3.1 或兼容版本的完整发行目录构建站点，核对 `/assets/release.json` 中的版本。浏览器回归需要本机同源网关已启用获授权的 `bing-aerial` 图层。[请求检查脚本](../tests/showcase_requests.js)核对地形修订、影像发现路径和单片请求，遇到批流还会检查 v2 格式并逐片计数。使用支持 WebGL 的 Chromium，按[工作站说明](../deploy/workstation/README.md)设置 `WEB_SDK_BROWSER_BIN`。以下命令使用临时浏览器配置，不采集截图。
+用 SDK 0.4.0 或兼容版本的完整发行目录构建站点，核对 `/assets/release.json` 中的版本。浏览器回归需要本机同源网关已启用获授权的 `bing-aerial` 图层。[请求检查脚本](../tests/showcase_requests.js)核对地形修订、影像发现路径和单片请求，遇到批流还会检查 v2 格式并逐片计数。使用支持 WebGL 的 Chromium，按[工作站说明](../deploy/workstation/README.md)设置 `WEB_SDK_BROWSER_BIN`。以下命令使用临时浏览器配置，不采集截图。
 
 ```bash
 python3 - <<'PYTHON'
@@ -227,15 +227,21 @@ Globe 构建用 [model.js](../apps/site/showcase/ancient-trails/model.js) 校验
 
 Globe 构建用 [model.js](../apps/site/showcase/passes/model.js) 校验 [shanhaiguan.json](../apps/site/showcase/passes/shanhaiguan.json) 中的 12 个天地图地名和 69 个 GLO-90 样点。只有角山景区、天下第一关、老龙头景区三个代表点对应剖面上的确切位置。浏览器无须调用地名服务或重新采样整条剖面。离线构建保留双语预览。
 
-## 观景台辨山
+## 雪山观景台 · 远望贡嘎
 
-[泰山观景台](SHOWCASE_SKYLINE.md)位于 `/showcase/skyline/`。从瞻鲁台、中天门或王母池看向玉皇顶、日观峰和丈人峰，查看方位、距离与视线剖面。将瞻鲁台的模拟视高调至 60 米，丈人峰方向有一个或多个样点高于视线，另两条视线的中间样点都低于视线。9 条视线共用 283 个不同坐标，GLO-90 实际数据间距约 153 米，垂直精度未知。结果仅估算地形遮挡，无法确认现场可见性。
+[雪山观景台](SHOWCASE_SKYLINE.md)位于 `/showcase/skyline/`。从高尔寺山向东南望去，沿山脊从左到右辨认六座雪峰，贡嘎主峰在右侧，距观景点约 67.5 公里。切到雅哈垭口，可见勒多曼因、达多曼因和贡嘎主峰三个标注。此时贡嘎主峰距视点约 22.3 公里。转动镜头时，角度盘指示当前朝向。点选山峰可以查看方位、距离和视线剖面。
+
+首屏打开「实景对比」，照片占比 75%，滑杆在按钮正下方。点「认识贡嘎」了解高尔寺山和雅哈垭口。退出对比可切换远眺、群峰和特写，点「展开分析」查看默认收起的峰表和剖面。
+
+峰名标签采用[山峰资料中的海拔](GONGGA_DATA.md)。山脊轮廓和 9 条视线剖面使用 GLO-90 地形样本，地形高程可能与资料海拔不同。数据垂直精度未知，模型无法确认现场可见性。
+
+[视场角评估](SHOWCASE_FOV.md)说明如何在固定机位调用 `camera.setVerticalFovRadians()`，并对比旧版画布裁切与动态视场角的构图和渲染开销。
 
 ## 地形明信片与自选剖面
 
 两页共用[固定底图](../apps/site/showcase/shared/globe.js)，可分别打开、刷新或从明信片进入剖面。用 [Wikidata Q1460797](https://www.wikidata.org/wiki/Q1460797) 的虎跳峡代表点定位区域，再按 GLO-90 地形选取谷底、山脊和断面。取景点与示例线仅用于观察地貌。页面无须下载路线、调用地名服务或读取个人轨迹。
 
-**[虎跳峡地形明信片](../apps/site/showcase/gorge/gorge.js)** 位于 `/showcase/gorge/`。从俯视图找出江面，在「顺谷远眺」看两侧山壁，再切到「横看山脊」。点「环绕」围绕当前目标转动，支持暂停、继续和手势打断。分享预设只保留 `#overview`、`#valley` 或 `#ridge`，不会复制临时相机姿态和网址查询参数。
+**[虎跳峡地形明信片](../apps/site/showcase/gorge/gorge.js)** 位于 `/showcase/gorge/`。右侧竖排按钮可切换视角或环绕，左下角可打开自选地形剖面。从俯视图找出江面，在「顺谷远眺」看两侧山壁，再切到「横看山脊」。点「环绕」围绕当前目标转动，支持暂停、继续和手势打断。分享预设只保留 `#overview`、`#valley` 或 `#ridge`，不会复制临时相机姿态和网址查询参数。
 
 **[自选地形剖面](../apps/site/showcase/transect/)** 位于 `/showcase/transect/`。初始断面从西北侧山脊穿过谷底到东南侧山脊。点「重选两点」依次指定 A、B，或拖动单个端点。悬停曲线预览对应地图位置，点击锁定，方向键逐点查看。「恢复示例」还原断面和视角。
 
@@ -245,12 +251,13 @@ Globe 构建用 [model.js](../apps/site/showcase/passes/model.js) 校验 [shanha
 
 ## 三仓分工与 SDK 对照
 
-以 SDK 0.3.1 同版发行物中的 API 手册、类型声明和发行说明为基线。
+以 SDK 0.4.0 同版发行物中的 API 手册、类型声明和发行说明为基线。
 
 | 需求 | SDK 已有入口 | Demo 负责 |
 | --- | --- | --- |
 | 全线与分段 | `setRoute`、`getRouteView`、`camera.setView` | 当前一次一条线，每条 2–2048 点。泰山按 GPX 原始高程使用 `altitudeMode: 'absolute'`。贴地时使用 `'surface'`，第三分量为相对地表偏移 |
 | 视野与清单 | `statechange`、`camera.getView`、`sampleRenderedSurface`、`project`、`camera.flyTo`、`camera.stopMotion` | 空间索引、行政层级、标签预算与避让、随机目的地、当前视野微型清单和详情。距离参数表示眼点到目标的距离 |
+| 观景台取景 | `camera.getVerticalFovRadians`、`camera.setVerticalFovRadians` | 只在锁定位置的 Globe 眼位改变视场角，按绘制缓冲区比例换算。俯瞰时恢复初始视场 |
 | 分段与路线切换 | `camera.flyTo`、`setRoute`、`clearRoute` | 用既有路线和分段 ID 选择轨迹，切换时同步站点、统计与剖面 |
 | 地标与标签 | `setPois`、`pickPoi`、`project` | 每次最多 256 个点。名称、山形图标、卡片和标签避让由页面处理。核验山体遮挡，不能只凭投影在屏幕内判定可见 |
 | 飞行与回放 | `camera.flyTo`、`startOrbit`、`playRoute`、`getMotionState`、`pauseMotion`、`resumeMotion`、`stopMotion` | 组织镜头与章节、映射播放进度、处理用户打断。沿线回放用环绕视角 |
@@ -264,6 +271,6 @@ Globe 构建用 [model.js](../apps/site/showcase/passes/model.js) 校验 [shanha
 1. **目录与合集**　核对 13 张首页卡片、3 个合集目录和 14 张地图。检查中英文、键盘操作、窄屏和浏览器后退。逐一打开[入口表](#目录与地图入口)的直达链接，刷新后核对选中项，再验证旧地址仍可用。
 2. **地名与名录**　用河北样本测试随机飞行、打断和历史去重。通过隆兴寺切换三个名录，核对同一地点、不同身份和一项多址的统计。
 3. **路线与轨迹**　在泰山和徽杭古道切换路线或分段，核对列表、地图和剖面选中的里程。自驾和爬坡检查分段、暂停和续播。GPX 检查异常输入、隐私与轨迹缺口。
-4. **地形与视线**　检查虎跳峡三个视角、剖面端点重选和双 DEM 读数。核对山海关的场景与剖面联动。观景台切换三个观察位和模拟视高，核对最小净空，离线回归运行 `node --test tests/skyline_model.test.js`。
+4. **地形与视线**　检查虎跳峡三个视角、剖面端点重选和双 DEM 读数。核对山海关的场景与剖面联动。雪山观景台分别核对高尔寺山六峰和雅哈垭口三峰的标签。开关山脊轮廓、环视并核对角度盘，切换视高后检查剖面与最小净空。离线回归运行 `node --test tests/skyline_model.test.js tests/skyline_map.test.js`。
 
 上线前复核数据授权与署名，区分静态网格和真实地形模式。离线包没有地形时提供可用的静态剖面与素材说明，避免把零高程网格展示成真实山体。浏览器回归应有超时，离开案例时停止播放、取消查询、移除监听并销毁 Viewer。结束测试后关闭测试创建的页面、上下文与自动化进程。

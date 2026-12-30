@@ -41,13 +41,22 @@ test('scene links round-trip validated state without sharing incidental URL para
 test('every live case includes the shared theme, bilingual guide and working snapshot example',async()=>{
   assert.ok(shared.includes('panels.css') && shared.includes('scenes.js'))
   const release={globeDatasets:{glo90:'globe-id'},version:'test',runtime:{id:'sdk-id'}}
+  const document={querySelector:selector=>{
+    assert.equal(selector,'#globe')
+    return {width:1360,height:626}
+  }}
+  let view,horizontalFov
   const coord=p=>assert.ok(Array.isArray(p) && [2,3].includes(p.length) && p.every(Number.isFinite))
   const path=points=>{ assert.ok(points.length>1); points.forEach(coord) }
   const viewer={
     setRoute:({coordinates})=>path(coordinates),getRouteView:()=>({mode:'globe'}),
     setPois:pins=>{ assert.ok(pins.length); pins.forEach(p=>coord(p.coordinate)) },
     camera:{
-      setView:view=>assert.equal(view.mode,'globe'),
+      setView:next=>{ assert.equal(next.mode,'globe'); view=next },
+      setVerticalFovRadians:angle=>{
+        assert.equal(view.fixedPosition,true)
+        horizontalFov=360/Math.PI*Math.atan(Math.tan(angle/2)*1360/626)
+      },
       flyTo:coord,playRoute:path
     },
     project:p=>{coord(p); return {visible:false}},
@@ -67,7 +76,8 @@ test('every live case includes the shared theme, bilingual guide and working sna
       assert.ok(url.startsWith('./') && assets[id].includes(url.slice(2)),url)
       return {json:()=>JSON.parse(read(id+'/'+url.slice(2)))}
     }
-    await runInNewContext('(async()=>{'+code+'})()',{viewer,fetch})
+    await runInNewContext('(async()=>{'+code+'})()',{viewer,fetch,document})
+    if (id==='skyline') assert.ok(Math.abs(horizontalFov-20.26)<1e-8)
     const styles=[...html.matchAll(/<link rel="stylesheet" href="([^?]+)\?/g)]
       .map(([,href])=>read(href.startsWith('/')?href.slice('/showcase/'.length):id+'/'+href)).join('\n')
     assert.doesNotMatch(styles,/(?:color|background|border):[^;{}]*(?:#fff(?:fff)?\b|\bwhite\b)/i,id)

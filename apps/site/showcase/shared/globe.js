@@ -31,7 +31,7 @@ window.ShowcaseGlobe = (() => {
   }
 
   async function create({canvas,initialView,credit,signal,onStart,onResize,
-    maxDpr,terrainPixelError,imageryPixelError}) {
+    maxDpr,verticalFovRadians,terrainPixelError,imageryPixelError,atmosphere}) {
     const sdk = window.TerraWebSdk
     const dataset = document.body.dataset.glo90
     if (!/^globe-[0-9a-f]{16}$/.test(dataset)) throw Error('Invalid GLO-90 revision')
@@ -66,7 +66,7 @@ window.ShowcaseGlobe = (() => {
     let size = viewport(canvas,maxDpr)
     const options = {
       canvas, mode:'globe', manifest, serviceOrigin:origin, viewport:size, initialView,
-      terrainPixelError, imageryPixelError,
+      verticalFovRadians, terrainPixelError, imageryPixelError, atmosphere,
       wasmUrl:'/assets/terra_sdk.wasm'+rev, workerUrl:'/assets/terra_worker.js'+rev,
       imagery:source,
       request:o=>sdk.transport.browserRequest({...o,url:local(o.url)}),

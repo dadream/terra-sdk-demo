@@ -157,6 +157,12 @@ module.exports = async ({call,evaluate,deadline}) => {
     assert.equal(initial.source,'bing-aerial')
     assert.ok(initial.manifest && initial.descriptor && initial.imagery)
     assert.ok(initial.level>=10 && !initial.notice && initial.pins.includes('zhongtianmen'))
+    assert.ok(await evaluate(`(() => {
+      const buttons = [...document.querySelectorAll('#routes button')]
+      const boxes = buttons.map(el=>el.getBoundingClientRect())
+      return boxes.length===4 && boxes.every((b,i)=>b.left>innerWidth/2 && b.right<=innerWidth &&
+        (!i || b.top>=boxes[i-1].bottom) && buttons[i].contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2)))
+    })()`),'Expected four reachable controls in a vertical column on the right')
     console.log(initial)
     await shot('start')
     await wait(s=>s.sights.length>0)

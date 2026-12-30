@@ -149,4 +149,10 @@ node tools/showcase/compare.js "$batch/glo90" "$batch/srtm" "$batch/profiles.jso
 
 合并时对照计划摘要、点序、源文件摘要、坐标和里程，保留两份数据集名和实际间距。缺测位置写入 `null`。请求失败先续跑，避免将网络故障标成缺测。沿规划道路的采样另见[川西与妙峰山数据制作](../../docs/SHOWCASE_ROADS.md#复查与更新)，使用 `road_plan.js` 沿折线量距，确保弯道和相接路段的里程连续。
 
-离线回归可运行 `node --test tests/showcase_*.test.js tests/places.test.js tests/taishan_*.test.js tests/ancient_trails*.test.js tests/hebei*.test.js tests/gpx_page.test.js tests/roads.test.js`。所有密钥和原始采集结果留在服务端或仓外目录中。
+## 从 GLO-90 分幅提取山脊和剖面
+
+[雪山观景台](../../docs/SHOWCASE_SKYLINE.md)用 [skyline.py](skyline.py) 离线生成两处观景点的整圈山脊与九条视线。每个方位沿地表取样，比较不同模拟视高下的最大仰角，保存对应的距离和地形高程。输入分幅、坐标来源、参考海拔及复算命令见[贡嘎数据说明](../../docs/GONGGA_DATA.md#离线复算)。
+
+## 离线回归
+
+可运行 `node --test tests/showcase_*.test.js tests/places.test.js tests/taishan_*.test.js tests/ancient_trails*.test.js tests/hebei*.test.js tests/gpx_page.test.js tests/roads.test.js tests/skyline_*.test.js`。所有密钥和原始采集结果留在服务端或仓外目录中。

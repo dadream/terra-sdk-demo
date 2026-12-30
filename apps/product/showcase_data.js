@@ -10,10 +10,10 @@ const groups = {
 }
 
 const cases = [
-  {id:'skyline', group:'explore', title:['观景台辨山','Identify the peaks'],
-    lead:['站在泰山瞻鲁台，转向玉皇顶。试着降低视高，看看哪座山峰先被山脊挡住。','Look towards Jade Emperor Peak from Zhanlu Terrace on Mount Tai. Lower your viewpoint to see which peak slips behind the ridge first.'],
-    scene:['在瞻鲁台、中天门和王母池之间切换，读取山峰方位和距离。沿剖面比较视线与地形，估算山脊遮挡。','Switch between three viewpoints, read the bearing and distance to a summit and trace possible obstructions on the profile.'],
-    api:['camera.setView','camera.orbitBy','project']},
+  {id:'skyline', group:'explore', title:['雪山观景台 · 远望贡嘎','Gongga Peak Lookout'],
+    lead:['从高尔寺山辨认六座雪峰，再到雅哈垭口，看看贡嘎主峰与近处的雪峰谁显得更高。','Identify six peaks from Gaoersi Mountain. Switch to Yaha Pass and see how high Mount Gongga looks beside the nearer peaks.'],
+    scene:['打开山脊轮廓，沿天际线查看峰名与海拔。转动视角，读出方位角，再点选山峰查看距离与视线剖面。','Trace the ridgeline and read the summit names and elevations. Pan to check the compass, then select a peak to see its distance and sight line.'],
+    api:['camera.setView','camera.setVerticalFovRadians','camera.orbitBy','project']},
   {id:'places', group:'explore', title:['探索中国','Explore China'],
     lead:['从河北的 11 座城市出发，放大查看县区，或随机飞到下一站。','Explore 11 cities in Hebei. Zoom in for counties or fly to a random stop.'],
     scene:['在石家庄附近放大，观察县区名称如何避让。选「介绍」留在原地读正定，选「飞到」再移动镜头。','Zoom in near Shijiazhuang to see county labels spread out. Read about Zhengding in place or fly there.'],

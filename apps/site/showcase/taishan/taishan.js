@@ -41,7 +41,7 @@
   const offset = d=>d<5 ? '< 5 m' : d>=1000 ? km(d) : meters(d)
   const colors = {hongmen:'#ffbd53',dongyudao:'#76d9ff',tianwaicun:'#68f3ba',taohuayu:'#ffa2be'}
   let data,trail,section,profile,viewer,flight,playing,selected,hover,playS,deadline
-  let reverse = false, ready = false, frame, stroke, totalGain, updateImagery
+  let showingOverview = false, reverse = false, ready = false, frame, stroke, totalGain, updateImagery
   const events = ['statechange','camerachange','cameramotion']
 
   function element(tag,text,action) {
@@ -420,7 +420,7 @@
     if (ready) {
       viewer.interaction.cancel()
       if (item) fly(item)
-      else if (!changingRoute) viewer.camera.setView(overview())
+      else if (!changingRoute) showOverview()
     }
   }
   function buildPanel() {
@@ -462,6 +462,10 @@
     updateCursor()
   }
 
+  function showOverview() {
+    showingOverview = true
+    viewer.camera.setView(overview())
+  }
   function overview() {
     const vertices = data.parts[0].vertices
     const center = i=>{
@@ -471,14 +475,31 @@
     const fit = viewer?.getRouteView({paddingPixels:35})
     const stretch = Math.max(1,canvas.clientHeight/canvas.clientWidth)
     const heading = data.id==='taohuayu'?16:data.id==='dongyudao'?-15:27
-    const range = (fit?.rangeMeters ?? trail.length*2)*stretch
-    // Frame the ascent in the available map space to the right of the guide.
-    const shift = narrow.matches ? 0 : 116*range*2*Math.tan(Math.PI/12)/canvas.clientHeight
-    const angle = heading*Math.PI/180
+    let range = (fit?.rangeMeters ?? trail.length*2)*stretch
+    // Center the climb between the trail guide and the route selector.
+    const left = narrow.matches ? 0 : $('panel').offsetWidth
+    const right = $('routes').offsetWidth
+    const offset = (left-right)/2
+    const halfWidth = Math.max(60,(canvas.clientWidth-left-right)/2-30)
+    const focal = canvas.clientHeight/(2*Math.tan(Math.PI/12))
+    const angle = heading*Math.PI/180, tilt = 36*Math.PI/180
+    const lon = center(0), lat = center(1), height = (trail.at(0).h+trail.at(trail.length).h)/2
+    // On portrait screens the west-east Taohuayu route can run underneath
+    // the controls. Bound the perspective X coordinate at every GPX vertex.
+    if (narrow.matches) {
+      const sin = Math.sin(angle), cos = Math.cos(angle)
+      vertices.forEach(([x,y],i)=>{
+        const east = (x-lon)*89900, north = (y-lat)*111195
+        const across = east*cos-north*sin
+        const depth = (east*sin+north*cos)*Math.sin(tilt)-(data.profile.samples[i].h-height)*Math.cos(tilt)
+        range = Math.max(range,Math.abs(focal*across-offset*depth)/halfWidth-depth)
+      })
+    }
+    const shift = offset*range/focal
     return {schema:'terra.view-state.v2',mode:'globe',
-      target:{longitudeDegrees:center(0)-shift*Math.cos(angle)/89900,
-        latitudeDegrees:center(1)+shift*Math.sin(angle)/111195,
-        heightMeters:(trail.at(0).h+trail.at(trail.length).h)/2},
+      target:{longitudeDegrees:lon-shift*Math.cos(angle)/89900,
+        latitudeDegrees:lat+shift*Math.sin(angle)/111195,
+        heightMeters:height},
       headingDegrees:heading,tiltDegrees:36,rangeMeters:range}
   }
   async function fly(item) {
@@ -528,6 +549,7 @@
     button.querySelector('path').setAttribute('d',state==='playing'?'M6 4h4v16H6ZM14 4h4v16h-4Z':'M6 4l13 8-13 8Z')
   }
   function stop() {
+    showingOverview = false
     const current = flight
     flight = playing = null
     showTour(null)
@@ -812,7 +834,7 @@
     viewer.setRoute({id:data.id,altitudeMode:'absolute',color:colors[data.id],widthPixels:3,
       coordinates:vertices.map(([lon,lat],i)=>[lon,lat,data.profile.samples[i].h])})
 
-    viewer.camera.setView(overview())
+    showOverview()
     schedule()
   }
   function chooseRoute(row) {
@@ -866,6 +888,7 @@
       maxDpr:1.5,terrainPixelError:1.5,imageryPixelError:2,
       signal:mapLife.signal,onStart:stop,onResize(){
         if (playing) playing.coverage = null
+        if (viewer && ready && showingOverview) showOverview()
         schedule()
       }})
     if (mapLife.signal.aborted) return

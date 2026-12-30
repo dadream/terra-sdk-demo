@@ -74,8 +74,10 @@ test('the build pins the showcase terrain, imagery and assets regardless of page
   assert.equal(o.workerUrl,'/assets/terra_worker.js?rev=123')
   assert.equal(o.wasmUrl,'/assets/terra_sdk.wasm?rev=123')
   assert.equal(o.viewport.devicePixelRatio,2)
+  assert.equal(o.verticalFovRadians,undefined)
   assert.equal(o.imageryPixelError,undefined)
   assert.equal(o.terrainPixelError,undefined)
+  assert.equal(o.atmosphere,undefined)
   browser.resize()
   props.canvas.clientWidth = 768
   browser.resize()
@@ -83,6 +85,17 @@ test('the build pins the showcase terrain, imagery and assets regardless of page
   props.canvas.clientWidth = 640
   browser.resize()
   assert.deepEqual(calls.slice(2),['resize 768','layout','disconnect','unbind','destroy'])
+})
+
+test('a lookout can choose its initial vertical field of view and sun direction', async()=>{
+  const {props,controller,create}=setup()
+  const verticalFovRadians=2*Math.atan(.6*props.canvas.clientHeight/props.canvas.clientWidth)
+  const atmosphere={sunAzimuthDegrees:285,sunZenithDegrees:40}
+  const {options}=await create({...props,verticalFovRadians,maxDpr:1,atmosphere})
+  assert.equal(options.verticalFovRadians,verticalFovRadians)
+  assert.deepEqual(options.atmosphere,atmosphere)
+  assert.equal(options.viewport.devicePixelRatio,1)
+  controller.abort()
 })
 
 test('Bing metadata keeps gateway QuadKeys and coverage credits intact',async()=>{

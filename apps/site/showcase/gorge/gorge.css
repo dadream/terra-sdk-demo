@@ -12,7 +12,7 @@ canvas:active {cursor:grabbing}
 main::after {
   content:""; pointer-events:none; z-index:1;
   background:radial-gradient(ellipse 58% 54% at 0 0,#031115cc,transparent),
-    linear-gradient(0deg,#021112da,transparent 35%)
+    linear-gradient(0deg,#021112da,transparent 22%)
 }
 button,a {font:inherit;cursor:pointer;color:inherit;background:none;border:none;padding:0;text-decoration:none}
 button:disabled {cursor:wait;opacity:.6}
@@ -44,19 +44,22 @@ nav svg,.caption svg {color:var(--mint)}
 #needle {height:100%;display:grid;place-items:center;color:var(--mint)}
 #needle b {position:absolute;top:3px;font:600 10px system-ui;text-shadow:0 1px 3px #000}
 #needle svg {stroke:none;width:32px;height:32px;filter:drop-shadow(0 1px 2px #031b19)}
-.postcard {bottom:clamp(54px,8vh,90px);left:50%;transform:translateX(-50%);width:min(690px,100% - var(--pad)*2);pointer-events:none}
-.caption {display:flex;justify-content:space-between;align-items:center;gap:16px;margin:0 8px 15px;font-weight:550}
-.caption a {flex:none;gap:7px}
-.strip {display:grid;grid-template-columns:repeat(3,1fr) .78fr;gap:6px;padding:7px;border-radius:20px}
-.strip button {justify-content:center;min-height:64px;gap:11px;font-size:15px;font-weight:600;border-radius:13px}
-.strip button[data-view] svg {width:42px;height:34px;stroke-width:1.4}
+.postcard {inset:0 var(--pad);display:flex;align-items:center;justify-content:flex-end;pointer-events:none}
+.caption {position:absolute;left:0;bottom:clamp(50px,6vh,76px);display:grid;justify-items:start;gap:6px;font-weight:550}
+.caption a {gap:7px;font-size:13px;color:var(--mint)}
+.caption a:hover {color:var(--gold)}
+.strip {display:grid;gap:4px;padding:5px;border-radius:15px;width:82px}
+:lang(en) .strip {width:102px}
+.strip button {flex-direction:column;justify-content:center;min-height:52px;gap:2px;font-size:13px;
+  font-weight:600;line-height:1.3;border-radius:10px}
+.strip button[data-view] svg {width:30px;height:22px;stroke-width:1.6}
 .strip .ink {color:var(--mint);stroke-width:2.4}
 .strip [aria-pressed="true"],.strip [aria-pressed="true"]:hover {background:var(--gold);color:var(--on-gold)}
 .strip [aria-pressed="true"] .ink {color:#bd4836}
 .strip [aria-pressed="false"]:not(:disabled):hover {background:var(--hover)}
-#orbit {background:var(--mint);color:var(--base)}
-#orbit:not(:disabled):hover {background:#c0fde5;color:var(--base)}
-#orbit svg {stroke:none;fill:currentColor}
+#orbit {flex-direction:row;gap:5px;min-height:42px;background:var(--mint);color:var(--base)}
+#orbit:not(:disabled):hover {background:var(--gold);color:var(--on-gold)}
+#orbit svg {width:16px;height:16px;stroke:none;fill:currentColor}
 #orbit:not([data-state="playing"]) .pause,#orbit[data-state="playing"] .play {display:none}
 footer {display:flex;align-items:center;gap:16px;right:var(--pad);left:var(--pad);bottom:14px;font-size:12px}
 #scale {text-align:center;flex:none;border:solid currentColor;border-width:0 1px 2px;font-size:11px;pointer-events:none}
@@ -82,11 +85,10 @@ input {width:100%;margin-top:12px;border:var(--rule)}
   .place {margin-top:14px}
   h1,:lang(en) h1 {font-size:36px;line-height:1.1;margin:6px 0}
   .eyebrow,.coordinates {font-size:10px}
-  .strip {padding:5px;gap:4px}
-  .strip button {min-height:54px;font-size:13px;gap:6px}
-  .strip button[data-view] svg {width:30px}
-  .caption {font-size:13px;margin:0 2px 10px;gap:8px}
-  .postcard {bottom:48px}
+  .strip {width:72px;padding:4px}
+  :lang(en) .strip {width:92px}
+  .strip button {min-height:48px;font-size:12px}
+  .caption {font-size:13px;bottom:44px}
   footer {font-size:10px;bottom:10px}
   #compass {top:76px;width:48px;height:48px}
   #needle svg {width:22px;height:22px}
@@ -95,24 +97,21 @@ input {width:100%;margin-top:12px;border:var(--rule)}
 @media(max-width:600px) {
   :root {--pad:12px}
   :lang(en) h1 {font-size:clamp(27px,7.7vw,35px)}
-  .strip {grid-template-columns:1fr 1fr 1fr .8fr;border-radius:16px}
-  .strip button {font-size:12px;flex-direction:column;gap:4px;min-height:66px;border-radius:10px}
-  :lang(en) .strip button {font-size:clamp(10px,2.75vw,12px)}
-  .strip button[data-view] svg {height:24px}
-  #orbit svg {height:24px}
-  .caption {display:grid;gap:7px}
-  .caption a {font-size:12px;color:var(--mint)}
+  .caption a {font-size:12px}
   #layers {display:none}
   footer {gap:8px}
   #scale {font-size:10px}
+}
+@media(min-height:601px) and (max-height:650px) {
+  .postcard {padding-top:32px}
 }
 @media(max-height:500px) {
   :root {--pad:10px}
   .place {margin-top:3px}
   h1,:lang(en) h1 {font-size:22px;max-width:none}
   h1 i,.coordinates,.eyebrow,.strip button[data-view] svg,.caption p,#compass {display:none}
-  .strip button {min-height:36px;flex-direction:row}
-  .caption {margin-bottom:5px}
-  .postcard {bottom:30px}
+  .strip button,#orbit {min-height:36px}
+  .strip {max-height:calc(100% - 112px);overflow-y:auto}
+  .caption {bottom:30px}
   footer {bottom:5px}
 }

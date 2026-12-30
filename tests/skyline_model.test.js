@@ -2,44 +2,35 @@
 
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {createHash} = require('node:crypto')
-const {prepare,snapshot} = require('../tools/showcase/skyline')
-const {load,sight} = require('../apps/site/showcase/skyline/model')
-const raw = require('../apps/site/showcase/skyline/tai.json')
-const landmarks = require('../apps/site/showcase/taishan/landmarks.json')
+const {load,sight,ridge} = require('../apps/site/showcase/skyline/model')
+const raw = require('../apps/site/showcase/skyline/gongga.json')
 
-test('the nine profiles share the six reviewed Taishan POIs and one terrain revision',()=>{
-  const data = load(raw)
-  assert.deepEqual(data.stations.map(p=>p.name),['中天门','瞻鲁台','王母池'])
-  assert.deepEqual(data.peaks.map(p=>p.name),['玉皇顶','日观峰','丈人峰'])
-  for (const p of [...data.stations,...data.peaks]) {
-    const point = landmarks.points.find(q=>q.id===p.sourceId)
-    assert.deepEqual([p.name,p.en,...p.center,Math.round(p.h)],[point.name,point.en,point.lon,point.lat,point.h])
-  }
-  assert.equal(data.dataset,landmarks.terrain)
-  assert.equal(data.spacing,152.87)
-  assert.equal(data.verticalAccuracyMeters,null)
+test('the lookouts use reviewed peaks and keep reference, DEM and SDK heights separate',()=>{
+  const data=load(raw)
+  assert.deepEqual(data.stations.map(p=>[p.id,...p.center,p.sdkHeight]),[
+    ['gaoersi',101.4091037,30.0447737,4402.541],['yaha',101.723012,29.742338,4574.414]
+  ])
+  assert.deepEqual(data.peaks.map(p=>[p.name,p.altitude]),[
+    ['嘉子峰',6540],['爱德嘉峰',6618],['勒多曼因',6112],['中山峰',6886],['达多曼因',6380],['贡嘎主峰',7508.9]
+  ])
+  assert.deepEqual(data.stations[0].peaks,data.peaks.map(p=>p.id))
+  assert.deepEqual(data.stations[1].peaks,['leduo','daduo','gongga'])
   assert.equal(data.paths.length,9)
-  const plan = prepare()
-  assert.equal(plan.samples.length,283)
-  assert.equal(new Set(plan.samples.map(p=>p.coordinate.join(','))).size,283)
+  assert.equal(data.verticalAccuracyMeters,null)
+  assert.equal(data.peaks.at(-1).sdkHeight,7402.321)
+  assert.equal(data.peaks.at(-1).h,7420.74)
 })
 
-test('bearings are clockwise from north, rise and elevation start at eye level',()=>{
-  const ray = sight(raw,'zhongtian','yuhuang')
-  assert.equal(ray.eye,2)
-  assert.equal(ray.distance.toFixed(2),'2072.41')
-  assert.equal(ray.bearing.toFixed(2),'347.40')
-  assert.equal(ray.rise.toFixed(2),'660.41')
-  assert.equal(ray.elevation.toFixed(2),'17.66')
-  assert.equal(ray.critical,22)
-  assert.equal(ray.clearance.toFixed(2),'-45.42')
-  assert.equal(ray.samples[22].line.toFixed(2),'1438.64')
-  assert.equal(ray.samples[22].h,1484.06)
-  assert.equal(ray.blocked,true)
-  const high = sight(raw,'zhanlu','yuhuang',60)
-  assert.equal(high.rise.toFixed(2),'-26.31')
-  assert.equal(high.elevation.toFixed(2),'-5.03')
+test('the reference views separate summits in the expected order from left to right',()=>{
+  const bearings=station=>station.peaks.map(id=>sight(raw,station.id,id).bearing.toFixed(2))
+  assert.deepEqual(bearings(raw.stations[0]),['122.89','125.36','129.95','132.27','134.37','137.70'])
+  assert.deepEqual(bearings(raw.stations[1]),['95.50','122.88','137.38'])
+  const ray=sight(raw,'gaoersi','gongga',60)
+  assert.equal(ray.distance.toFixed(2),'67520.54')
+  assert.equal(ray.rise.toFixed(2),'2954.07')
+  assert.equal(ray.elevation.toFixed(3),'2.199')
+  assert.equal(ray.clearance.toFixed(2),'17.61')
+  assert.equal(sight(raw,'yaha','gongga').distance.toFixed(2),'22281.73')
 })
 
 test('only interior samples can block the ray and lifting the eye increases every interior gap',()=>{
@@ -65,60 +56,50 @@ test('only interior samples can block the ray and lifting the eye increases ever
       previous = samples
     }
   }
-  const gaps = eye=>raw.peaks.map(p=>sight(raw,'zhanlu',p.id,eye).clearance)
-  assert.ok(gaps(2).every(h=>h<0))
-  assert.ok(gaps(30).every(h=>h<0))
-  assert.deepEqual(gaps(45).map(h=>h<0),[false,true,true])
-  assert.deepEqual(gaps(60).map(h=>h.toFixed(2)),['4.54','4.78','-3.65'])
-  assert.deepEqual(gaps(90).map(h=>h.toFixed(2)),['12.04','14.78','1.35'])
 })
 
-test('invalid eye heights, missing peaks and altered profile geometry are rejected',()=>{
-  for (const eye of [-1,501,NaN,Infinity,null,'60']) assert.throws(()=>sight(raw,'wangmu','riguan',eye),/viewpoint/)
-  assert.throws(()=>sight(raw,'zhanlu','other'),/viewpoint/)
+test('the 360° horizon starts at true north and responds to changes of eye height',()=>{
+  for (const station of raw.stations) {
+    const [x,y]=station.center
+    const points=ridge(raw,station.id)
+    const n=points.length
+    assert.equal(n,7200)
+    assert.equal(points[0][0],x)
+    assert.ok(points[0][1]>y && points[n/4][0]>x && points[n/2][1]<y && points[3*n/4][0]<x)
+    assert.ok(points.at(-1)[0]<x)
+    assert.ok(points.every(p=>p.length===3 && p.every(Number.isFinite)))
+    const low=ridge(raw,station.id,30),high=ridge(raw,station.id,90)
+    assert.ok(low.some((p,i)=>p[2]!==high[i][2]))
+    for (const id of station.peaks) {
+      const {bearing,peak}=sight(raw,station.id,id,60)
+      // At Daddomain a more distant ridge wins on the west side of the
+      // bearing. Its summit appears in the eastern bracketing sample.
+      const i=Math.floor(bearing*n/360)
+      assert.ok([points[i],points[i+1]].some(([lon,lat,h])=>
+        Math.hypot(lon-peak.center[0],lat-peak.center[1])<0.003 && Math.abs(h-peak.h)<100))
+    }
+  }
+})
+
+test('missing or unsafe inputs cannot be used for profiles, links or horizon geometry',()=>{
+  for (const eye of [-1,501,NaN,Infinity,null,'60']) assert.throws(()=>sight(raw,'gaoersi','gongga',eye),/viewpoint/)
+  assert.throws(()=>sight(raw,'yaha','edgar'),/viewpoint/)
+  assert.throws(()=>sight(raw,'yaha','other'),/viewpoint/)
+  assert.throws(()=>ridge(raw,'other'),/viewpoint/)
+  assert.throws(()=>ridge(raw,'yaha',89),/viewpoint/)
   for (const change of [
     d=>{d.spacing=null},d=>{d.verticalAccuracyMeters=0},d=>{d.dataset='glo90'},
     d=>{d.stations[1].sourceId=d.peaks[1].sourceId},d=>{d.peaks[2].center.reverse()},
+    d=>{d.peaks[0].altitude=null},d=>{d.stations[1].peaks.push('edgar')},
+    d=>{d.peaks[1].sourceUrl='javascript:void(0)'},d=>{d.peaks[1].altitudeUrl='data:text/html,test'},
+    d=>{d.stations[0].sdkHeight=NaN},d=>{d.ridges.gaoersi[0]=[0,30]},
+    d=>{d.ridges.yaha[1]=[45]},d=>{d.ridges.yaha.pop()},
     d=>{d.paths[1]=d.paths[0]},d=>d.paths.pop(),d=>d.paths[0].points.splice(2,1),
     d=>{d.paths[1].points[1][0]+=.0001},d=>{d.paths[2].points.at(-1)[2]++},
     d=>{d.paths[0].points[2][2]=null},d=>{d.paths[3].points.reverse()}
   ]) {
     const copy = structuredClone(raw)
     change(copy)
-    assert.throws(()=>load(copy),/Invalid Taishan skyline/)
-  }
-})
-
-// Reconstruct a sampling batch in memory to test the offline tool without a browser.
-function batch() {
-  const plan = prepare()
-  const results = []
-  for (const {station,peak,indices} of plan.paths) {
-    const {points} = raw.paths.find(p=>p.station===station && p.peak===peak)
-    indices.forEach((index,i)=>{
-      results[index] = {available:true,status:'limited',source:'cbdam-query',reasons:['source-level'],
-        requestedSampleSpacingMeters:90,sampleSpacingMeters:raw.spacing,verticalAccuracyMeters:null,
-        heightMeters:points[i][2],cacheHit:false}
-    })
-  }
-  function run() {
-    const bytes = Buffer.from(JSON.stringify(plan))
-    return snapshot(bytes,{planSHA256:createHash('sha256').update(bytes).digest('hex'),results})
-  }
-  return {results,plan,run}
-}
-
-test('export preserves the snapshot and rejects changed plans, mixed spacing and missing samples',()=>{
-  assert.deepEqual(batch().run(),raw)
-  assert.throws(()=>snapshot('{}',{planSHA256:'wrong'}),/checksum/)
-  for (const change of [
-    b=>{b.plan.samples[12].coordinate[0]+=.01},b=>b.results.pop(),
-    b=>{b.results[0].heightMeters=null},b=>{b.results[1].available=false},
-    b=>{b.results[3].sampleSpacingMeters=100},b=>{b.results[4].verticalAccuracyMeters=1},
-    b=>{b.results[5].reasons=['request-failed']}
-  ]) {
-    const b = batch()
-    change(b)
-    assert.throws(b.run)
+    assert.throws(()=>load(copy),/Invalid Gongga skyline/)
   }
 })

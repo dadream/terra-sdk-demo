@@ -4,7 +4,7 @@
 
 ## 应用案例
 
-产品导航和首页入口指向 `/showcase/`。目录首页有 **3 个合集和 10 个单独应用**。中国雄关图志收录山海关，历史文化名城收录正定古城，徒步路线收录泰山四条上山路线和徽杭古道。其余应用可直接打开，如[观景台辨山](docs/SHOWCASE_SKYLINE.md)、[川西与妙峰山](docs/SHOWCASE_ROADS.md)和[本地 GPX 导入](docs/SHOWCASE_GPX.md)。
+产品导航和首页入口指向 `/showcase/`。目录首页有 **3 个合集和 10 个单独应用**。中国雄关图志收录山海关，历史文化名城收录正定古城，徒步路线收录泰山四条上山路线和徽杭古道。其余应用可直接打开，如[雪山观景台](docs/SHOWCASE_SKYLINE.md)、[川西与妙峰山](docs/SHOWCASE_ROADS.md)和[本地 GPX 导入](docs/SHOWCASE_GPX.md)。
 
 配置 Globe 后可访问 [14 张交互地图](docs/SDK_SHOWCASES.md#目录与地图入口)。每张地图保留原有 `/showcase/<id>/` 地址，合集位于 `/showcase/collections/<id>/`。未配置 Globe 时保留双语预览。目录、合集与预览都不请求地图。原工作台继续支持切换图源。
 
@@ -20,16 +20,16 @@ Web 版本独立于 SDK 和 Builder，使用 `package.json` 的 `version`。推�
 
 ## 构建输入
 
-从 SDK 构建输出的 `dist/release/` 或可信发布渠道取得同一版的六个文件，放入一个目录。以下以交互案例使用的 SDK 0.3.1 为例。
+从 SDK 构建输出的 `dist/release/` 或可信发布渠道取得同一版的六个文件，放入一个目录。以下以交互案例使用的 SDK 0.4.0 为例。
 
 | 文件 | 用途 |
 | --- | --- |
 | `release_manifest.json` | 版本、归档名、摘要、Wasm ABI 与 Worker 协议 |
 | `SHA256SUMS` | 三份下载文件的 SHA-256 |
-| `terra-sdk-0.3.1.spdx.json` | 软件物料清单 |
-| `terra-sdk-0.3.1-web.tar.gz` | 演示运行时、最小示例、许可和 Web 下载 |
-| `terra-sdk-0.3.1-npm.tgz` | 可本地安装的 npm 包 |
-| `terra-sdk-0.3.1-skills.tar.gz` | 三项 SDK 开发 Skills、五份公开文档与许可 |
+| `terra-sdk-0.4.0.spdx.json` | 软件物料清单 |
+| `terra-sdk-0.4.0-web.tar.gz` | 演示运行时、最小示例、许可和 Web 下载 |
+| `terra-sdk-0.4.0-npm.tgz` | 可本地安装的 npm 包 |
+| `terra-sdk-0.4.0-skills.tar.gz` | 三项 SDK 开发 Skills、五份公开文档与许可 |
 
 在 Demo 仓根目录执行构建和静态检查。省略输入目录时从本仓 `dist/release/` 读取。
 

@@ -31,7 +31,7 @@ const featured = [
   ['taishan','登泰山','Mount Tai','四条登山线与高程剖面','Four ascents and elevation profiles'],
   ['passes','山海关','Shanhai Pass','从角山到海岸的关隘地形','Read the terrain from ridge to coast'],
   ['places','探索中国','Explore China','河北地名与分级标注','Explore place labels across Hebei'],
-  ['skyline','观景台辨山','Identify the peaks','从泰山观景台估算视线遮挡','Check sight lines on Mount Tai'],
+  ['skyline','雪山观景台','Gongga Peak Lookout','从两个视角辨认贡嘎群峰','Identify peaks from two viewpoints'],
   ['ancient-trails','徽杭古道','Huihang Trail','GPX 轨迹与沿途村镇','Follow a GPX track past villages'],
   ['dem-study','同一座山的两份剖面','Two profiles, one peak','比较 GLO-90 和 SRTM 高程','Compare GLO-90 and SRTM heights']
 ]

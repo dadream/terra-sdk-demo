@@ -2,24 +2,24 @@
 
 window.SkylineMap=(()=>{
   const rad=Math.PI/180
-  const events=['camerachange','cameramotion','statechange']
+  const events=['camerachange','cameramotion','camerasettle','animationcancel','statechange']
   const clamp=(x,min,max)=>Math.max(min,Math.min(x,max))
   const imageFailure=scene=>!!scene.limitationReasons?.some(r=>r==='image-failure' || r==='imagery-source-data')
 
   function eyeView({station,eye,bearing,elevation}) {
     const [longitudeDegrees,latitudeDegrees]=station.center
-    return {schema:'terra.eye-view.v1',mode:'globe',headingDegrees:bearing,pitchDegrees:elevation,
-      position:{longitudeDegrees,latitudeDegrees,heightMeters:station.h+eye}}
+    return {schema:'terra.eye-view.v1',mode:'globe',fixedPosition:true,headingDegrees:bearing,pitchDegrees:elevation,
+      position:{longitudeDegrees,latitudeDegrees,heightMeters:station.sdkHeight+eye}}
   }
 
   // Fit the station and all summits between the compass and the bottom controls.
   // At zero tilt the depth of each point is its height below the camera.
-  function overviewView(canvas,{left,right,top,bottom},points) {
+  function overviewView(canvas,{left,right,top,bottom},points,tanHalf) {
     const mid=values=>(Math.min(...values)+Math.max(...values))/2
     const lon=mid(points.map(p=>p.center[0])),lat=mid(points.map(p=>p.center[1]))
     const heightMeters=mid(points.map(p=>p.h))
     const north=6371000*rad,east=north*Math.cos(lat*rad)
-    const focal=canvas.clientHeight/(2*Math.tan(15*rad))
+    const focal=canvas.clientHeight/(2*tanHalf)
     const halfWidth=Math.max(60,(canvas.clientWidth-left-right)/2-54)
     const halfHeight=Math.max(30,(canvas.clientHeight-top-bottom)/2-48)
     const dx=(left-right)/2,dy=(bottom-top)/2
@@ -76,35 +76,125 @@ window.SkylineMap=(()=>{
       const {point:{x,y},width,height,station}=pin
       pin.box=null
       if (width>right-left || height>bottom-top) continue
-      const a=clamp(station?x-width/2:pin.preferred,left,right-width)
+      const preferred=clamp(station?x-width/2:pin.preferred,left,right-width)
       const above=y-height-48,below=y+32
       const low=station || (total>right-left && peaks.length===3 && peaks[1]===pin)
       const rows=[...(low?[below,above]:[above,below]),above-height-gap,below+height+gap,top,bottom-height]
-      for (const row of rows) {
+      // Overview can have several summits at nearly the same longitude.
+      // Search the nearest free column before dropping a label.
+      const columns=[preferred]
+      for (let d=width+gap;d<right-left+width;d+=width+gap)
+        columns.push(clamp(preferred-d,left,right-width),clamp(preferred+d,left,right-width))
+      outer: for (const a of columns) for (const row of rows) {
         const b=clamp(row,top,bottom-height)
         if (occupied.some(r=>r.x<a+width+gap && r.right>a-gap && r.y<b+height+gap && r.bottom>b-gap) ||
             pins.some(p=>p.point.x>a-gap && p.point.x<a+width+gap && p.point.y>b-gap && p.point.y<b+height+gap))
           continue
         pin.box={x:a,y:b,right:a+width,bottom:b+height}
         occupied.push(pin.box)
-        break
+        break outer
       }
     }
   }
 
+
+  // Pack diagonal nameplates in the direction perpendicular to their text.
+  // A shared baseline keeps adjacent leaders vertical unless the edge forces
+  // them inward. All coordinates here refer to the visible CSS window.
+  function slantedLabels(pins,{left,right,top,bottom}) {
+    if (!pins.length) return
+    const room=right-left,small=room<610
+    const ordered=pins.slice().sort((a,b)=>a.point.x-b.point.x)
+    const width=Math.max(...pins.map(p=>p.width)),half=Math.max(...pins.map(p=>p.height))/2
+    const angle=Math.min(small?54:42,Math.asin(clamp((bottom-top-2*half-6)/width,0,1))/rad)
+    const sin=Math.sin(angle*rad),cos=Math.cos(angle*rad)
+    const min=left+half*sin,max=right-width*cos-half*sin
+    const step=(half*2+(small?4:10))/sin
+    if (angle<16 || max-min<(pins.length-1)*step) return placeLabels(pins,{left,right,top,bottom})
+    const summit=Math.min(...pins.map(p=>p.point.y))
+    const base=clamp(summit-(small?34:58),top+width*sin+half*cos,bottom-half*cos)
+    if (base>summit-10) return placeLabels(pins,{left,right,top,bottom})
+    let next=min
+    for (const [i,p] of ordered.entries()) {
+      const x=clamp(p.point.x-half*cos,next,max-step*(pins.length-i-1))
+      const y=base-p.height/2
+      p.box={x,y,angle,anchorX:x+p.height/2*cos,anchorY:base-p.height/2*sin}
+      next=x+step
+    }
+  }
+
+  const lenses={
+    gaoersi:{wide:[44,131.968,4],group:[20.26,130.35,1.04],detail:[12]},
+    yaha:{wide:[82,116,2],group:[55,116,3.5],detail:[24]}
+  }
+  // Approximate pinhole fit to the GLO-90 skyline, before viewport cropping.
+  // The original photograph is levelled by -0.35 degrees in skyline.css.
+  const calibrated={bearing:130.73,elevation:2.99,horizontal:25.43,aspect:1657/1080}
   function create({canvas,overlay,credit,signal,data,stationId=data.stations[0].id,
-    peakId=data.peaks[0].id,eye=2,overview=false,insets=()=>({left:0,right:0,top:0,bottom:0}),
+    peakId='gongga',eye=60,overview=false,lens='group',aim=false,outline=true,
+    photo,compare=false,
+    insets=()=>({left:0,right:0,top:0,bottom:0}),
     label=p=>p.name,onPeak,onView,onInteraction,onImageryFailure,onError}) {
     const life=new AbortController()
     const {promise,resolve,reject}=Promise.withResolvers()
     let viewer,ready=false,raf,deadline,sight,index=null,autoFit=true,previous,dirty=true
-    let cursorDirty=true,missingImagery
+    let cursorDirty=true,imageryNotice,observer,layoutFrame,ridgePoints,ridgeKey
+    // Leaving the fixed eye restores the creation FOV used to fit the overview.
+    // Allow a small margin beyond the widest lens (tan(82° / 2) ≈ 0.87) for legacy crops.
+    const tanHalf=clamp(.9*overlay.clientHeight/overlay.clientWidth,.18,1.5)
+    let nativeFov=true,lensTanHalf=tanHalf,offset=0,halfAngle=0,frameHeight=0
+    let comparing=!!(photo && compare && stationId==='gaoersi' && !overview),photoPitch,manualView
+    canvas.inert=comparing
+    function sizeCanvas() {
+      const width=overlay.clientWidth,height=overlay.clientHeight
+      if (!width || !height) return
+      frameHeight=height
+      halfAngle=lenses[stationId][lens][0]/2
+      let horizontal=Math.tan(halfAngle*rad)
+      if (comparing) {
+        // Use the same scale for the image and projection. Limit horizontal
+        // cropping on portrait screens so all six summits remain visible.
+        const scale=clamp(height/width*calibrated.aspect*1.04,1.025,1.32)
+        const imageWidth=width*scale
+        horizontal=Math.tan(calibrated.horizontal*rad/2)/scale
+        halfAngle=Math.atan(horizontal)/rad
+        const focal=width/(2*horizontal)
+        photoPitch=Math.min(calibrated.elevation,2+Math.atan(.18*height/focal)/rad)
+        const top=height/2+focal*Math.tan((photoPitch-calibrated.elevation)*rad)
+        photo.style.width=imageWidth+'px'
+        photo.style.top=top+'px'
+        photo.dataset.fade=String(imageWidth/calibrated.aspect<height+2*Math.abs(top-height/2))
+      }
+      if (nativeFov) {
+        // Projection uses the actual drawing buffer, which may be capped on
+        // large screens. Before viewer creation only the CSS size is known.
+        const ratio=viewer && canvas.width && canvas.height?canvas.height/canvas.width:height/width
+        lensTanHalf=horizontal*ratio
+      } else {
+        // Older releases expose only the creation FOV. Centre the crop.
+        const full=overview?height:Math.round(width*tanHalf/horizontal)
+        canvas.style.height=full+'px'
+        offset=(full-height)/2
+        halfAngle=Math.atan(width*tanHalf/full)/rad
+      }
+    }
+    function applyLens(camera) {
+      if (!nativeFov || overview) return
+      const fov=2*Math.atan(lensTanHalf)
+      if (Math.fround(camera.getVerticalFovRadians())!==Math.fround(fov)) camera.setVerticalFovRadians(fov)
+    }
+    function project(pos) {
+      const p=viewer.project(pos)
+      const y=p.y-offset
+      return {x:p.x,y,visible:p.visible && y>=0 && y<=frameHeight}
+    }
     const gold='var(--gold)',mint='var(--mint)',red='var(--red)',base='var(--base)'
     const layer=svg('svg',{class:'sky-lines',width:'100%',height:'100%',fill:'none',
       'aria-hidden':'true','stroke-linecap':'round'})
     const ray=svg('path',{'stroke-width':2,'stroke-dasharray':'5 5'})
     const cursor=svg('circle',{class:'sample',r:6,fill:base,stroke:mint,'stroke-width':2,visibility:'hidden'})
-    layer.append(ray)
+    const ridge=svg('path',{class:'ridge','stroke-linejoin':'round'})
+    layer.append(ray,ridge)
     overlay.replaceChildren(layer)
     function makePin(peak) {
       const el=document.createElement(peak?'button':'span')
@@ -126,53 +216,105 @@ window.SkylineMap=(()=>{
     layer.append(cursor)
 
     function choose() {
-      for (const pin of peaks) {
-        const {el,place}=pin
-        const path=SkylineModel.sight(data,stationId,place.id,eye)
-        pin.active=place.id===peakId
-        if (pin.active) sight=path
-        el.setAttribute('aria-pressed',String(pin.active))
-        el.dataset.blocked=String(path.blocked)
-        pin.line.setAttribute('stroke-dasharray',path.blocked?'3 4':'none')
-        pin.mark.setAttribute('r',pin.active?6:4)
-        pin.color=path.blocked?red:pin.active?gold:mint
-      }
+      sight=SkylineModel.sight(data,stationId,peakId,eye)
       station.place=sight.station
       station.color=mint
+      station.enabled=overview
+      for (const pin of peaks) {
+        const {el,place}=pin
+        pin.enabled=sight.station.peaks.includes(place.id)
+        pin.active=place.id===peakId
+        el.setAttribute('aria-pressed',String(pin.active))
+        if (!pin.enabled) continue
+        const path=pin.active?sight:SkylineModel.sight(data,stationId,place.id,eye)
+        el.dataset.blocked=String(path.blocked)
+        pin.line.setAttribute('stroke-dasharray',path.blocked?'3 4':'none')
+        pin.mark.setAttribute('r',pin.active?5:3.5)
+        pin.color=pin.active?gold:mint
+      }
       ray.setAttribute('stroke',sight.blocked?red:gold)
-      for (const {el,place,color,line,mark} of pins) {
+      for (const {el,place,color,line,mark,enabled} of pins) {
         el.dataset.id=place.id
+        if (!enabled) continue
         el.textContent=label(place)
+        if (place.altitude) {
+          const alt=document.createElement('span')
+          alt.textContent=place.altitude+' m'
+          el.append(alt)
+        }
         line.setAttribute('stroke',color)
         mark.setAttribute('fill',color)
       }
+      overlay.dataset.overview=String(overview)
+      sizeCanvas()
       measure()
     }
     function measure() {
-      for (const {el} of pins) el.hidden=false
+      const hidden=pins.map(p=>p.el.hidden)
+      for (const {el,enabled} of pins) el.hidden=!enabled
       for (const p of pins) {
         p.width=p.el.offsetWidth
         p.height=p.el.offsetHeight
       }
-      for (const {el} of pins) el.hidden=true
+      pins.forEach((p,i)=>{p.el.hidden=!p.enabled || hidden[i]})
     }
     function framing() {
-      return overview?overviewView(canvas,insets(),[sight.station,...data.peaks]):eyeView(sight)
+      if (overview) return overviewView(overlay,insets(),pins.filter(p=>p.enabled).map(p=>p.place),tanHalf)
+      if (comparing) return eyeView({...sight,bearing:calibrated.bearing,elevation:photoPitch})
+      const [,heading,pitch]=lenses[stationId][lens]
+      if (aim || lens==='detail') return eyeView(sight)
+      // Reserve a strip of sky for the tallest diagonal label and its leader
+      // on shallow windows. A wider angle needs more pitch for the same rise.
+      const {top,left,right}=insets()
+      const small=overlay.clientWidth-left-right<610
+      const height=Math.max(...peaks.filter(p=>p.enabled).map(p=>
+        p.width*Math.sin((small?54:42)*rad)+p.height/2))
+      const focal=canvas.clientHeight/(2*lensTanHalf)
+      const shift=top+height+(small?32:45)-frameHeight/2
+      const high=stationId==='gaoersi'?2.25:7.3
+      const elevation=Math.max(pitch,high+Math.atan(shift/focal)/rad)
+      return eyeView({...sight,bearing:heading,elevation})
+    }
+    function drawRidge(heading,pitch) {
+      if (!outline || overview) {
+        ridge.setAttribute('d','')
+        return
+      }
+      const key=stationId+'/'+eye
+      if (key!==ridgeKey) {
+        ridgePoints=SkylineModel.ridge(data,stationId,eye)
+        ridgeKey=key
+      }
+      // Traverse only the facing sector, wrapping past north. Break the path
+      // outside the frame so a turn never draws a chord across the sky.
+      const n=ridgePoints.length,center=Math.round(heading*n/360)
+      const span=Math.ceil(Math.min(180,halfAngle+5+Math.abs(pitch))*n/360)
+      const step=Math.max(1,Math.round(span/300))
+      let d='',pen=false
+      for (let i=center-span;i<=center+span;i+=step) {
+        const p=project(ridgePoints[(i+n)%n])
+        if (p.visible) d+=(pen?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)
+        pen=p.visible
+      }
+      ridge.setAttribute('d',d)
     }
     function drawPins() {
       const {left,right,top,bottom}=insets()
       for (const p of pins) {
-        p.point=(!p.station || overview) && viewer.project([...p.place.center,p.place.h])
+        p.point=p.enabled && project([...p.place.center,p.place.sdkHeight])
         p.box=null
         dot(p.mark,p.point)
       }
       const visible=pins.filter(p=>p.point?.visible).sort((a,b)=>Number(!!b.active)-Number(!!a.active))
-      placeLabels(visible,{top,left,right:canvas.clientWidth-right,bottom:canvas.clientHeight-bottom})
+      const bounds={top,left,right:overlay.clientWidth-right,bottom:overlay.clientHeight-bottom}
+      if (overview) placeLabels(visible,bounds)
+      else slantedLabels(visible,bounds)
       for (const {box,el,line,point,width} of pins) {
         el.hidden=!box
-        line.setAttribute('d',box?'M'+point.x+' '+point.y+'L'+(box.x+width/2)+' '+
-          (box.y>point.y?box.y:box.bottom):'')
-        if (box) el.style.transform='translate('+box.x+'px,'+box.y+'px)'
+        if (!box) { line.setAttribute('d',''); continue }
+        const {x,y,angle=0,anchorX=x+width/2,anchorY=y>point.y?y:box.bottom}=box
+        line.setAttribute('d','M'+point.x+' '+point.y+'L'+anchorX+' '+anchorY)
+        el.style.transform='translate('+x+'px,'+y+'px) rotate(-'+angle+'deg)'
       }
       const a=station.point,b=peaks.find(p=>p.active).point
       ray.setAttribute('d',a?.visible && b?.visible?'M'+a.x+' '+a.y+'L'+b.x+' '+b.y:'')
@@ -189,25 +331,32 @@ window.SkylineMap=(()=>{
       raf=null
       if (!viewer || document.hidden) return
       try {
-        const {scene,imageryId}=viewer.getStatus()
+        const {scene,imageryId,renderer}=viewer.getStatus()
         const missing=imageFailure(scene)
         if (scene.status==='failed' || (scene.error && !missing)) throw Error(scene.error || 'Scene failed')
-        if (missingImagery!==missing) {
-          missingImagery=missing
-          onImageryFailure?.(missing)
+        // A missing detail tile can leave a complete lower-resolution image.
+        const quality=renderer?.quality
+        const fallback=missing && quality?.covered && quality.missingCount===0 && quality.targetMet===false
+        const notice=fallback?'coarse':missing?'missing':''
+        if (imageryNotice!==notice) {
+          imageryNotice=notice
+          onImageryFailure?.(missing,notice)
         }
         if (!ready && (!scene.coverage.current || imageryId!==ShowcaseGlobe.imageryId)) return
         const dataset=document.documentElement.dataset
         if (dataset.scene!==scene.status) dataset.scene=scene.status
-        if (dirty) {
+        // Animated eye-view changes can emit only a state update between the
+        // start and settle events. Reproject only if the camera actually moved.
+        const view=viewer.camera.getView()
+        const heading=(view.headingDegrees+360)%360,pitch=view.pitchDegrees??(view.tiltDegrees-90)
+        if (dirty || previous?.heading!==heading || previous?.pitch!==pitch) {
           dirty=false
           cursorDirty=true
           drawPins()
-          const view=viewer.camera.getView()
-          const heading=(view.headingDegrees+360)%360,pitch=view.pitchDegrees??(view.tiltDegrees-90)
+          drawRidge(heading,pitch)
           if (!previous || previous.heading!==heading || previous.pitch!==pitch ||
-              previous.overview!==overview || previous.eye!==eye) {
-            previous={heading,pitch,overview,eye}
+              previous.overview!==overview || previous.eye!==eye || previous.stationId!==stationId) {
+            previous={heading,pitch,overview,eye,stationId,altitude:view.position?.heightMeters}
             onView?.(previous)
           }
         }
@@ -215,12 +364,12 @@ window.SkylineMap=(()=>{
           cursorDirty=false
           const sample=sight.samples[index]
           if (sample) cursor.setAttribute('stroke',sample.gap<0?red:mint)
-          dot(cursor,sample && viewer.project([...sample.coordinate,sample.h]))
+          dot(cursor,sample && overview && project([...sample.coordinate,sample.h]))
         }
         if (!ready) {
           ready=true
           clearTimeout(deadline)
-          resolve({set,reset,rotate,refresh,retry,move})
+          resolve({set,reset,rotate,refresh,retry,move,setOutline})
         }
       } catch (error) { dispose(error) }
     }
@@ -232,20 +381,50 @@ window.SkylineMap=(()=>{
       action(viewer.camera)
       redraw()
     }
+    function frame(animate=false) {
+      adjust(camera=>{
+        // Enter fixed eye mode before setting its lens. Never change the
+        // orbit camera's FOV, even when entering directly via a shared URL.
+        camera.setView(framing(),{animate,durationMs:300})
+        applyLens(camera)
+      },true)
+    }
     function reset() {
-      adjust(camera=>camera.setView(framing(),{animate:false}),true)
+      frame()
+    }
+    function setOutline(value) {
+      outline=value
+      redraw()
     }
     function set(options) {
       if (!viewer) return
+      const nextCompare=!!(photo && options.compare && (options.stationId??stationId)==='gaoersi' && !options.overview)
+      const leaving=comparing && !nextCompare
+      if (nextCompare && !comparing && !autoFit) manualView=viewer.camera.getView()
+      comparing=nextCompare
+      canvas.inert=comparing
+      const animate=!comparing && !leaving && !overview && !options.overview && options.aim && (!aim || options.peakId!==peakId) &&
+        options.stationId===stationId && (options.eye??eye)===eye && options.lens===lens &&
+        !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
       stationId=options.stationId??stationId
       peakId=options.peakId??peakId
       eye=options.eye??eye
       overview=options.overview??overview
+      lens=options.lens??lens
+      aim=options.aim??aim
+      outline=options.outline??outline
       index=null
       choose()
-      reset()
+      if (leaving && manualView && !overview && stationId==='gaoersi') {
+        adjust(camera=>{
+          camera.setView(manualView)
+          applyLens(camera)
+        },false)
+      } else frame(animate)
+      if (leaving) manualView=null
     }
     function rotate(degrees,pitchDelta=0) {
+      if (comparing) return
       // In eye mode Terra applies these deltas as yaw and pitch at a fixed
       // position. The shared SDK input adapter already handles pointer drags.
       adjust(camera=>camera.orbitBy({headingDegrees:degrees,tiltDegrees:pitchDelta}),false)
@@ -258,9 +437,19 @@ window.SkylineMap=(()=>{
     }
     function refresh() {
       if (!viewer) return
+      sizeCanvas()
       measure()
-      if (overview && autoFit) reset()
-      else redraw()
+      if (autoFit) reset()
+      else {
+        applyLens(viewer.camera)
+        redraw()
+      }
+    }
+    // Updating the canvas inside its sibling's ResizeObserver can immediately
+    // invalidate the SDK's observer on the canvas at the same DOM depth.
+    function resize() {
+      cancelAnimationFrame(layoutFrame)
+      layoutFrame=requestAnimationFrame(refresh)
     }
     function retry() {
       if (viewer && imageFailure(viewer.getStatus().scene)) {
@@ -272,7 +461,9 @@ window.SkylineMap=(()=>{
       if (life.signal.aborted) return
       clearTimeout(deadline)
       cancelAnimationFrame(raf)
+      cancelAnimationFrame(layoutFrame)
       if (viewer) for (const event of events) viewer.off(event,event==='statechange'?schedule:redraw)
+      observer?.disconnect()
       life.abort()
       viewer=null
       overlay.replaceChildren()
@@ -283,7 +474,7 @@ window.SkylineMap=(()=>{
       if (!ready && !document.hidden) deadline=setTimeout(()=>dispose(Error('Terrain or imagery timed out')),45000)
     }
     canvas.addEventListener('keydown',e=>{
-      if (!ready || e.altKey || e.ctrlKey || e.metaKey) return
+      if (!ready || comparing || e.altKey || e.ctrlKey || e.metaKey) return
       const step=e.shiftKey?15:3
       const delta={ArrowLeft:[-step],ArrowRight:[step],ArrowUp:[0,step],ArrowDown:[0,-step]}[e.key]
       if (!delta) return
@@ -309,12 +500,18 @@ window.SkylineMap=(()=>{
       startupDeadline()
       choose()
       ShowcaseGlobe.create({canvas,credit,signal:life.signal,initialView:framing(),
-        maxDpr:1.5,terrainPixelError:1.5,imageryPixelError:2,
+        maxDpr:1.5,verticalFovRadians:2*Math.atan(tanHalf),terrainPixelError:1.25,imageryPixelError:1.25,
+        atmosphere:{sunAzimuthDegrees:285,sunZenithDegrees:40},
         onStart:()=>{autoFit=false;onInteraction?.()},
-        onResize:refresh
+        onResize:redraw
       }).then(instance=>{
         if (life.signal.aborted) return
         viewer=instance
+        nativeFov=typeof viewer.camera.setVerticalFovRadians==='function' &&
+          typeof viewer.camera.getVerticalFovRadians==='function'
+        if (!nativeFov) lensTanHalf=tanHalf
+        observer=new ResizeObserver(resize)
+        observer.observe(overlay)
         for (const event of events) viewer.on(event,event==='statechange'?schedule:redraw)
         if (document.hidden) viewer.pause()
         refresh()
