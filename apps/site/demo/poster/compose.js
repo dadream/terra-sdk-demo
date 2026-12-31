@@ -33,8 +33,10 @@ const stamps=[
 // The full-size QR viewer and the poster use exactly the same artwork. Paint
 // in modules and composite at 1:1. The frame sits beyond the four clear cells.
 export function qrStamp(qr,style,unit) {
-  const [ink,eye,paper,trim,edge,radius,corner]=stamps[style]
+  const [ink,eye,paper,trim,edge,radius,eyeRadius]=stamps[style]
   const size=qr.length,side=size+14
+  // Keep the finder geometry distinct after downsampling dense camera URLs.
+  const corner=size>=41?Math.min(eyeRadius,1.1):eyeRadius
   const stamp=document.createElement('canvas')
   stamp.width=stamp.height=side*unit
   const ctx=stamp.getContext('2d',{alpha:false})
@@ -89,7 +91,7 @@ export function qrStamp(qr,style,unit) {
   ctx.translate(7,7)
   // Only soften exposed corners. Neighbouring modules remain connected
   // and a small / dense code keeps square data cells for JPEG downsampling.
-  const r=unit>=5?radius:0
+  const r=unit<5?0:size>=41?Math.min(radius,.2):radius
   for (let row=0;row<size;row++) for (let col=0;col<size;col++) {
     if (!qr[row][col] || row<7 && (col<7 || col>=size-7) || col<7 && row>=size-7) continue
     const left=qr[row][col-1],right=qr[row][col+1],up=qr[row-1]?.[col],down=qr[row+1]?.[col]
@@ -101,6 +103,19 @@ export function qrStamp(qr,style,unit) {
     tile(x+2,y+2,3,corner*.48,eye)
   }
   return stamp
+}
+
+// Let dense camera links use more footer space in the panorama and story.
+// After sharing at 720 px, aim for at least 2.5 pixels per module without
+// shrinking the map for short showcase links.
+export function qrModuleSize(style,modules) {
+  const width=designs[style][3]
+  const cells=modules+8
+  const normal=Math.floor(237*Math.min(1,width/1320)/cells)
+  if (style===3 && modules>=41) return Math.max(normal,Math.min(4,Math.floor(244/cells)))
+  if (style!==1) return normal
+  const target=modules>=41?7:6
+  return Math.max(normal,Math.min(target,Math.floor(455/cells)))
 }
 
 export function compose({image,view,credit,terrain,title,style,english,id,qr}) {
@@ -128,9 +143,7 @@ export function compose({image,view,credit,terrain,title,style,english,id,qr}) {
   const pose=[heading,angle,range].join('      /      ')
   const gap=style===3?44:56,footer=H-(style===3?264:310)
   const m=Math.min(1,W/1320)
-  // Keep the panorama code readable when a 1920 px image is sent at 720 px.
-  const normal=Math.floor(237*m/(qr.length+8))
-  const module=style===1?Math.max(normal,Math.min(6,Math.floor(370/(qr.length+8)))):normal
+  const module=qrModuleSize(style,qr.length)
   const side=(qr.length+8)*module
   const x=W-gap-side,y=H-gap-side
   const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}

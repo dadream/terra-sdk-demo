@@ -3,8 +3,21 @@
 const assert=require('node:assert/strict')
 const test=require('node:test')
 const {capture,settled}=require('../apps/site/demo/poster/capture')
-const {fit,designs}=require('../apps/site/demo/poster/compose')
+const {fit,designs,qrModuleSize}=require('../apps/site/demo/poster/compose')
 const {matrix}=require('../apps/site/demo/poster/qr')
+
+test('panorama and story preserve dense camera links when shared at 720 pixels wide',()=>{
+  for (const layer of ['blue-marble','none','bing-aerial']) {
+    const modules=matrix('https://example.test/demo/globe/?terrain=glo90&imagery='+layer+
+      '#camera=116.4074000,39.9042000,0.0000,48122798.3110,0.0000,0.0000').length
+    for(const [style,limit] of [[1,455],[3,244]]) {
+      const unit=qrModuleSize(style,modules)
+      assert.ok(Number.isInteger(unit) && unit*720/designs[style][3]>=2.5)
+      assert.ok((modules+8)*unit<=limit)
+    }
+  }
+  assert.equal(qrModuleSize(1,matrix('https://example.test/showcase/skyline/').length),6)
+})
 
 function status() {
   return {imageryId:'bing-aerial',requestedImageryId:'bing-aerial',
