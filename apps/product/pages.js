@@ -4,7 +4,7 @@ const {t,link,snippet,title,sdk,builder,layout} = require('./ui')
 const docs = require('./guides')
 const selfHost = require('./self-host')
 const products = {
-  sdk: ['SDK','开发桌面 Web 地图','Build a desktop Web map',
+  sdk: ['SDK','开发交互式 Web 地图','Build interactive Web maps',
     '用 JavaScript 或 TypeScript 在网页里展示地球或局部地形，控制相机、切换图层、拾取高程。',
     'Add a globe or a local terrain scene to a page with JavaScript or TypeScript. Move the camera, switch layers and pick elevations.'],
   builder: ['Builder','构建地形与影像','Build terrain and imagery',
@@ -45,7 +45,9 @@ function highlights({suffix,showcases}) {
     <div class="feature-cases">${featured.map(([id,zh,en,caption,english],i)=>
       `<a href="/showcase/${id}/"><img src="/assets/showcase/${id}.svg?rev=${suffix}" width="480" height="240" loading="${i<3?'eager':'lazy'}" alt="">
         <div><h3>${t(zh,en)}<span aria-hidden="true">↗</span></h3><p>${t(caption,english)}</p></div>
-      </a>`).join('')}</div></section>`
+      </a>`).join('')}</div>
+    <div class="project-invite">${t('想用自己的路线或地形做一版？','Want to map your own route or landscape?')}
+      ${link('/contact/','联系作者 →','Contact the author →','accent')}</div></section>`
 }
 
 function hero(ctx) {
@@ -102,6 +104,7 @@ function downloadCards(group) {
     const size=bytes<1048576 ? (bytes/1024).toFixed(1)+' KiB' : (bytes/1048576).toFixed(1)+' MiB'
     return `<article class="package" id="${kind}"><small>${size}</small><h3>${name}</h3><p>${t(zh,en)}</p>
     <a download class="solid" data-release-asset="${kind}" href="${url}">↓ &nbsp; ${t('下载','Download')} ${name}</a>
+    <button type="button" data-copy-download hidden>${t('复制下载链接','Copy download link')}</button>
     <details><summary>SHA-256</summary><code data-checksum="${kind}">${sha256}</code>
     ${snippet(`printf '%s\\n' '${sha256}  ${file}' | sha256sum --check --strict`)}</details></article>`
   }).join('')}</div>`
@@ -116,6 +119,7 @@ function downloads({packages:{sdk:client,builder:tools},info,showcases}) {
     <div class="resource-bar">${link('/docs/quickstart/','快速接入 SDK →','SDK quick start →')}${link('#builder','构建与托管下载 ↓','Build and host downloads ↓')}
       ${link('/docs/#compatibility','版本兼容与升级','Compatibility and upgrades')}</div>
     <section><small>DESKTOP WEB &nbsp; / &nbsp; ${client.prerelease?t('预览版','Preview'):t('正式版','Stable')}</small>
+    <p class="download-tip">${t('微信内若无法下载，请复制下载链接，在系统浏览器中打开。','If a download is blocked in WeChat, copy its link and open it in your browser.')}</p>
     <h2>Terra SDK <em>${client.tag}</em></h2>${downloadCards(client)}
     <div class="resource-bar">${link('/docs/manual/release-notes/','发行说明','Release notes')}
     ${link('/downloads/release_manifest.json','Manifest')}${link('/downloads/SHA256SUMS','SHA256SUMS')}
@@ -151,6 +155,7 @@ function pages(ctx) {
   page('',['三维地形生产与可视化','Terrain production and visualization'],hero(ctx))
   require('./showcase')(page,ctx.showcases,ctx.suffix)
   page('products/',['产品','Products'],overview(ctx))
+  page('contact/',['联系作者','Contact the author'],require('./contact').contact(ctx))
   for (const [id,[name,cn,en,zh,detail]] of Object.entries(products)) {
     const path='products/'+id+'/'
     page(path,[name,name],`<main class="wrap guide">${title('TERRA / '+name.toUpperCase(),[cn,en],[zh,detail])}${docs.product(id,ctx)}</main>`)

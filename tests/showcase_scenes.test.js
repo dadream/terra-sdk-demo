@@ -79,7 +79,7 @@ test('every live case includes the shared theme, bilingual guide and working sna
     await runInNewContext('(async()=>{'+code+'})()',{viewer,fetch,document})
     if (id==='skyline') assert.ok(Math.abs(horizontalFov-20.26)<1e-8)
     const styles=[...html.matchAll(/<link rel="stylesheet" href="([^?]+)\?/g)]
-      .map(([,href])=>read(href.startsWith('/')?href.slice('/showcase/'.length):id+'/'+href)).join('\n')
+      .map(([,href])=>read(href.startsWith('/')?'..'+href:id+'/'+href)).join('\n')
     assert.doesNotMatch(styles,/(?:color|background|border):[^;{}]*(?:#fff(?:fff)?\b|\bwhite\b)/i,id)
     for (const prop of ['--base','--raised','--hover','--gold','--surface','--ink','--mint','--muted'])
       assert.ok(styles.includes(prop+':'),id+' missing '+prop)

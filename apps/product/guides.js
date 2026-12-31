@@ -93,7 +93,7 @@ function guides({packages,info}) {
     <dl><dt>SDK ${info.tag}</dt><dd>WebAssembly ABI ${info.runtime.abi} · Worker ${info.runtime.workerProtocol} · Desktop Web</dd>
     <dt>Builder / Server ${packages.builder.tag}</dt><dd>Linux amd64 · Docker Compose · Terra v1</dd>
     <dt>patch_dim</dt><dd>64 · 128 ${t('桌面预览','desktop preview')} · 256 ${t('实验','experimental')}</dd></dl>
-    <p>${t('使用 128 或 256 地形至少需要 SDK 0.2.1。0.2.2 起开发文档和 Skills 一起交付。成套更新 JS、Worker、Wasm 和类型文件，先验证旧数据，再切换到新修订。移动端、小程序及 Native 暂未发布。','Use SDK 0.2.1 or later for 128 and 256. Since 0.2.2, guides ship with Skills. Upgrade JS, Worker, Wasm and types together. Verify existing datasets before switching revisions. Mobile, mini programs and Native are not released.')}</p></section>
+    <p>${t('使用 128 或 256 地形至少需要 SDK 0.2.1。0.2.2 起开发文档和 Skills 一起交付。成套更新 JS、Worker、Wasm 和类型文件，先验证旧数据，再切换到新修订。手机和桌面浏览器使用同一份 Web 包。独立移动应用、小程序及 Native 包暂未发布。','Use SDK 0.2.1 or later for 128 and 256. Since 0.2.2, guides ship with Skills. Upgrade JS, Worker, Wasm and types together. Verify existing datasets before switching revisions. Phone and desktop browsers use the same Web package. Standalone mobile, mini program and native packages are not released.')}</p></section>
     <section id="faq"><h2>${t('常见问题','FAQ')}</h2>
     ${faq.map(([z,e,a,b])=>`<details><summary>${t(z,e)}</summary><p>${t(a,b)}</p></details>`).join('')}
     <div class="resource-bar">${link(sdk+'/issues','SDK Issues ↗')}${link(builder+'/issues','Builder & Server Issues ↗')}</div></section></main>`

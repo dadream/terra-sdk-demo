@@ -79,6 +79,21 @@ test('long tracks have bounded sampling and projection independent of the full c
   assert.throws(()=>model.prepare([rows,[[1,1]]]),/points/)
 })
 
+test('resuming GPX playback preserves the interrupted distance across sparse vertices and longitude wrap',()=>{
+  const [part]=model.prepare([[[179.95,2,30],[-179.95,2,50],[-179.9,2]]]).segments
+  const [a,b,c]=part.points
+  const start=b.s/4
+  const tail=model.remaining(part.points,start)
+  assert.deepEqual(tail.slice(1),[b,c])
+  assert.ok(Math.abs(tail[0].coordinate[0]-179.975)<1e-8)
+  assert.equal(tail[0].h,35)
+  assert.equal(model.playback(tail)(0),start)
+  assert.equal(model.playback(tail)(1),part.length)
+  assert.deepEqual(model.remaining(part.points,b.s),[b,c])
+  assert.equal(model.remaining(part.points,(b.s+c.s)/2)[0].h,null)
+  assert.equal(model.remaining(part.points,a.s),part.points)
+})
+
 test('unsupported XML is refused before parsing and unrelated extensions cannot masquerade as GPX points',()=>{
   const invalid={parseFromString(){ throw Error('unexpected') }}
   for (const text of ['<!DOCTYPE gpx>','<?xml-stylesheet?>','<!ENTITY hidden>'])

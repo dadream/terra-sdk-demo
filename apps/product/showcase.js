@@ -19,9 +19,11 @@ function gallery(active,cover,byId,parents) {
     <div class="show-head">
       <div><small>TERRA &nbsp; / &nbsp; SHOWCASE</small><h1>${t('应用案例','Showcase')}</h1></div>
       <p id="show-count" aria-live="polite">${t(collections.length+' 个主题合集 · '+cases.length+' 个案例',collections.length+' collections · '+cases.length+' cases')}</p>
+      <button type="button" id="show-layout" aria-pressed="false" hidden>${t('精简列表','Compact list')}</button>
     </div>
     <div class="show-filters" role="group" aria-label="分类 / Categories">${Object.entries(filters).map(([key,name])=>
       `<button type="button" data-filter="${key}" aria-pressed="${key==='all'}">${t(...name)}</button>`).join('')}</div>
+    <button type="button" id="show-filter-return" class="reading-action" hidden></button>
     <div class="show-grid">${cards.map(item=>{
       const {id,title,lead,group,filters,members}=item
       const featured=id==='skyline'
@@ -50,6 +52,8 @@ function gallery(active,cover,byId,parents) {
         </div>
       </a>`
     }).join('')}</div>
+    <div class="project-invite">${t('想为自己的展项、赛道或课程制作地图？','Need a map for an exhibit, race or class?')}
+      ${link('/contact/','联系作者 →','Contact the author →','accent')}</div>
   </main>`
 }
 

@@ -4,7 +4,8 @@
   const tr=(zh,en)=>TerraSiteI18n.language==='en'?en:zh
   const rev=new URL(document.currentScript.src).search
   const lifetime=new AbortController(),{signal}=lifetime
-  const small=matchMedia('(max-width:760px), (max-height:560px)')
+  const small=matchMedia('(max-width:900px), (max-height:600px)')
+  const panes=['guide','places','profile','detail']
   const views=[...document.querySelectorAll('nav button'),$('china')]
   const label=(p,scene)=>scene==='china'?tr('山海关','Shanhai Pass'):tr(p.label,p.en)
   const km=s=>(s/1000).toFixed(2)+' km'
@@ -27,40 +28,65 @@
         'Shanhai Pass lies in Qinhuangdao, between the hills and the Bohai Sea. Select the pin to return to the three viewpoints.')]
   }
   let data,anchors,profile,map,drawer,selected,locked,side,retryTimer
-  let scene='all',inspecting=false
+  let scene='all',inspecting=false,revealSelection=false
 
   function panel(view,refresh=true) {
+    if (drawer==='profile' && view!=='profile') profile?.restore()
     drawer=view
-    $('panel').hidden=!view
+    $('panel').hidden=!view || view==='profile'
     $('story').hidden=view!=='guide'
     $('places').hidden=view!=='places'
-    $('detail').hidden=view!=='places' || !selected
-    $('toggle-guide').setAttribute('aria-expanded',String(view==='guide'))
-    $('toggle-places').setAttribute('aria-expanded',String(view==='places'))
-    if (view==='guide') $('story').scrollTop=0
+    $('detail').hidden=small.matches?view!=='detail':view!=='places' || !selected
+    $('profile').hidden=small.matches && view!=='profile'
+    $('panel-title').textContent=view==='guide'?tr('山海关导览','Pass guide'):
+      view==='places'?tr('地名索引','Place index'):tr('地点详情','Place details')
+    for (const name of panes) $('toggle-'+name).setAttribute('aria-expanded',String(view===name))
     if (view==='places' && refresh) revealPlace()
     if (refresh) map?.refresh()
   }
+  function collapse() {
+    const previous=drawer
+    panel(null)
+    if (previous) $('toggle-'+previous).focus({preventScroll:true})
+  }
   function revealPlace() {
+    if (!revealSelection) return
     const directory=$('directory')
     const button=directory.querySelector('[aria-pressed=true]')
-    if (!button) { directory.scrollTop=0; return }
+    if (!button) return
+    revealSelection=false
     const box=directory.getBoundingClientRect(),rect=button.getBoundingClientRect()
     if (rect.bottom>box.bottom) directory.scrollTop+=rect.bottom-box.bottom+2
     else if (rect.top<box.top) directory.scrollTop-=box.top-rect.top+2
   }
   function insets() {
     const narrow=small.matches
+    const bounds=$('scene').getBoundingClientRect()
     const left=!narrow && drawer?$('panel').offsetLeft+$('panel').offsetWidth+12:narrow?8:20
-    const top=($('sides').hidden?document.querySelector('nav'):$('sides')).getBoundingClientRect().bottom+9
-    return {left,right:narrow?51:76,top,bottom:Math.max(36,$('credit').offsetHeight+15),
-      panel:narrow && drawer?$('panel').getBoundingClientRect():null}
+    const top=($('sides').hidden?document.querySelector('nav'):$('sides')).getBoundingClientRect().bottom-bounds.top+9
+    // The mobile sheet temporarily masks pins. Its bounds are canvas-local.
+    // Do not refit the camera each time the sheet changes.
+    const box=narrow && drawer && $(drawer==='profile'?'profile':'panel').getBoundingClientRect()
+    const panel=box?{left:box.left-bounds.left,right:box.right-bounds.left,
+      top:box.top-bounds.top,bottom:box.bottom-bounds.top}:null
+    return {left,right:narrow?60:84,top,bottom:narrow?90:Math.max(36,$('credit').offsetHeight+15),panel}
   }
-  function layout() { panel(small.matches?null:'guide') }
+  function layout() { panel(null) }
   layout()
   small.addEventListener('change',layout,{signal})
-  for (const name of ['guide','places']) $('toggle-'+name).onclick=()=>panel(drawer===name?null:name)
-  $('close').onclick=()=>panel(null)
+  for (const name of panes) $('toggle-'+name).onclick=()=>panel(drawer===name?null:name)
+  $('close').onclick=$('close-profile').onclick=collapse
+  // A drag, pinch or cancelled touch must not dismiss the open sheet.
+  const canvas=$('globe')
+  let press
+  const dragged=e=>Math.hypot(e.clientX-press.clientX,e.clientY-press.clientY)>5
+  canvas.addEventListener('pointerdown',e=>{ press=small.matches && drawer && e.isPrimary && e.button===0?e:null },{signal})
+  canvas.addEventListener('pointermove',e=>{ if (press && dragged(e)) press=null },{signal})
+  canvas.addEventListener('pointercancel',()=>{press=null},{signal})
+  canvas.addEventListener('pointerup',e=>{
+    if (press && press.pointerId===e.pointerId && !dragged(e)) panel(null)
+    press=null
+  },{signal})
   $('source').onclick=()=>$('info').showModal()
   $('retry').onclick=()=>{
     if (!map) return location.reload()
@@ -68,7 +94,7 @@
     map.retry()
     retryTimer=setTimeout(()=>{ $('retry').disabled=false },5000)
   }
-  addEventListener('keydown',e=>{ if (e.key==='Escape' && !$('info').open) panel(null) },{signal})
+  addEventListener('keydown',e=>{ if (e.key==='Escape' && !$('info').open) collapse() },{signal})
   addEventListener('pagehide',()=>{
     clearTimeout(retryTimer)
     lifetime.abort()
@@ -93,6 +119,7 @@
     const {s,h}=data.samples[i]
     const text=km(s)+'　'+meters(h)
     $('readout').textContent=text
+    $('summary').textContent=text
     const show=(preview || inspecting) && !!map
     $('legend').hidden=!show
     map?.move(show?i:null)
@@ -112,8 +139,11 @@
     }
     for (const b of document.querySelectorAll('#panel button[data-id]'))
       b.setAttribute('aria-pressed',String(b.dataset.id===selected?.id))
-    $('detail').hidden=drawer!=='places' || !selected
+    $('toggle-detail').hidden=!selected
+    $('summary').hidden=!!selected
     if (selected) {
+      $('toggle-detail').firstElementChild.textContent=label(selected)
+      $('toggle-detail').title=tr('查看','Details for ')+label(selected)
       $('place-name').textContent=selected.name
       $('address').textContent=selected.address
       $('coords').textContent=selected.center[0].toFixed(6)+'° E　'+selected.center[1].toFixed(6)+'° N'
@@ -123,20 +153,20 @@
     if (inspecting) map?.focus(locked)
     else map?.frame(scene,side,selected?.id)
   }
-  function visit(next,place=null,reset=false) {
+  function visit(next,place=null) {
+    if (scene!==next) $('story').scrollTop=0
     if (scene!==next || !place) side=next==='town'?'west':next==='sea'?'sea':null
     scene=next
     inspecting=false
     selected=place || anchors.find(p=>p.group===scene)
+    revealSelection=!!selected
     // Only the three named endpoints have a measured position on the section.
-    if (reset) locked=anchors[1].sample
-    else if (selected?.sample!=null) locked=selected.sample
-    panel(place?'places':small.matches?null:'guide',false)
+    if (selected?.sample!=null) locked=selected.sample
+    panel(small.matches?null:place?'places':drawer==='guide'?'guide':null,false)
     highlight()
-    if (place) revealPlace()
+    if (drawer==='places') revealPlace()
     profile.lock(locked,scene==='all' || scene==='china')
-    if (reset) map?.overview()
-    else fly()
+    fly()
   }
   function locate(i) {
     const anchor=anchors.find(p=>p.sample===i)
@@ -145,7 +175,7 @@
     inspecting=true
     scene='all'
     selected=side=null
-    panel(small.matches?null:'guide',false)
+    panel(!small.matches && drawer==='guide'?'guide':null,false)
     highlight()
     profile.lock(i)
     fly()
@@ -173,11 +203,8 @@
     }
   }
   try {
-    const response=await fetch('./shanhaiguan.json'+rev,{mode:'same-origin',redirect:'error',
-      signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])})
-    if (!response.ok) throw Error('Pass HTTP '+response.status)
-    data=PassModel.load(await response.json())
-    signal.throwIfAborted()
+    data=PassModel.load(await ShowcaseGlobe.loadData('./shanhaiguan.json'+rev,signal))
+    if (signal.aborted) return
     anchors=data.points.filter(p=>p.sample!=null)
     locked=anchors[1].sample
     $('distance').textContent=tr('两段直线地形观测','Two straight sections')+' · '+km(data.length)
@@ -187,6 +214,7 @@
     directory()
     profile=PassProfile.create({data,chart:$('chart'),label,read,select:locate,signal})
     profile.lock(locked)
+    $('toggle-profile').disabled=false
     const query=ShowcaseScene.initial,initial=query.get('scene')
     if (['mountain','town','sea','china'].includes(initial)) {
       visit(initial,data.points.find(p=>p.group===initial && p.id===query.get('place')))
@@ -207,23 +235,15 @@
     $('locate').onclick=()=>{ panel(null,false); fly() }
     map=await PassesMap.create({canvas:$('globe'),overlay:$('overlay'),credit:$('credit'),signal,data,insets,label,
       onError:failure,onImageryFailure:missing=>{ $('quality').hidden=!missing },
-      onView:({headingDegrees,tiltDegrees})=>{
-        $('north').firstElementChild.style.transform='rotate('+(-headingDegrees)+'deg)'
-        $('tilt').textContent=tiltDegrees>1?'2D':'3D'
-      },
       onPlace:id=>{
         if (scene==='china') return visit('all')
         const point=data.points.find(p=>p.id===id)
         visit(point.group,point)
       }})
-    signal.throwIfAborted()
+    if (signal.aborted) return
     $('tools').hidden=false
     $('status').hidden=true
-    $('reset').onclick=()=>visit('all',null,true)
-    $('plus').onclick=()=>map.zoom(.65)
-    $('minus').onclick=()=>map.zoom(1.55)
-    $('tilt').onclick=()=>map.tilt()
-    $('north').onclick=()=>map.north()
+    $('reset').onclick=()=>map.reset()
     if (scene!=='all' || inspecting) { fly(); profile.lock(locked) }
     else map.refresh()
   } catch (error) { failure(error) }

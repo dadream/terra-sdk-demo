@@ -42,7 +42,9 @@
           <path stroke="#d8d9a8" fill="none" d="m193 23 7 2 7-4m4-5 5 2 5-3"/>
         </svg>
         <h2 data-en="From river to streets">从河畔到街区</h2>
-        <div id="count"></div>
+        <div id="count" aria-live="polite"></div>
+        <button id="toggle-filters" aria-controls="filters" aria-expanded="false" data-en="Filter">筛选</button>
+        <button id="close-panel" aria-label="收起名录 / Close index">×</button>
       </div>
       <div id="filters" role="group" aria-label="筛选 / Filter"></div>
       <div id="directory"></div>
@@ -50,25 +52,25 @@
     </aside>
     <div id="status" role="status" data-en="Loading terrain…">正在加载三维地形…</div>
     <div id="quality" hidden role="status"><span data-en="Some imagery is unavailable">部分影像未加载</span><button id="retry" data-en="Retry">重试</button></div>
-    <div id="tools" hidden>
-      <button id="north" aria-label="正北向上 / North up"><svg viewBox="0 0 32 32"><path d="m16 2 7 15-7-2-7 2Z" fill="var(--red)"/><path d="m16 30 7-13-7-2-7 2Z" fill="var(--mint)"/></svg></button>
-      <button id="plus" aria-label="放大 / Zoom in">+</button>
-      <button id="minus" aria-label="缩小 / Zoom out">−</button>
-      <button id="tilt" aria-label="俯视与斜视 / Toggle tilt">2D</button>
-      <button id="reset" aria-label="复位 / Reset"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
-    </div>
+    <!-- camera:historic-cities -->
     <footer><span id="credit"></span><a href="http://lbs.tianditu.gov.cn/server/search2.html" target="_blank" rel="noopener" data-en="Places · Tianditu ↗">地名 · 天地图 ↗</a></footer>
   </section>
   <section id="guide" hidden aria-label="地名资料 / Place details">
-    <div class="story">
-      <div class="meta" id="meta"></div>
-      <h2 id="title" aria-live="polite"></h2>
-      <p id="description"></p>
-    </div>
-    <div id="focus">
-      <div class="place"><strong id="name"></strong><small id="coords"></small></div>
-      <div id="stops"></div>
-      <div id="links"></div>
+    <button id="toggle-guide" aria-expanded="false" aria-controls="details">
+      <span><strong id="summary-title" aria-live="polite"></strong><small id="summary-point"></small></span>
+      <b id="guide-action"></b>
+    </button>
+    <div id="details">
+      <div class="story">
+        <div class="meta" id="meta"></div>
+        <h2 id="title"></h2>
+        <p id="description"></p>
+      </div>
+      <div id="focus">
+        <div class="place"><strong id="name"></strong><small id="coords"></small></div>
+        <div id="stops"></div>
+        <div id="links"></div>
+      </div>
     </div>
     <div class="pager">
       <button id="previous" aria-label="上一项 / Previous">‹</button>

@@ -68,12 +68,13 @@ function observe(watch,outage) {
         const b=document.querySelector(child).getBoundingClientRect()
         return b.height>0 && b.top>=a.top-1 && b.bottom<=a.bottom+1
       }
-      return within('#panel','#places h2') && within('#panel','#detail') &&
-        within('#directory','#directory [aria-pressed=true]') &&
+      return within('#panel','#panel-title') && within('#panel','#close') &&
+        (visible('places') ? within('#directory','#directory [aria-pressed=true]') :
+          within('#panel','#detail') && within('#detail','#address')) &&
         $('panel').getBoundingClientRect().top>$('sides').getBoundingClientRect().bottom
     },
     blockedPins() {
-      const panels=[...document.querySelectorAll('#panel,#sides,#tools')].filter(el=>el.offsetWidth)
+      const panels=[...document.querySelectorAll('#panel,#sides,#tools,#profile,.tabs')].filter(el=>el.offsetWidth)
       const boxes=panels.map(el=>el.getBoundingClientRect()),blocked=[]
       for (const pin of document.querySelectorAll('.map-pin:not([hidden])')) {
         const r=pin.getBoundingClientRect()
@@ -172,7 +173,7 @@ module.exports = async ({call,evaluate,deadline})=>{
     assert.equal(first.scene,'all')
     assert.deepEqual(first.pins.toSorted(),anchorIDs.toSorted())
     assert.deepEqual(first.markers.toSorted(),anchorIDs.toSorted())
-    assert.ok(first.guide && !first.places && !first.overflow && first.profile)
+    assert.ok(!first.guide && !first.places && !first.overflow && first.profile)
     assert.ok(!first.line && !first.legend)
     await checkPins()
     await shot(outage?'outage':'overview')
@@ -190,6 +191,8 @@ module.exports = async ({call,evaluate,deadline})=>{
       assert.equal(last.name,town.name)
       await shot('recovered')
     } else {
+      await click('#toggle-guide')
+      await wait('open guide',s=>s.guide && !s.places)
       await click('#close')
       await wait('collapse',s=>!s.guide && !s.places)
       await click('#toggle-guide')
@@ -261,10 +264,14 @@ module.exports = async ({call,evaluate,deadline})=>{
       await selectScene('sea')
       await wait('rapid switch',s=>s.settled && s.scene==='sea' && s.pins.includes(sea.id))
       await click('#china')
-      await wait('China',s=>s.settled && s.china && s.range>1000000 && s.pins.length===1)
+      const locator=await wait('China',s=>s.settled && s.china && s.range>1000000 && s.pins.length===1)
       await shot('china')
+      await click('#plus')
+      await wait('manual zoom',s=>s.settled && s.range<locator.range && s.china)
       await click('#reset')
-      await wait('reset',s=>s.settled && s.scene==='all' && !s.china && s.pins.length===3)
+      await wait('reset preset',s=>s.settled && s.china && Math.abs(s.range-locator.range)<1 && s.pins.length===1)
+      await selectScene('all')
+      await wait('overview',s=>s.settled && s.scene==='all' && !s.china && s.pins.length===3)
       await click('#source')
       await wait('sources',s=>s.dialog)
       await shot('sources')
@@ -273,25 +280,39 @@ module.exports = async ({call,evaluate,deadline})=>{
 
       await call('Emulation.setDeviceMetricsOverride',{width:390,height:820,deviceScaleFactor:1,mobile:false})
       const narrow=await wait('narrow',s=>s.width===390 && !s.places && !s.guide && s.settled && s.pins.length===3)
-      assert.ok(!narrow.overflow && narrow.profile)
+      assert.ok(!narrow.overflow && !narrow.profile)
       await checkPins()
       await shot('narrow')
       await click('#toggle-guide')
-      await wait('narrow guide',s=>s.guide && !s.places && !s.overflow && s.profile)
+      await wait('narrow guide',s=>s.guide && !s.places && !s.overflow && !s.profile)
       await checkPins()
       await shot('narrow-guide')
       await directory()
-      last=await wait('narrow places',s=>s.settled && !s.overflow && s.places && !s.guide && s.profile)
+      last=await wait('narrow places',s=>s.settled && !s.overflow && s.places && !s.guide && !s.profile)
       await checkPins()
       await shot('narrow-places')
       await selectId('directory',tower)
-      await wait('narrow detail',s=>s.settled && s.detail && s.name===tower.name && !s.overflow)
+      await wait('narrow auto collapse',s=>s.settled && !s.places && !s.detail && s.pins.includes(tower.id))
+      await directory()
+      assert.ok(await evaluate('passTest.placeLayout()'),'The selected place should be in view after reopening')
+      await click('#toggle-detail')
+      await wait('narrow detail',s=>s.settled && s.detail && !s.places && s.name===tower.name && !s.overflow)
       assert.ok(await evaluate('passTest.placeLayout()'),'Clipped name or address on mobile')
       await shot('narrow-detail')
       await click('#locate')
       last=await wait('narrow locate',s=>s.settled && !s.places && s.pins.includes(tower.id))
       await checkPins()
       await shot('narrow-coast')
+      await click('#toggle-profile')
+      const compact=await wait('narrow profile',s=>s.settled && s.profile && !s.guide && !s.places && !s.detail)
+      await click('#prev-sample')
+      const step=await wait('inspect previous point',s=>Number(s.slider)===Number(compact.slider)-1)
+      assert.equal(step.range,compact.range)
+      await call('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:1,mobile:true})
+      await wait('landscape profile',s=>s.width===844 && !s.overflow && s.profile && s.slider===step.slider)
+      await click('#close-profile')
+      last=await wait('landscape restore',s=>s.settled && !s.profile && s.slider===compact.slider && s.name===tower.name)
+      await checkPins()
       assert.ok(last.probes.total>0,'No ground checks observed')
     }
     assert.equal(last.probes.moving,0,'Readback during camera motion')

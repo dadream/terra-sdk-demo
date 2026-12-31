@@ -1,6 +1,15 @@
-main {min-height:650px;grid-template-rows:minmax(0,1fr) clamp(222px,27dvh,294px)}
+main {grid-template-rows:minmax(0,1fr) clamp(250px,29dvh,306px)}
+#scene {container:lookout / size}
+h1 strong {display:none}
 main:has(#analysis[hidden]) {grid-template-rows:minmax(0,1fr);min-height:0}
 #globe {top:50%;bottom:auto;transform:translateY(-50%)}
+.previous-terrain {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.previous-terrain~#lenses::after {content:"";position:absolute;bottom:1px;left:7%;width:32%;height:2px;
+  border-radius:2px;background:var(--gold);animation:aiming 650ms ease-in-out infinite alternate}
+@keyframes aiming {to {transform:translateX(168%)}}
+@media (prefers-reduced-motion:reduce) {
+  .previous-terrain~#lenses::after {width:86%;animation:none}
+}
 #photo {position:absolute;left:50%;top:50%;height:auto;max-width:none;
   transform:translate(-50%,-50%) rotate(-.35deg);pointer-events:none;user-select:none}
 #photo[data-fade=true] {mask-image:linear-gradient(transparent,#000 16%,#000 85%,transparent)}
@@ -24,21 +33,22 @@ main:has(#analysis[hidden]) {grid-template-rows:minmax(0,1fr);min-height:0}
 .sky-lines .ridge {stroke:#92ebcd;stroke-width:1.5;filter:drop-shadow(0 1px 1px #031510)}
 #lenses,#toggle-analysis {position:absolute;z-index:2;bottom:41px;left:var(--pad);display:flex;gap:2px;
   padding:4px;background:var(--surface);border:var(--rule);border-radius:12px;box-shadow:var(--shadow)}
-#toggle-analysis {left:auto;right:var(--pad);gap:6px;padding:0 13px;align-items:center;font-size:13px;height:42px}
+#toggle-analysis {left:auto;right:var(--pad);gap:6px;padding:0 13px;align-items:center;font-size:13px;height:44px}
 #toggle-analysis svg {width:18px;height:18px;stroke:var(--mint);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #toggle-analysis[aria-expanded=false] svg {transform:rotate(180deg)}
 #quality {bottom:96px}
 .compare-control {position:relative}
 #blend {position:absolute;top:calc(100% + 12px);left:50%;transform:translateX(-50%);
-  display:flex;align-items:center;gap:5px;width:clamp(286px,23vw,332px);padding:5px 7px;
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 5px;width:clamp(300px,24vw,350px);padding:5px 7px 1px;
   border-radius:12px;background:#142f2cf5;border:1px solid #80ddbb85;box-shadow:var(--shadow)}
 #blend::before {content:"";position:absolute;top:-6px;left:50%;width:10px;height:10px;
   transform:translateX(-50%) rotate(45deg);background:#142f2c;border-left:inherit;border-top:inherit}
-#scene #blend button {height:32px;width:auto;padding:0 7px;font-size:13px;gap:4px;
+#alignment {grid-column:1/-1;text-align:center;color:var(--mint);font-size:12px;font-weight:600}
+#scene #blend button {height:44px;min-width:44px;width:auto;padding:0 7px;font-size:13px;gap:4px;
   background:none;box-shadow:none;border:0}
 #scene #blend button:hover {color:var(--gold);background:var(--raised)}
 #percent {color:var(--gold);display:inline-block;min-width:3em;text-align:right;font-weight:650}
-#mix {flex:1;min-width:0;cursor:pointer;margin:0;height:32px;
+#mix {width:100%;min-width:0;cursor:pointer;margin:0;height:44px;
   accent-color:var(--mint);background:transparent;touch-action:pan-y}
 #info #reading {padding:0 0 4px}
 #reading .reading-links {display:grid;gap:6px;padding:12px 14px;background:var(--base);
@@ -47,6 +57,7 @@ main:has(#analysis[hidden]) {grid-template-rows:minmax(0,1fr);min-height:0}
 #reading a:hover {color:var(--gold)}
 #photo-status {position:absolute;z-index:2;bottom:104px;left:50%;transform:translateX(-50%);
   color:var(--gold);background:var(--surface);border:var(--rule);border-radius:9px;padding:8px 12px;width:max-content;max-width:95%}
+#stations button,#scene .actions button,#lenses button,#heights button,#peaks button,#critical {min-width:44px;min-height:44px}
 #lenses button {padding:7px 14px;font-weight:600}
 #lenses button[aria-pressed=true],.actions #ridge[aria-pressed=true],.actions #compare[aria-pressed=true] {
   color:var(--mint);background:#234b41;box-shadow:inset 0 0 0 1px #80ddbb8f}
@@ -61,10 +72,12 @@ main:has(#analysis[hidden]) {grid-template-rows:minmax(0,1fr);min-height:0}
 #direction {margin-left:6px;font-size:.7em;font-weight:660}
 #altitude {bottom:2%;color:var(--body);font-size:12px}
 #guide {margin-right:auto}
-#refining {display:none;color:var(--gold)}
+#refining {display:none;color:var(--gold);margin-right:auto}
 :root[data-scene=refining] #refining {display:inline}
+:root[data-scene=refining] #guide {display:none}
 #sources a {display:inline-block;margin:4px 6px 0 0;color:var(--mint)}
 #analysis {display:grid;grid-template-columns:clamp(320px,28%,460px) minmax(0,1fr);gap:var(--pad);
+  min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--hover) var(--base);
   margin:0 var(--pad) 12px;padding:12px var(--pad);background:linear-gradient(165deg,var(--surface),var(--base));
   border:var(--rule);border-radius:14px;box-shadow:var(--shadow)}
 #targets,#section {display:flex;min-width:0;flex-direction:column}
@@ -93,15 +106,20 @@ h2 {font-size:18px;letter-spacing:.03em;color:var(--ink)}
 #result[data-blocked=true],#gap[data-negative=true] {color:var(--red)}
 #readings i {font-style:normal;color:var(--muted)}
 .ray b,#critical {color:var(--gold)}
-#profile-plot {flex:1;margin-block:4px;min-height:0;position:relative;cursor:crosshair;touch-action:pan-y}
+#profile-plot {flex:1;margin-block:4px;min-height:90px;position:relative;cursor:crosshair;touch-action:pan-y}
 #profile-plot:focus-visible {outline-offset:0;outline-width:1px}
 #plot {overflow:visible}
 .note {font-size:12px}
 #critical {text-align:left}
 :lang(en) #angle {display:none}
 :lang(en) #peaks b {font-size:13px}
-@media(max-width:1190px) {
-  #angle {display:none}
+@media(max-width:1400px) {
+  :lang(en) #source span {display:none}
+}
+@media(max-width:1260px) {
+  #angle,#guide {display:none}
+  .actions #ridge span,.actions #mode span {display:none}
+  #scene .actions #ridge svg,#scene .actions #mode svg {display:block}
   #analysis {grid-template-columns:285px minmax(0,1fr);gap:12px;padding:10px 12px}
   #targets {padding-right:12px}
   #peaks button {padding-inline:7px}
@@ -111,13 +129,11 @@ h2 {font-size:18px;letter-spacing:.03em;color:var(--ink)}
   :lang(en) #path {display:none}
   :lang(en) h1 {font-size:21px}
   :lang(en) #warning {max-width:55%;text-align:right}
-  #guide {display:none}
   #overlay .map-pin {font-size:14px;height:30px}
   #overlay .map-pin span {font-size:13px}
 }
-@media(max-width:1000px) {
-  #scene .actions #ridge svg,#scene .actions #mode svg {display:block}
-  .actions #ridge span,.actions #mode span,#path {display:none}
+@media(max-width:1060px) {
+  #path,#source span {display:none}
   #heights {width:100%;justify-content:space-between}
   #readings {justify-content:space-between}
   #offset {margin-left:0}
@@ -125,100 +141,120 @@ h2 {font-size:18px;letter-spacing:.03em;color:var(--ink)}
   .note {font-size:11px}
   #lenses button {padding:6px 10px}
   #refining {margin-right:auto}
+  #scene .actions button {padding-inline:5px;justify-content:center}
 }
-@media(max-width:880px) {
-  main {min-height:716px;grid-template-rows:minmax(0,1fr) 288px}
+@media(max-width:880px),(max-height:600px) {
+  main {grid-template-rows:minmax(0,1fr) min(45%,340px)}
   #analysis {display:flex;flex-direction:column;margin:0;border-radius:0;border-width:1px 0 0;gap:8px;padding:9px 10px}
-  #targets {border:0;padding:0}
+  #targets {border:0;padding:0;flex:none}
+  #targets .row,#path,#angle {display:none}
   #peaks,#peaks:has([data-peak=jiazi][hidden]) {grid-template-columns:repeat(3,minmax(0,1fr));padding:0;gap:4px}
-  #peaks button {align-items:center;padding:3px 0;line-height:1.4}
-  #peaks b,:lang(en) #peaks b {font-size:12px}
+  #peaks button {align-items:center;padding:3px 0;line-height:1.4;white-space:normal;text-align:center}
+  #peaks b,:lang(en) #peaks b {font-size:13px}
   #peaks small {font-size:11px}
-  #section {flex:1}
-  #targets .row {display:none}
-  #heights {margin:0}
-  #readings,:lang(en) #readings {gap:0 7px;margin-top:5px;font-size:11px}
-  #bearing {width:200px}
-  #tools {right:8px;width:36px;bottom:38px;top:auto;transform:none}
-  #tools button {height:36px}
-  #source {padding-inline:8px}
-  #overlay .map-pin {font-size:13px;height:26px;padding-left:8px}
-  #overlay .map-pin span {font-size:12px;padding:0 7px;margin-left:6px}
-}
-@media(max-width:760px) {
-  header {top:8px}
-  nav {top:55px}
-  nav button {flex:1;width:auto}
-  #lenses {bottom:34px;left:10px;padding:3px}
-  #lenses button {padding:6px;font-size:13px}
-  #scene .actions #ridge svg,#scene .actions #mode svg {display:block}
-  #overlay .map-pin {height:24px;font-size:12px}
-  #overlay .map-pin span {font-size:11px}
-  #bearing {width:182px}
-  #bearing div {font-size:15px}
-  #altitude {font-size:10px}
-}
-@media(max-width:560px) {
-  #lenses {display:grid}
-  #lenses button {font-size:12px;padding:5px}
+  #section {flex:1 0 auto}
+  #heights {margin:0;width:100%;justify-content:space-between}
   #heights button {min-width:47px}
-  #readings,:lang(en) #readings {gap:0 4px;font-size:11px}
-  :lang(en) #result {width:100%;max-width:none;text-align:left}
-  :lang(en) #peaks b {font-size:11px}
-  #peaks b:before {display:none}
-  #result {max-width:8em}
-  .note {font-size:10px}
-  #warning {max-width:51%;text-align:right}
-  #refining {display:none!important}
-  #overlay[data-overview=true] .map-pin {padding:0 6px;font-size:11px}
-  #overlay .map-pin {height:23px}
-  :lang(en) #overlay .map-pin {font-size:11px}
-  :lang(en) h1 {font-size:16px}
+  #readings,:lang(en) #readings {gap:0 7px;margin-top:5px;font-size:12px;flex-wrap:wrap}
+  #offset {margin-left:0}
+  #profile-plot {min-height:92px}
+  .note {font-size:11px}
+  #warning {max-width:54%;text-align:right}
+}
+@media(min-width:560px) and (max-height:600px) {
+  main:has(#analysis:not([hidden])) {grid-template-columns:minmax(0,1fr) clamp(244px,38%,380px);grid-template-rows:minmax(0,1fr)}
+  #analysis {border-width:0 0 0 1px}
+  #peaks b,:lang(en) #peaks b {font-size:12px}
+  #peaks small {font-size:10px}
+  #peaks b:before,#heights span {display:none}
+}
+@media(min-width:560px) and (max-width:800px) and (max-height:600px) {
+  :lang(en) #targets #peaks {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:410px) {
-  #offset {display:none}
   #peaks small {font-size:10px}
   #heights span {font-size:12px}
-  :lang(en) #peaks b {font-size:10px}
-  :lang(en) h1 {font-size:14px}
-  #overlay .map-pin {font-size:11px}
-  #overlay .map-pin span {font-size:10px}
+  #peaks b:before {display:none}
+  :lang(en) #peaks b {font-size:11px}
+  #readings,:lang(en) #readings {gap:0 5px}
 }
-@media(max-width:760px) {
-  #bearing {bottom:22px}
-  footer {bottom:4px}
-  #quality {bottom:23px;right:6px;max-width:115px}
-}
-@media(max-height:740px) and (min-width:761px) {
-  #overlay .map-pin {height:28px;font-size:14px;padding-left:10px}
-  #overlay .map-pin span {font-size:13px;padding:0 8px;margin-left:8px}
-}
-@media(max-width:1200px) {
+
+/* A docked analysis panel can turn a wide screen into a narrow map.
+   Keep the station picker clear of the slider and leave the peaks free. */
+@container lookout (max-width:880px) or (max-height:450px) {
+  header {inset:6px 8px auto;gap:4px}
+  .brand {display:flex;align-items:center}
+  .brand small,.brand a span,h1 b,#source span,.actions #mode span,.actions #ridge span,#guide {display:none}
+  .brand a {justify-content:center}
+  .brand a svg {width:21px;height:21px}
+  h1,:lang(en) h1 {font-size:17px;letter-spacing:0;margin:0}
+  :lang(en) h1 span {display:none}
+  :lang(en) h1 strong {display:inline}
+  .actions {gap:4px;margin:0}
+  #scene .actions button {width:44px;padding:0;justify-content:center}
   #scene .actions #ridge svg,#scene .actions #mode svg {display:block}
-  .actions #ridge span,.actions #mode span {display:none}
-}
-@media(max-width:970px) {
-  #scene .actions #compare svg {display:block}
-  #scene .actions #compare span {display:none}
-  #toggle-analysis {height:36px;font-size:12px}
-  #blend {width:260px}
-}
-@media(max-width:880px) {
-  #toggle-analysis {right:8px;bottom:35px;width:36px;justify-content:center;padding:0}
+  #scene .actions #compare[aria-pressed=false] svg {display:block}
+  #compare span,.actions #compare[aria-pressed=true] svg {display:none}
+  .actions #compare[aria-pressed=true] span {display:inline}
+  #scene .actions #compare[aria-pressed=true] {width:auto;padding:0 8px}
+  .compare-control {position:static}
+  #blend {top:50px;right:0;left:auto;transform:none;width:min(100%,324px);padding:4px 5px 0;gap:0 3px}
+  #blend::before {display:none}
+  #scene #blend button {font-size:13px;padding:0 5px}
+  #stations {position:absolute;top:50px;left:50%;right:auto;transform:translateX(-50%);padding:3px;gap:2px}
+  #stations button {width:auto;flex:none;padding-inline:12px;font-size:13px}
+  #scene[data-photo=true] header {bottom:30px}
+  #scene[data-photo=true] #stations {top:auto;bottom:0;left:0;transform:none}
+  #overlay .map-pin {font-size:13px;height:26px;padding-left:8px}
+  #overlay .map-pin span {font-size:12px;padding:0 7px;margin-left:6px}
+  #bearing {left:auto;right:64px;bottom:30px;transform:none;width:84px;padding:5px 0;text-align:center;
+    border-radius:12px;background:#0b2524d9;border:var(--rule)}
+  #bearing svg {display:none}
+  #bearing div,#altitude {position:static;display:block}
+  #bearing div {font-size:16px}
+  #altitude {font-size:11px}
+  #lenses {bottom:30px;left:8px;padding:3px}
+  #lenses button {padding:0 8px;font-size:13px}
+  #toggle-analysis {right:8px;bottom:30px;width:48px;height:48px;justify-content:center;padding:0}
   #toggle-analysis span {display:none}
-  #tools {bottom:79px}
-  #blend {width:252px;padding:3px 5px;gap:3px}
-  #scene #blend button {font-size:12px;padding:0 5px}
-  #scene #quality {bottom:80px;right:54px}
+  #refining {display:none!important}
+  footer {bottom:4px;left:8px;right:8px;font-size:10px}
+  #scene #quality {bottom:86px;right:60px}
 }
-@media(max-width:760px) {
-  #scene .actions button {width:36px;justify-content:center;padding:0}
-  #scene[data-photo=true] nav {top:112px}
-  #blend {top:calc(100% + 18px)}
+@container lookout (max-width:560px) {
+  #overlay .map-pin {height:24px;font-size:12px}
+  #overlay .map-pin span {font-size:11px}
+  #overlay[data-overview=true] .map-pin {padding:0 6px;font-size:11px}
+  :lang(en) #overlay .map-pin {font-size:11px}
+  :lang(en) #overlay .map-pin span {display:none}
+  :lang(en) #overlay .map-pin:not([data-station]) {padding-inline:6px}
+  #lenses button {font-size:12px;padding:0 5px}
 }
-@media(max-width:360px) {
-  :lang(en) .brand h1 b {display:none}
+@container lookout (max-width:370px) {
+  h1 span {display:none}
+  h1 strong {display:inline}
+  :lang(en) h1 {font-size:14px}
   .actions {gap:3px}
-  #scene .actions button {width:32px}
-  #blend {width:min(234px,94vw)}
+  #scene .actions #compare[aria-pressed=true] {padding:0 6px}
+  #stations button {padding-inline:6px}
+  #lenses button {padding:0 3px}
+  #overlay .map-pin {font-size:11px;height:23px}
+  #overlay .map-pin span {font-size:10px}
+  #bearing {right:60px;width:70px}
+  #bearing div {font-size:14px}
+}
+@container lookout (max-height:450px) {
+  #stations {left:0;transform:none}
+  #stations button {padding-inline:6px;font-size:12px}
+  #overlay .map-pin {height:24px;font-size:12px}
+  #overlay .map-pin:not([data-station]) {padding-inline:8px}
+  #overlay .map-pin span {display:none}
+}
+@container lookout (max-width:380px) and (max-height:450px) {
+  /* On a compact map above the profile the right-hand summit is under
+     the vertical turn buttons. Share the station row for this eye view. */
+  #overlay[data-overview=false]~#tools {top:59px;right:8px}
+  #overlay[data-overview=false]~#tools .camera-scale {flex-direction:row}
+  #overlay[data-overview=false]~#tools button+button {border-top:0;border-left:var(--rule)}
+  :lang(en) #overlay .map-pin:not([data-station]) {padding-inline:4px;font:500 11px/1 sans-serif;letter-spacing:0}
 }

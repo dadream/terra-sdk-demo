@@ -53,7 +53,7 @@ function navigation(page,online,terrainDemo) {
       ${t('菜单','Menu')}
     </button>
     <div id="nav-links">${products}${item('/showcase/','应用案例','Showcase',path.startsWith('/showcase/')?'nav-item current':'nav-item')}
-      ${demos}${item('/services/','数据集','Datasets')}${terrain}${developers}</div>
+      ${demos}${item('/services/','数据集','Datasets')}${terrain}${developers}${item('/contact/','联系作者','Contact')}</div>
     ${item('/downloads/','下载','Downloads','nav-download')}
   </nav>`
 }
@@ -63,15 +63,24 @@ function layout({suffix,info,terrainDemo},page,heading,main) {
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark"><meta name="referrer" content="same-origin">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'self'">
-<meta name="description" content="Terra 开源三维地形工具。构建地形与影像，在自己的服务器上托管数据，以桌面 Web SDK 开发交互地图。">
+<meta name="description" content="Terra 开源三维地形工具。构建地形与影像，在自己的服务器上托管数据，以 Web SDK 开发手机和桌面交互地图。">
 <title data-en="${escape(heading[1])} | Terra">${escape(heading[0])} | Terra</title>
-<link rel="stylesheet" href="/styles.css?rev=${suffix}"><link rel="stylesheet" href="/product.css?rev=${suffix}"></head>
+<link rel="stylesheet" href="/styles.css?rev=${suffix}"><link rel="stylesheet" href="/product.css?rev=${suffix}">
+${page==='contact/'?`<link rel="stylesheet" href="/contact/contact.css?rev=${suffix}">`:''}</head>
 <body class="product" data-mode="${info.deployment}">
 <header class="site-header">${brand}${navigation(page,info.deployment==='production',terrainDemo)}</header>
 ${main}
 <footer>${brand}<div>${link('/docs/#compatibility','版本兼容','Compatibility')} ${link('/docs/#faq','常见问题','FAQ')} ${link('/license/','许可与数据','License & data')}</div>
-<div>${link(sdk,'GitHub ↗ SDK')} ${link(builder,'GitHub ↗ Builder')}</div></footer>
+<div>${link('/contact/','联系作者','Contact')} ${link(sdk,'GitHub ↗ SDK')} ${link(builder,'GitHub ↗ Builder')}</div></footer>
+<div class="reading-actions">
+  <button type="button" id="back-to-top" class="reading-action" hidden>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M5 4h14M12 20V8m-6 6 6-6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>${t('回到顶部','Back to top')}
+  </button>
+</div>
 <script src="/site.js?rev=${suffix}"></script><script src="/datasets.js?rev=${suffix}"></script>
-<script src="/product.js?rev=${suffix}"></script></body></html>`
+<script src="/product.js?rev=${suffix}"></script>
+${page==='contact/'?`<script src="/contact/contact.js?rev=${suffix}"></script>`:''}</body></html>`
 }
 module.exports = {escape,t,link,snippet,title,sdk,builder,layout}

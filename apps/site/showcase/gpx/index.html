@@ -8,10 +8,11 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title data-en="My GPX track | Terra">我的 GPX 轨迹 | Terra</title>
   <link rel="stylesheet" href="./gpx.css?rev=REVISION">
+  <link rel="stylesheet" href="/showcase/shared/road-panel.css?rev=REVISION">
   <link rel="stylesheet" href="/showcase/shared/panels.css?rev=REVISION">
 </head>
 <body data-glo90="TERRAIN">
-<main>
+<main class="road-view road-stops">
   <section id="scene" aria-label="轨迹与地形 / Track and terrain">
     <canvas id="globe" tabindex="0" aria-label="三维地形 / 3D terrain"></canvas>
     <svg id="overlay" aria-hidden="true">
@@ -23,45 +24,46 @@
     <header>
       <div class="brand">
         <a href="/showcase/"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span data-en="Showcase">应用案例</span></a>
-        <h1 data-en="My GPX track">我的 GPX 轨迹</h1>
+        <h1><span data-en="My ">我的 </span>GPX<span data-en=" track"> 轨迹</span></h1>
       </div>
       <nav>
         <input type="file" id="file" accept=".gpx,application/gpx+xml" hidden>
-        <button id="open"><svg viewBox="0 0 24 24"><path d="M3 19V6q0-2 2-2h5l2 3h7q2 0 2 2v2M3 19l3-8h16l-3 8Z"/></svg><span data-en="Open GPX">打开 GPX</span></button>
+        <button id="open" aria-label="打开 GPX / Open GPX"><svg viewBox="0 0 24 24"><path d="M3 19V6q0-2 2-2h5l2 3h7q2 0 2 2v2M3 19l3-8h16l-3 8Z"/></svg><span data-en="Open GPX">打开 GPX</span></button>
         <button id="sample" data-en="Sample">示例轨迹</button>
         <button id="clear" aria-label="清除轨迹 / Clear track"><svg viewBox="0 0 24 24"><path d="M4 6h16m-11 0V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button>
         <button id="source" aria-label="数据与隐私 / Data and privacy" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M11 11h1v6m-1 0h2m-1-10v.5"/></svg></button>
       </nav>
     </header>
     <p id="privacy" data-en="Drop a GPX here. Files stay local. Map requests may reveal the area.">可拖入 GPX。文件仅在本机读取，地图请求可能反映浏览区域。</p>
-    <div id="tools" hidden>
-      <button id="north" aria-label="正北向上 / North up"><svg viewBox="0 0 32 32"><path d="m16 2 7 15-7-2-7 2Z" fill="#ef956f"/><path d="m16 30 7-13-7-2-7 2Z" fill="#92d6b9"/></svg></button>
-      <button id="plus" aria-label="放大 / Zoom in">+</button>
-      <button id="minus" aria-label="缩小 / Zoom out">−</button>
-      <button id="tilt" aria-label="俯视与斜视 / Toggle tilt">2D</button>
-      <button id="reset" aria-label="本段全景 / Segment overview"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
-    </div>
+    <!-- camera:gpx -->
     <div id="empty" hidden>
       <svg viewBox="0 0 70 44"><path d="M2 42 23 6l13 22 6-9 21 23ZM17 17l6 4 5-5"/><circle cx="52" cy="9" r="6"/></svg>
-      <h2 data-en="Drop a GPX track here">将 GPX 轨迹拖到这里</h2>
+      <h2 data-en="Open a GPX track">打开 GPX 轨迹</h2>
       <p data-en="Up to 10 MiB or 50,000 points">文件上限 10 MiB，最多 5 万个轨迹点</p>
-      <button id="browse" data-en="Choose file">选择文件</button>
+      <div class="empty-actions">
+        <button id="browse" data-en="Choose file">选择文件</button>
+        <button id="try-sample" data-en="Try sample">看示例</button>
+      </div>
     </div>
     <div id="notice" role="alert" hidden><span id="message"></span><button id="dismiss" aria-label="关闭 / Dismiss">×</button></div>
     <div id="status" role="status"><span id="state" data-en="Loading terrain…">正在加载三维地形…</span><button id="reload" hidden data-en="Retry">重试</button></div>
-    <section id="route" hidden aria-label="分段回放 / Segment playback">
-      <button id="play" disabled><svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8Z"/></svg><span data-en="Play">回放</span></button>
-      <div><h2 id="name"></h2><small id="metadata"></small></div>
-      <div id="parts">
-        <button id="prev" aria-label="上一段 / Previous segment">‹</button>
-        <label><span id="position"></span><select id="segment" aria-label="选择轨迹段 / Select segment"></select></label>
-        <button id="next" aria-label="下一段 / Next segment">›</button>
-      </div>
-    </section>
-    <footer><span>GLO-90</span><span id="credit"></span></footer>
+    <footer><span id="current"></span><span>GLO-90</span><span id="credit"></span></footer>
   </section>
-  <section id="profile" aria-labelledby="title">
+  <section id="profile" aria-label="轨迹和海拔 / Track and elevation" hidden>
+    <progress id="road-progress" aria-label="当前里程 / Distance along route" max="1" value="0"></progress>
     <div class="bar">
+      <button id="toggle-profile" aria-controls="chart" aria-expanded="false">剖面</button>
+      <section id="route" hidden aria-label="分段回放 / Segment playback">
+        <button id="play" disabled><svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8Z"/></svg><span data-en="Play">回放</span></button>
+        <div><h2 id="name"></h2><small id="metadata"></small></div>
+        <div id="parts">
+          <button id="prev" aria-label="上一段 / Previous segment">‹</button>
+          <label><span id="position"></span><select id="segment" aria-label="选择轨迹段 / Select segment"></select></label>
+          <button id="next" aria-label="下一段 / Next segment">›</button>
+        </div>
+      </section>
+    </div>
+    <div class="comparison">
       <h2 id="title"><svg viewBox="0 0 36 23"><path fill="#477666" d="M1 22 12 3l8 11 2-4 13 12Z"/><path stroke="#9be2c0" stroke-width="2" fill="none" d="M1 21 12 3l8 11 2-4 13 12"/><circle cx="27" cy="6" r="4" fill="#f4c17e"/></svg><span data-en="Elevation">海拔对照</span></h2>
       <div class="legend">
         <button id="record" aria-pressed="true">GPX</button>
@@ -106,6 +108,7 @@
 <script src="/demo/imagery_stream.js?rev=REVISION"></script>
 <script src="/demo/globe.js?rev=REVISION"></script>
 <script src="/showcase/shared/globe.js?rev=REVISION"></script>
+<script src="/showcase/shared/road-panel.js?rev=REVISION"></script>
 <script src="../taishan/stroke.js?rev=REVISION"></script>
 <script src="../transect/profile.js?rev=REVISION"></script>
 <script src="./model.js?rev=REVISION"></script>

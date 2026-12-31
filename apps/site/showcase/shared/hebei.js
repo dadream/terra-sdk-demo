@@ -8,7 +8,7 @@
   const city=id==='historic-cities',heritage=id==='heritage-sites'
   const rev=new URL(document.currentScript.src).search
   const controller=new AbortController(),{signal}=controller
-  const narrow=matchMedia('(max-width:720px),(max-height:540px)')
+  const narrow=matchMedia('(max-width:900px),(max-height:600px)')
   const views=[...document.querySelectorAll('[data-view]')]
   const categories=city?
     {town:tr('城与河','Old town'),district:tr('历史街区','Districts')}:
@@ -17,6 +17,7 @@
     near:tr('周边','Nearby'),view:tr('取景','View')}
   const batch=n=>tr(n===1?'第一批':'第三批','List '+n)
   const pad=n=>String(n).padStart(2,'0')
+  const count=(n,zh,en)=>n+tr(' '+zh,' '+en+(n===1?'':'s'))
   const pointLabel=p=>label(p.label)
   const linked={
     'historic-cities':['changle','guanghui','yanghe','kaiyuan','longxing','xumi','bell','rongguo'],
@@ -27,6 +28,7 @@
     attractions:tr('河北景区','Attractions')}
   const fields=[],buttons=[]
   let data,map,results,entry,selected,mode,filters,retryTimer
+  let sheet,filtering=false,revealEntry=false,folded=false
   function element(type,text) {
     const node=document.createElement(type)
     if(text!=null) node.textContent=text
@@ -38,26 +40,46 @@
     if(external) {a.target='_blank';a.rel='noopener'}
     return a
   }
-  function showPanel(open,refresh=true) {
-    $('panel').hidden=!open
-    $('toggle-panel').setAttribute('aria-expanded',String(open))
-    if(open) reveal()
-    if(refresh) map?.refresh()
+  // Only one large surface occupies the compact layout. Keep the list in
+  // place while reading details so its scroll position and filters survive.
+  function showSheet(next,refresh=true) {
+    sheet=next
+    const index=sheet==='index',expanded=narrow.matches?sheet==='detail':!folded
+    document.querySelector('main').dataset.sheet=sheet || ''
+    $('panel').hidden=!index
+    $('guide').hidden=!entry || (index && narrow.matches)
+    $('guide').classList.toggle('folded',!expanded)
+    $('details').hidden=!expanded
+    $('filters').hidden=narrow.matches && !filtering
+    $('toggle-panel').setAttribute('aria-expanded',String(index))
+    $('toggle-guide').setAttribute('aria-expanded',String(expanded))
+    $('toggle-filters').setAttribute('aria-expanded',String(filtering))
+    $('toggle-filters').textContent=filtering?tr('完成','Done'):tr('筛选','Filter')
+    $('guide-action').textContent=expanded?tr('收起',narrow.matches?'Close':'Collapse'):
+      entry?.stops.length>1?tr('换点','Stops'):tr('介绍','Info')
+    if(index && revealEntry) reveal()
+    if(refresh) map?.refresh(true)
   }
   function reveal() {
     if($('panel').hidden) return
     const button=$('directory').querySelector('[aria-pressed=true]')
     if(!button) return
+    revealEntry=false
     const bounds=$('directory').getBoundingClientRect(),box=button.getBoundingClientRect()
     if(box.bottom>bounds.bottom) $('directory').scrollTop+=box.bottom-bounds.bottom+3
     if(box.top<bounds.top) $('directory').scrollTop+=box.top-bounds.top-3
   }
   function insets() {
-    const panel=$('panel'),tools=$('tools')
-    return {left:panel.hidden?9:panel.offsetLeft+panel.offsetWidth+10,
-      top:document.querySelector('nav').getBoundingClientRect().bottom+8,
-      bottom:Math.max(33,document.querySelector('footer').offsetHeight+12),
-      right:tools.hidden?62:$('scene').clientWidth-tools.offsetLeft+8}
+    const panel=$('panel').hidden?$('guide'):$('panel')
+    const scene=$('scene').getBoundingClientRect()
+    const rect=panel.getBoundingClientRect()
+    const side=rect.width && rect.width<scene.width*.6 && rect.height>80
+    const footer=document.querySelector('footer').getBoundingClientRect()
+    return {left:side?rect.right-scene.left+9:9,
+      top:Math.max(...[document.querySelector('nav'),document.querySelector('.actions')]
+        .map(el=>el.getBoundingClientRect().bottom-scene.top))+6,
+      bottom:Math.max(24,scene.bottom-footer.top+6,side || !rect.width?0:scene.bottom-rect.top+8),
+      right:$('tools').hidden?62:scene.width-$('tools').offsetLeft+6}
   }
   function pose() {
     const markers=new Map()
@@ -67,6 +89,9 @@
         const p=data.byId.get(e.stops[0].id)
         markers.set(p.id,{p,text:city?pointLabel(p):label(e.name)})
       }
+      // Keep a chosen gate or secondary address when switching to the region.
+      if(selected && !markers.has(selected.id))
+        markers.set(selected.id,{p:selected,text:pointLabel(selected)})
       points=[...markers.values()].map(item=>item.p)
       if(!points.length) points=data.points
     } else {
@@ -77,7 +102,7 @@
     return {markers:[...markers.values()],mode,points,active:selected?.id}
   }
   function place(id) {
-    const candidate=mode==='all'?results.find(e=>e.stops[0].id===id):entry
+    const candidate=mode==='all' && selected?.id!==id?results.find(e=>e.stops[0].id===id):entry
     if(candidate) visit(candidate,mode==='all'?'group':'spot',id)
   }
   function links() {
@@ -113,7 +138,7 @@
       b.setAttribute('aria-pressed',String(mode===b.dataset.view))
       b.disabled=!entry
     }
-    $('guide').hidden=!entry
+    showSheet(sheet,false)
     if(!entry) {
       $('address').textContent=tr('筛选无结果','No matching entries')
       return
@@ -122,6 +147,8 @@
     const index=results.indexOf(entry)
     $('previous').disabled=$('next').disabled=results.length<2
     $('page').textContent=pad(index+1)+' / '+pad(results.length)
+    $('summary-title').textContent=label(entry.name)
+    $('summary-point').textContent=$('page').textContent+' · '+pointLabel(selected)
     const meta=city?[tr('正定 · '+entry.year+' 年入选','Zhengding · Listed '+entry.year),categories[entry.category]]:
       heritage?[label(entry.region),categories[entry.category],label(entry.era),batch(entry.batch),entry.year]:
       [label(entry.region),entry.category,entry.category==='4A'?tr('2026 年 1 月名录','Jan 2026 list'):
@@ -136,12 +163,17 @@
     if(changed) stops()
     for(const b of $('stops').children) b.setAttribute('aria-pressed',String(b.dataset.id===selected.id && mode==='spot'))
     links()
-    if(changed) $('guide').scrollTop=0
+    if(changed) {
+      $('details').scrollTop=0
+      revealEntry=true
+    }
     reveal()
   }
   function visit(next,view,point) {
-    if(narrow.matches) showPanel(false,false)
+    const fromIndex=sheet==='index'
+    if(narrow.matches) sheet=null
     update(next,view,point)
+    if(fromIndex) revealEntry=false
     map?.travel()
   }
   function step(offset) {
@@ -149,19 +181,20 @@
   }
   function directory() {
     results=HebeiModel.filter(data.entries,filters)
+    $('toggle-filters').classList.toggle('applied',Object.values(filters).some(Boolean))
     const total=new Set(results.flatMap(e=>e.stops.map(s=>s.id))).size
-    const unit=city?tr(' 章',' chapters'):heritage?tr(' 项',' listings'):tr(' 家',' attractions')
-    $('count').textContent=tr('已收录 ','Showing ')+results.length+unit+'  ·  '+total+tr(' 处地点',' places')
-    const items=results.map((e,i)=>{
+    const unit=city?['章','chapter']:heritage?['项','listing']:['家','attraction']
+    $('count').textContent=tr('已收录 ','Showing ')+count(results.length,...unit)+'  ·  '+count(total,'处地点','place')
+    const items=results.map(e=>{
       const b=element('button')
       b.dataset.entry=e.id
       const key=city?pad(data.entries.indexOf(e)+1):heritage?label(e.era):e.category
       const text=element('span')
       const details=city?e.stops.map(s=>pointLabel(data.byId.get(s.id))).join(' · '):
-        [label(e.region),heritage?batch(e.batch):'',e.stops.length+tr(' 处地点',' places')].filter(Boolean).join(' · ')
+        [label(e.region),heritage?batch(e.batch):'',count(e.stops.length,'处地点','place')].filter(Boolean).join(' · ')
       text.append(element('strong',label(e.name)),element('small',details))
       b.append(element('b',key),text,element('i','›'))
-      b.onclick=()=>visit(e,'group')
+      b.onclick=()=>visit(e,'group',e===entry?selected.id:null)
       return b
     })
     $('directory').replaceChildren(...items)
@@ -183,9 +216,11 @@
     fields.push(field)
   }
   function filter(key,value) {
-    filters[key]=value
+    if(key) filters[key]=value
+    else filters={}
     directory()
-    update(results[0],results.length===1?'group':'all')
+    const keep=results.includes(entry)
+    update(keep?entry:results[0],results.length===1?'group':'all',keep?selected.id:null)
     map?.travel()
   }
   function controls() {
@@ -203,19 +238,15 @@
     for(const b of views) b.onclick=()=>visit(entry,b.dataset.view,selected.id)
     $('previous').onclick=()=>step(-1)
     $('next').onclick=()=>step(1)
-    $('clear').onclick=()=>reset()
-    $('reset').onclick=()=>reset()
-    $('plus').onclick=()=>map?.zoom(.65)
-    $('minus').onclick=()=>map?.zoom(1.55)
-    $('north').onclick=()=>map?.north()
-    $('tilt').onclick=()=>map?.tilt()
+    $('clear').onclick=()=>filter()
+    $('reset').onclick=()=>map?.travel(true)
     $('retry').onclick=()=>{
       map?.retry()
       $('retry').disabled=true
       retryTimer=setTimeout(()=>{ $('retry').disabled=false },4000)
     }
   }
-  function reset(query=new URLSearchParams()) {
+  function restore(query) {
     filters={}
     if(Object.hasOwn(categories,query.get('category'))) filters.category=query.get('category')
     for(const field of fields) {
@@ -227,9 +258,8 @@
     const target=requested?.stops.some(p=>p.id===point)?requested:HebeiModel.locate(results,point)
     const next=target || requested || results[0]
     const view=query.get('view')
-    showPanel(!narrow.matches,false)
+    sheet=narrow.matches && next?null:'index'
     update(next,!next?'all':['group','all'].includes(view)?view:target?'spot':city?'all':'group',target?point:null)
-    map?.travel(true)
   }
   function fail(error) {
     if(signal.aborted) return
@@ -246,31 +276,40 @@
     $('status').append(retry)
   }
   $('source').onclick=()=>$('info').showModal()
-  $('toggle-panel').onclick=()=>showPanel($('panel').hidden)
-  addEventListener('keydown',e=>{ if(e.key==='Escape' && !$('info').open) showPanel(false) },{signal})
-  narrow.addEventListener('change',()=>showPanel(!narrow.matches),{signal})
+  $('toggle-panel').onclick=()=>showSheet(sheet==='index'?null:'index')
+  $('toggle-guide').onclick=()=>{
+    if(narrow.matches) showSheet(sheet==='detail'?null:'detail')
+    else {
+      folded=!folded
+      showSheet(sheet,false)
+    }
+  }
+  $('toggle-filters').onclick=()=>{
+    filtering=!filtering
+    showSheet('index',false)
+  }
+  $('close-panel').onclick=()=>{
+    showSheet(null)
+    $('toggle-panel').focus({preventScroll:true})
+  }
+  addEventListener('keydown',e=>{ if(e.key==='Escape' && !$('info').open) showSheet(null) },{signal})
+  narrow.addEventListener('change',()=>showSheet(narrow.matches?null:'index'),{signal})
   addEventListener('pagehide',()=>{
     clearTimeout(retryTimer)
     controller.abort()
   },{once:true})
   addEventListener('pageshow',e=>{if(e.persisted) location.reload()})
   try {
-    const response=await fetch('./atlas.json'+rev,{mode:'same-origin',redirect:'error',
-      signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])})
-    if(!response.ok) throw Error('Atlas HTTP '+response.status)
-    data=HebeiModel.load(await response.json(),id)
-    signal.throwIfAborted()
+    data=HebeiModel.load(await ShowcaseGlobe.loadData('./atlas.json'+rev,signal),id)
+    if(signal.aborted) return
     for(const ref of Object.values(data.references))
       $('sources').append(anchor(label(ref.name),ref.href,true))
     controls()
-    reset(ShowcaseScene.initial)
+    restore(ShowcaseScene.initial)
     map=HebeiMap.mount({canvas:$('globe'),overlay:$('overlay'),credit:$('credit'),
       signal,city,insets,pose,choose:place,fail,
+      dismiss:()=>{if(narrow.matches && sheet) showSheet(null)},
       ready:()=>{$('tools').hidden=false;$('status').hidden=true},
-      quality:bad=>{$('quality').hidden=!bad},
-      viewChange:view=>{
-        $('north').firstElementChild.style.transform='rotate('+(-view.headingDegrees)+'deg)'
-        $('tilt').textContent=view.tiltDegrees>1?'2D':'3D'
-      }})
+      quality:bad=>{$('quality').hidden=!bad}})
   } catch(error) {fail(error)}
 })()

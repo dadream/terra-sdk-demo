@@ -17,7 +17,8 @@
     xml:tr('请选择有效的 UTF-8 GPX 文件','Choose a valid UTF-8 GPX file')
   }
   let source,track,part,display,profile,selected=0,index=0,loadId=0
-  let viewer,controller,request,batch,deadline,frame,flight,playing,stroke
+  let viewer,controller,request,batch,deadline,frame,flight,playing,stroke,playS
+  const strip=RoadPanel.create({signal,pause})
   let rendered=[],projection,hoverFrame,dragStart,overview=false
   const enabled=id=>$(id).getAttribute('aria-pressed')==='true'
   const ready=()=>body.map==='ready'
@@ -31,6 +32,7 @@
   function draw() {
     const plot=$('plot'),ctx=plot.getContext('2d')
     const w=plot.clientWidth,h=plot.clientHeight,dpr=Math.min(2,devicePixelRatio)
+    if (!w || !h) {projection=null;inspect(selected);return}
     plot.width=Math.round(w*dpr)
     plot.height=Math.round(h*dpr)
     projection=null
@@ -113,6 +115,9 @@
     const samples=profile?.samples
     const p=samples?.[value]
     selected=p?value:0
+    const at=playS??p?.s??0
+    strip.progress(at,part?.length||1)
+    $('current').textContent=part?distance(at)+' / '+distance(part.length):''
     const gap=p?.h==null || p.record==null ? null : Math.round(p.record-p.h)
     $('distance').textContent=p?distance(p.s):'—'
     $('elevation').textContent='GPX '+height(p?.record)
@@ -220,17 +225,22 @@
     }
   }
   function controls() {
-    const state=playing ? playing.paused?'paused':'playing':'play'
+    const state=playing ? playing.paused?'paused':'playing':
+      playS==null?'play':playS===part?.length?'done':'paused'
     $('play').dataset.state=state
     $('play').lastElementChild.textContent={
-      playing:tr('暂停','Pause'),paused:tr('继续','Resume'),play:tr('回放','Play')
+      playing:tr('暂停','Pause'),paused:tr('继续','Resume'),play:tr('回放','Play'),done:tr('重播','Replay')
     }[state]
     $('play').querySelector('path').setAttribute('d',state==='playing'?'M6 4h4v16H6ZM14 4h4v16h-4Z':'M6 4l13 8-13 8Z')
     $('play').disabled=!part || !ready()
     $('tools').hidden=!ready() || !part
   }
-  function stop() {
+  function pause() {
+    if (playing && !playing.paused) play()
+  }
+  function stop(keepPosition=false) {
     overview=false
+    if (!keepPosition) playS=undefined
     stroke?.cancel()
     playing=null
     const handle=flight
@@ -241,7 +251,7 @@
   }
   function fit() {
     if (!part || !ready()) return
-    stop()
+    stop(true)
     viewer.interaction.cancel()
     const view=viewer.getRouteView({paddingPixels:Math.min(60,Math.floor(canvas.clientHeight*.16))})
     overview=true
@@ -268,20 +278,25 @@
   function play() {
     if (!part || !ready()) return
     const camera=viewer.camera
+    if (!playing || playing.paused) strip.collapse()
     if (playing) {
       playing.paused=!playing.paused
       if (playing.paused) camera.pauseMotion()
       else camera.resumeMotion()
     } else {
+      const from=playS!=null && playS<part.length ? playS : 0
       stop()
       viewer.interaction.cancel()
-      inspect(0)
-      playing={at:GpxTrack.playback(display),paused:false}
+      playS=from
+      inspect(GpxTrack.nearest(profile.samples,from))
+      const path=GpxTrack.remaining(display,from)
+      playing={at:GpxTrack.playback(path),paused:false}
       try {
-        camera.playRoute(display.map(p=>p.h==null?p.coordinate:[...p.coordinate,p.h]),{
-          durationMs:Math.min(90000,Math.max(12000,part.length*6)),
+        const duration=Math.min(90000,Math.max(12000,part.length*6))
+        camera.playRoute(path.map(p=>p.h==null?p.coordinate:[...p.coordinate,p.h]),{
+          durationMs:Math.max(300,duration*(1-from/part.length)),
           tiltDegrees:34,rangeMeters:Math.max(3200,part.length*.08),
-          lookAheadMeters:Math.min(680,part.length*.4)
+          lookAheadMeters:Math.min(680,(part.length-from)*.4)
         })
       } catch {
         stop()
@@ -327,17 +342,18 @@
         $('reload').hidden=false
       }
       const view=viewer.camera.getView()
-      $('north').firstElementChild.style.transform='rotate('+(-view.headingDegrees)+'deg)'
-      $('tilt').textContent=view.tiltDegrees>1?'2D':'3D'
       if (playing) {
         const motion=viewer.camera.getMotionState()
         if (motion.mode==='route-playing') {
-          const next=GpxTrack.nearest(profile.samples,playing.at(motion.progress))
+          playS=playing.at(motion.progress)
+          strip.progress(playS,part.length)
+          const next=GpxTrack.nearest(profile.samples,playS)
           if (selected!==next) inspect(next)
         } else {
+          if (motion.progress===1 || motion.reason==='route-playing_complete') playS=part.length
           playing=null
           controls()
-          inspect(profile.samples.length-1)
+          inspect(GpxTrack.nearest(profile.samples,playS))
         }
       }
       if (stroke?.draw(view,scene,canvas.clientWidth,canvas.clientHeight,null,pins,!!playing || !!flight)) pins()
@@ -377,12 +393,14 @@
     $('reload').hidden=true
     arm()
     try {
-      const instance=await ShowcaseGlobe.create({canvas,credit:$('credit'),signal:current.signal,
+      const instance=await ShowcaseGlobe.create({
+      adjustCamera:action=>{stop(true);viewer.interaction.cancel();action(viewer.camera);schedule()},
+      canvas,credit:$('credit'),signal:current.signal,
         initialView:{schema:'terra.view-state.v2',mode:'globe',target:{
           longitudeDegrees:118.808,latitudeDegrees:30.14,heightMeters:800},
           headingDegrees:0,tiltDegrees:28,rangeMeters:11000},
         maxDpr:1.5,terrainPixelError:1.5,imageryPixelError:2,
-        onStart:()=>{ stop(); schedule() },
+        onStart:()=>{ stop(true); schedule() },
         onResize:()=>{ if (overview) fit(); schedule() }
       })
       if (current.signal.aborted) return
@@ -410,7 +428,7 @@
     $('next').disabled=index===count-1
     $('segment').value=String(index)
     $('parts').hidden=count===1
-    $('position').textContent=tr('第 ','')+(index+1)+' / '+count+tr(' 段','')
+    $('position').textContent=(index+1)+' / '+count
     $('name').textContent=source
     $('metadata').textContent=distance(part.length)+' · '+part.points.length+tr(' 点',' pts')+
       (count>1 ? tr(' · 合计 ',' · Total ')+distance(track.total) : '')
@@ -418,7 +436,7 @@
     $('retry').hidden=true
     $('empty').hidden=true
     $('clear').disabled=false
-    $('route').hidden=false
+    $('profile').hidden=$('route').hidden=false
     body.track='ready'
     body.terrain='idle'
     controls()
@@ -438,7 +456,8 @@
     if (viewer) viewer.clearRoute()
     $('segment').replaceChildren()
     $('name').textContent=$('metadata').textContent=$('progress').textContent=''
-    $('route').hidden=$('retry').hidden=$('clear').disabled=true
+    $('profile').hidden=$('route').hidden=$('retry').hidden=$('clear').disabled=true
+    strip.collapse()
     $('empty').hidden=false
     $('file').value=''
     warn()
@@ -458,10 +477,7 @@
         if (id!==loadId) return
         result=GpxTrack.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
       } else {
-        const response=await fetch('./sample.json'+revision,{mode:'same-origin',redirect:'error',
-          signal:AbortSignal.any([request.signal,AbortSignal.timeout(10000)])})
-        if (!response.ok) throw Error()
-        result=GpxTrack.prepare(await response.json())
+        result=GpxTrack.prepare(await ShowcaseGlobe.loadData('./sample.json'+revision,request.signal,10000))
       }
     } catch (e) {
       if (id!==loadId) return
@@ -480,16 +496,16 @@
     if (result.skipped) warn(tr('已略过不足 1 米的轨迹段 · ','Skipped sections under 1 m · ')+result.skipped)
   }
 
-  for (const id of ['open','browse']) $(id).onclick=()=>$('file').click()
+  for (const id of ['open','browse']) $(id).onclick=()=>{pause();$('file').click()}
   $('file').onchange=e=>{
     const file=e.target.files[0]
     e.target.value=''
     if (file) open(file)
   }
-  $('sample').onclick=()=>open()
+  $('sample').onclick=$('try-sample').onclick=()=>open()
   $('clear').onclick=clear
   $('dismiss').onclick=()=>warn()
-  $('source').onclick=()=>$('info').showModal()
+  $('source').onclick=()=>{pause();$('info').showModal()}
   $('prev').onclick=()=>choose(index-1)
   $('next').onclick=()=>choose(index+1)
   $('segment').onchange=e=>choose(Number(e.target.value))
@@ -500,15 +516,6 @@
     else { viewer.retryFailed(); schedule() }
   }
   $('reset').onclick=fit
-  for (const [id,action] of Object.entries({
-    plus:c=>c.zoomBy(.62),minus:c=>c.zoomBy(1.6),north:c=>c.northUp(),
-    tilt:c=>c.getView().tiltDegrees>1?c.topDown():c.setTilt(45)
-  })) $(id).onclick=()=>{
-    stop()
-    viewer.interaction.cancel()
-    action(viewer.camera)
-    schedule()
-  }
   for (const id of ['record','ground']) $(id).onclick=()=>{
     const other=id==='record'?'ground':'record'
     $(id).setAttribute('aria-pressed',String(!enabled(id)))
@@ -588,7 +595,7 @@
     arm()
     if (!viewer) return
     if (document.hidden) {
-      if (playing && !playing.paused) play()
+      if (playing) stop(true)
       stroke?.cancel()
       abortSamples()
       if (body.terrain==='loading') body.terrain='idle'

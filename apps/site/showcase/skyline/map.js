@@ -6,6 +6,57 @@ window.SkylineMap=(()=>{
   const clamp=(x,min,max)=>Math.max(min,Math.min(x,max))
   const imageFailure=scene=>!!scene.limitationReasons?.some(r=>r==='image-failure' || r==='imagery-source-data')
 
+  // With a fixed eye the SDK can temporarily draw the global base mesh
+  // between two local selections. Keep just the last displayed terrain
+  // during a discrete turn or lens change. No per-frame CPU pixel reads.
+  function terrainHandoff(canvas) {
+    let gl,still,timer
+    async function open(options) {
+      // Only the first context request can preserve a composited frame.
+      // Leave WebGL version, fallback and all other attributes to the SDK.
+      const get=canvas.getContext
+      const own=Object.prototype.hasOwnProperty.call(canvas,'getContext')
+      canvas.getContext=function(type,attrs) {
+        if (type!=='webgl2' && type!=='webgl') return get.call(this,type,attrs)
+        gl=get.call(this,type,{...attrs,preserveDrawingBuffer:true})
+        return gl
+      }
+      try { return await ShowcaseGlobe.create(options) }
+      finally {
+        if (own) canvas.getContext=get
+        else delete canvas.getContext
+      }
+    }
+    function clear() {
+      if (!still) return
+      clearTimeout(timer)
+      still.remove()
+      still.width=still.height=0
+      still=null
+      canvas.removeAttribute('aria-busy')
+    }
+    function hold(current,onTimeout) {
+      if (!still) {
+        if (!current || !canvas.width || !canvas.height || !gl?.getContextAttributes()?.preserveDrawingBuffer) return
+        const copy=document.createElement('canvas')
+        copy.width=canvas.width
+        copy.height=canvas.height
+        const context=copy.getContext('2d',{alpha:false})
+        if (!context) return
+        // A lost context must not prevent the underlying camera action.
+        try { context.drawImage(canvas,0,0) } catch { return }
+        copy.className='previous-terrain'
+        copy.setAttribute('aria-hidden','true')
+        canvas.after(copy)
+        canvas.setAttribute('aria-busy','true')
+        still=copy
+      }
+      clearTimeout(timer)
+      timer=setTimeout(()=>{clear();onTimeout()},3000)
+    }
+    return {open,hold,clear,get active(){return !!still}}
+  }
+
   function eyeView({station,eye,bearing,elevation}) {
     const [longitudeDegrees,latitudeDegrees]=station.center
     return {schema:'terra.eye-view.v1',mode:'globe',fixedPosition:true,headingDegrees:bearing,pitchDegrees:elevation,
@@ -98,22 +149,51 @@ window.SkylineMap=(()=>{
   }
 
 
+  // On a shallow map the analysis panel can leave only one line of text
+  // on either side of the summits. Stagger names in azimuth order.
+  function staggeredLabels(ordered,{left,right,top,bottom}) {
+    const gap=4
+    const above=Math.min(...ordered.map(p=>p.point.y)),below=Math.max(...ordered.map(p=>p.point.y))
+    const height=Math.max(...ordered.map(p=>p.height))
+    if (above-top<height+6 || bottom-below<height+6) return false
+    const rows=[[],[]]
+    ordered.forEach((p,i)=>rows[i%2].push(p))
+    const room=rows.map(row=>right-row.reduce((n,p)=>n+p.width+gap,-gap))
+    if (Math.min(...room)<left) return false
+    for (const [i,row] of rows.entries()) {
+      let start=left
+      for (const p of row) {
+        const x=clamp(p.point.x-p.width/2,start,room[i])
+        const y=i?Math.min(below+20,bottom-height):Math.max(above-height-20,top)
+        p.box={x,y,bottom:y+p.height}
+        start=x+p.width+gap
+        room[i]+=p.width+gap
+      }
+    }
+    return true
+  }
+
   // Pack diagonal nameplates in the direction perpendicular to their text.
   // A shared baseline keeps adjacent leaders vertical unless the edge forces
   // them inward. All coordinates here refer to the visible CSS window.
-  function slantedLabels(pins,{left,right,top,bottom}) {
+  function slantedLabels(pins,bounds) {
     if (!pins.length) return
+    const {left,right,top,bottom,toolsTop,upperRight}=bounds
     const room=right-left,small=room<610
     const ordered=pins.slice().sort((a,b)=>a.point.x-b.point.x)
     const width=Math.max(...pins.map(p=>p.width)),half=Math.max(...pins.map(p=>p.height))/2
     const angle=Math.min(small?54:42,Math.asin(clamp((bottom-top-2*half-6)/width,0,1))/rad)
     const sin=Math.sin(angle*rad),cos=Math.cos(angle*rad)
-    const min=left+half*sin,max=right-width*cos-half*sin
-    const step=(half*2+(small?4:10))/sin
-    if (angle<16 || max-min<(pins.length-1)*step) return placeLabels(pins,{left,right,top,bottom})
     const summit=Math.min(...pins.map(p=>p.point.y))
     const base=clamp(summit-(small?34:58),top+width*sin+half*cos,bottom-half*cos)
-    if (base>summit-10) return placeLabels(pins,{left,right,top,bottom})
+    // Use the whole width when the nameplates clear the camera controls.
+    const edge=base+half*cos<=toolsTop?upperRight:right
+    const min=left+half*sin,max=edge-width*cos-half*sin
+    const step=(half*2+(small?4:10))/sin
+    if (angle<16 || max-min<(pins.length-1)*step || base>summit-10) {
+      if (pins.length>3 && staggeredLabels(ordered,bounds)) return
+      return placeLabels(pins,bounds)
+    }
     let next=min
     for (const [i,p] of ordered.entries()) {
       const x=clamp(p.point.x-half*cos,next,max-step*(pins.length-i-1))
@@ -123,20 +203,21 @@ window.SkylineMap=(()=>{
     }
   }
 
-  const lenses={
-    gaoersi:{wide:[44,131.968,4],group:[20.26,130.35,1.04],detail:[12]},
-    yaha:{wide:[82,116,2],group:[55,116,3.5],detail:[24]}
-  }
   // Approximate pinhole fit to the GLO-90 skyline, before viewport cropping.
   // The original photograph is levelled by -0.35 degrees in skyline.css.
   const calibrated={bearing:130.73,elevation:2.99,horizontal:25.43,aspect:1657/1080}
+  const lenses={
+    gaoersi:{wide:[44,131.968,4],group:[20.26,calibrated.bearing,calibrated.elevation],detail:[12]},
+    yaha:{wide:[82,116,2],group:[55,116,3.5],detail:[24]}
+  }
   function create({canvas,overlay,credit,signal,data,stationId=data.stations[0].id,
     peakId='gongga',eye=60,overview=false,lens='group',aim=false,outline=true,
     photo,compare=false,
     insets=()=>({left:0,right:0,top:0,bottom:0}),
     label=p=>p.name,onPeak,onView,onInteraction,onImageryFailure,onError}) {
     const life=new AbortController()
-    const {promise,resolve,reject}=Promise.withResolvers()
+    let resolve,reject
+    const promise=new Promise((accept,fail)=>{resolve=accept;reject=fail})
     let viewer,ready=false,raf,deadline,sight,index=null,autoFit=true,previous,dirty=true
     let cursorDirty=true,imageryNotice,observer,layoutFrame,ridgePoints,ridgeKey
     // Leaving the fixed eye restores the creation FOV used to fit the overview.
@@ -145,25 +226,26 @@ window.SkylineMap=(()=>{
     let nativeFov=true,lensTanHalf=tanHalf,offset=0,halfAngle=0,frameHeight=0
     let comparing=!!(photo && compare && stationId==='gaoersi' && !overview),photoPitch,manualView
     canvas.inert=comparing
+    const groupView=()=>stationId==='gaoersi' && !overview && lens==='group' && !aim
+    const handoff=terrainHandoff(canvas)
     function sizeCanvas() {
       const width=overlay.clientWidth,height=overlay.clientHeight
       if (!width || !height) return
       frameHeight=height
-      halfAngle=lenses[stationId][lens][0]/2
-      let horizontal=Math.tan(halfAngle*rad)
-      if (comparing) {
-        // Use the same scale for the image and projection. Limit horizontal
-        // cropping on portrait screens so all six summits remain visible.
-        const scale=clamp(height/width*calibrated.aspect*1.04,1.025,1.32)
-        const imageWidth=width*scale
-        horizontal=Math.tan(calibrated.horizontal*rad/2)/scale
-        halfAngle=Math.atan(horizontal)/rad
+      halfAngle=lenses[stationId][comparing?'group':lens][0]/2
+      const horizontal=Math.tan(halfAngle*rad)
+      if (comparing || groupView()) {
+        // Fit the photograph to the group lens, including while it is hidden.
+        // The slider and the toolbar must never influence the camera pose.
         const focal=width/(2*horizontal)
         photoPitch=Math.min(calibrated.elevation,2+Math.atan(.18*height/focal)/rad)
-        const top=height/2+focal*Math.tan((photoPitch-calibrated.elevation)*rad)
-        photo.style.width=imageWidth+'px'
-        photo.style.top=top+'px'
-        photo.dataset.fade=String(imageWidth/calibrated.aspect<height+2*Math.abs(top-height/2))
+        if (photo) {
+          const imageWidth=2*focal*Math.tan(calibrated.horizontal*rad/2)
+          const top=height/2+focal*Math.tan((photoPitch-calibrated.elevation)*rad)
+          photo.style.width=imageWidth+'px'
+          photo.style.top=top+'px'
+          photo.dataset.fade=String(imageWidth/calibrated.aspect<height+2*Math.abs(top-height/2))
+        }
       }
       if (nativeFov) {
         // Projection uses the actual drawing buffer, which may be capped on
@@ -240,6 +322,7 @@ window.SkylineMap=(()=>{
         if (place.altitude) {
           const alt=document.createElement('span')
           alt.textContent=place.altitude+' m'
+          el.title=label(place)+' · '+alt.textContent
           el.append(alt)
         }
         line.setAttribute('stroke',color)
@@ -260,7 +343,7 @@ window.SkylineMap=(()=>{
     }
     function framing() {
       if (overview) return overviewView(overlay,insets(),pins.filter(p=>p.enabled).map(p=>p.place),tanHalf)
-      if (comparing) return eyeView({...sight,bearing:calibrated.bearing,elevation:photoPitch})
+      if (comparing || groupView()) return eyeView({...sight,bearing:calibrated.bearing,elevation:photoPitch})
       const [,heading,pitch]=lenses[stationId][lens]
       if (aim || lens==='detail') return eyeView(sight)
       // Reserve a strip of sky for the tallest diagonal label and its leader
@@ -299,14 +382,15 @@ window.SkylineMap=(()=>{
       ridge.setAttribute('d',d)
     }
     function drawPins() {
-      const {left,right,top,bottom}=insets()
+      const {left,right,top,bottom,toolsTop}=insets()
       for (const p of pins) {
         p.point=p.enabled && project([...p.place.center,p.place.sdkHeight])
         p.box=null
         dot(p.mark,p.point)
       }
       const visible=pins.filter(p=>p.point?.visible).sort((a,b)=>Number(!!b.active)-Number(!!a.active))
-      const bounds={top,left,right:overlay.clientWidth-right,bottom:overlay.clientHeight-bottom}
+      const bounds={top,left,right:overlay.clientWidth-right,bottom:overlay.clientHeight-bottom,
+        toolsTop,upperRight:overlay.clientWidth-left}
       if (overview) placeLabels(visible,bounds)
       else slantedLabels(visible,bounds)
       for (const {box,el,line,point,width} of pins) {
@@ -345,6 +429,10 @@ window.SkylineMap=(()=>{
         if (!ready && (!scene.coverage.current || imageryId!==ShowcaseGlobe.imageryId)) return
         const dataset=document.documentElement.dataset
         if (dataset.scene!==scene.status) dataset.scene=scene.status
+        if (handoff.active) {
+          if (!scene.coverage.current) return
+          handoff.clear()
+        }
         // Animated eye-view changes can emit only a state update between the
         // start and settle events. Reproject only if the camera actually moved.
         const view=viewer.camera.getView()
@@ -369,25 +457,29 @@ window.SkylineMap=(()=>{
         if (!ready) {
           ready=true
           clearTimeout(deadline)
-          resolve({set,reset,rotate,refresh,retry,move,setOutline})
+          resolve({set,reset,rotate,zoom,refresh,retry,move,setOutline})
         }
       } catch (error) { dispose(error) }
     }
-    function adjust(action,fit) {
+    function adjust(action,fit,retain=true) {
       if (!viewer) return
+      if (retain && nativeFov && ready && !overview && !comparing && !previous?.overview &&
+          previous?.stationId===stationId && !document.hidden)
+        handoff.hold(viewer.getStatus().scene.coverage.current,redraw)
+      else handoff.clear()
       autoFit=fit
       viewer.camera.stopMotion()
       viewer.interaction.cancel()
       action(viewer.camera)
       redraw()
     }
-    function frame(animate=false) {
+    function frame(animate=false,retain=true) {
       adjust(camera=>{
         // Enter fixed eye mode before setting its lens. Never change the
         // orbit camera's FOV, even when entering directly via a shared URL.
         camera.setView(framing(),{animate,durationMs:300})
         applyLens(camera)
-      },true)
+      },true,retain && !animate)
     }
     function reset() {
       frame()
@@ -400,9 +492,18 @@ window.SkylineMap=(()=>{
       if (!viewer) return
       const nextCompare=!!(photo && options.compare && (options.stationId??stationId)==='gaoersi' && !options.overview)
       const leaving=comparing && !nextCompare
+      const toggleOnly=nextCompare!==comparing && autoFit && !manualView && groupView() &&
+        (options.stationId??stationId)===stationId && (options.peakId??peakId)===peakId &&
+        (options.eye??eye)===eye && (options.lens??lens)===lens && !(options.aim || options.overview) &&
+        (options.outline??outline)===outline
       if (nextCompare && !comparing && !autoFit) manualView=viewer.camera.getView()
       comparing=nextCompare
       canvas.inert=comparing
+      if (comparing && handoff.active) {
+        handoff.clear()
+        redraw()
+      }
+      if (toggleOnly) return
       const animate=!comparing && !leaving && !overview && !options.overview && options.aim && (!aim || options.peakId!==peakId) &&
         options.stationId===stationId && (options.eye??eye)===eye && options.lens===lens &&
         !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -429,6 +530,11 @@ window.SkylineMap=(()=>{
       // position. The shared SDK input adapter already handles pointer drags.
       adjust(camera=>camera.orbitBy({headingDegrees:degrees,tiltDegrees:pitchDelta}),false)
     }
+    function zoom(factor) {
+      // A range only exists in the overhead view. At the lookout the lens
+      // changes the field of view without moving the eye.
+      if (overview) adjust(camera=>camera.zoomBy(factor),false)
+    }
     function move(i) {
       if (index===i || !viewer) return
       index=i
@@ -437,9 +543,10 @@ window.SkylineMap=(()=>{
     }
     function refresh() {
       if (!viewer) return
+      handoff.clear()
       sizeCanvas()
       measure()
-      if (autoFit) reset()
+      if (autoFit) frame(false,false)
       else {
         applyLens(viewer.camera)
         redraw()
@@ -459,6 +566,7 @@ window.SkylineMap=(()=>{
     }
     function dispose(error) {
       if (life.signal.aborted) return
+      handoff.clear()
       clearTimeout(deadline)
       cancelAnimationFrame(raf)
       cancelAnimationFrame(layoutFrame)
@@ -484,6 +592,7 @@ window.SkylineMap=(()=>{
     },{signal:life.signal})
     document.addEventListener('visibilitychange',()=>{
       if (document.hidden) {
+        handoff.clear()
         clearTimeout(deadline)
         cancelAnimationFrame(raf)
         raf=null
@@ -499,11 +608,12 @@ window.SkylineMap=(()=>{
       signal.addEventListener('abort',()=>dispose(signal.reason),{signal:life.signal,once:true})
       startupDeadline()
       choose()
-      ShowcaseGlobe.create({canvas,credit,signal:life.signal,initialView:framing(),
+      handoff.open({canvas,credit,signal:life.signal,initialView:framing(),
         maxDpr:1.5,verticalFovRadians:2*Math.atan(tanHalf),terrainPixelError:1.25,imageryPixelError:1.25,
         atmosphere:{sunAzimuthDegrees:285,sunZenithDegrees:40},
-        onStart:()=>{autoFit=false;onInteraction?.()},
-        onResize:redraw
+        adjustCamera:action=>adjust(action,false),
+        onStart:()=>{handoff.clear();autoFit=false;onInteraction?.()},
+        onResize:()=>{handoff.clear();redraw()}
       }).then(instance=>{
         if (life.signal.aborted) return
         viewer=instance

@@ -41,6 +41,7 @@ const catalog = read('site.js')
 const terrain = process.env.TERRA_TERRAIN_DEMO === '1'
 const pages = ['', 'docs/', 'docs/self-host/', 'skills/', 'products/', 'products/sdk/', 'products/builder/', 'products/server/', 'downloads/', 'license/', 'services/', 'docs/quickstart/', 'demo/globe/', 'demo/planar/']
 const {cases,groups,collections} = require('../apps/product/showcase_data')
+pages.push('contact/')
 const gallery = read('showcase/index.html')
 for (const [doc,[dir]] of Object.entries(require('../apps/product/manuals').manuals)) {
   pages.push(dir)
@@ -115,10 +116,30 @@ for (const {id,group,title} of cases) {
   assert.equal(detail.includes('class="case-guide"'),live,id)
   assert.ok(detail.includes('href="/docs/api/"'),id)
   if (live) {
+    assert.match(detail,/viewport-fit=cover/,id)
+    assert.ok(detail.includes('/showcase/shared/panels.css'+revision+'"'),id)
+    assert.ok(detail.includes('/showcase/shared/camera.css'+revision+'"'),id)
+    assert.ok(detail.includes('/demo/poster.css'+revision+'"'),id)
+    assert.ok(detail.includes('/demo/poster.js'+revision+'"'),id)
+    assert.equal(detail.split('id="make-poster"').length,2,id)
+    assert.ok(detail.includes('href="/contact/?case='+id+'"'),id)
+    assert.doesNotMatch(detail,/<!-- camera:/,id)
+    assert.equal(detail.split('id="tools" class="camera-tools"').length,2,id)
+    assert.equal(detail.split('class="camera-scale"').length,2,id)
+    assert.equal(detail.split('class="camera-angle"').length,2,id)
+    for (const button of ['north','tilt',id==='gorge'?'orbit':'spin'])
+      assert.equal(detail.split('id="'+button+'"').length,2,id+' '+button)
+    if (['taishan','sichuan-drive','cycling','gpx','ancient-trails'].includes(id)) {
+      for (const ext of ['css','js']) assert.ok(detail.includes('/shared/road-panel.'+ext+revision+'"'),id)
+    }
+    if (['dem-study','transect'].includes(id))
+      assert.ok(detail.includes('/shared/section-panel.js'+revision+'"'),id)
     assert.ok(detail.includes('data-glo90="'+info.globeDatasets.glo90+'"'),id)
     assert.ok(detail.includes('data-sdk-version="'+manifest.sdk_version+'"'),id)
     assert.ok(detail.includes('data-sdk-release="'+manifest.web_release_id+'"'),id)
     const scripts = [...detail.matchAll(/<script src="([^"]+)"/g)].map(m=>new URL(m[1],'https://example.invalid/'+dir).href)
+    assert.equal(scripts[0],'https://example.invalid/showcase/shared/startup.js'+revision,id)
+    assert.equal(scripts[1],'https://example.invalid/showcase/shared/camera.js'+revision,id)
     const loaders = scripts.filter(url=>url.includes('terra_browser_bundle.js') || url.includes('/shared/globe.js'))
     assert.deepEqual(loaders,[
       'https://example.invalid'+info.globe128Runtime.base+'terra_browser_bundle.js'+revision,
@@ -173,8 +194,8 @@ for (const {id,group,title} of cases) {
     assert.deepEqual(fs.readdirSync(file(dir)).sort(),
       live ? ['hebei.json','index.html','places.css','places.js','spatial.js'] : ['index.html'])
     if (live) assert.deepEqual(fs.readdirSync(file('showcase/shared')).sort(),[
-      'globe.js','kdtree.js','panels.css','scenes.js','hebei.css','hebei_model.js','hebei_map.js','hebei.js',
-      'road.css','road-model.js','road-map.js','road.js'].sort())
+      'globe.js','kdtree.js','panels.css','camera.css','camera.js','scenes.js','startup.js','hebei.css','hebei_model.js','hebei_map.js','hebei.js',
+      'road.css','road-model.js','road-map.js','road.js','road-panel.js','road-panel.css','section-panel.js'].sort())
     else assert.ok(!fs.existsSync(file('showcase/shared/kdtree.js')))
   }
   if (id==='taishan') {
@@ -233,6 +254,7 @@ for (const page of pages) {
   for (const [, key] of html.matchAll(/data-i18n(?:-(?:title|aria-label|content))?="([^"]+)"/g))
     assert.ok(catalog.includes("'" + key + "': ["), 'Missing translation: ' + key)
   for (const [, href] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+    if (page==='contact/' && href==='mailto:mebanche@qq.com') continue
     if (href.startsWith('https://github.com/dadream/')) {
       assert.match(href,/^https:\/\/github\.com\/dadream\/terra-(?:sdk-public|builder)(?:\/|$)/)
       continue
@@ -284,6 +306,11 @@ if (production) {
 }
 const preview = process.env.TERRA_BEIJING_REVISION
 const globePage = read('demo/globe/index.html')
+assert.match(globePage,/id="make-poster"/)
+assert.ok(globePage.includes('/demo/poster.js'+revision+'"'))
+assert.ok(globePage.includes('/demo/poster.css'+revision+'"'))
+assert.doesNotMatch(read('demo/planar/index.html'),/make-poster|demo\/poster/)
+for (const part of ['capture','compose','qr']) assert.ok(read('demo/poster/'+part+'.js').includes('export function'))
 assert.equal(info.beijingDataset, preview ? 'bj-glo90-' + preview : undefined)
 assert.equal(globePage.includes('data-beijing='), Boolean(preview))
 if (preview) assert.ok(globePage.includes('data-beijing="' + info.beijingDataset + '"'))
@@ -387,6 +414,8 @@ const index = JSON.parse(read('downloads/index.json'))
 assert.equal(index.schema,'terra.product-downloads.v1')
 assert.deepEqual(index.builder.assets.map(a=>a.kind),['builder','services','tools'])
 assert.equal(index.sdk.tag,info.tag)
+assert.equal(index.sdk.url,'/docs/manual/release-notes/')
+assert.ok(read('products/sdk/index.html').includes('href="'+index.sdk.url+'"'))
 assert.equal(index.builder.prerelease,index.builder.tag.includes('-'))
 for (const asset of [...index.sdk.assets,...index.builder.assets]) {
   assert.ok(asset.bytes>0 && downloads.includes('href="'+asset.url+'"') && downloads.includes(asset.sha256))

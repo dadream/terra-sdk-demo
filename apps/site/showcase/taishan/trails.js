@@ -62,6 +62,34 @@ const MountTai = (() => {
       return {id,data,trail:model.create(data)}
     })
   }
+  // Look up the south slope from Tai'an. In portrait, turn a little farther
+  // west to keep the trailhead inside the right edge of the narrow frame.
+  function redGateView(trail,width,height,offset) {
+    const lon = 117.1103, lat = 36.233
+    const tiltDegrees = 87, headingDegrees = height>width*2.25 ? -18 : width<height ? -17 : -15
+    const angle = headingDegrees*Math.PI/180, tilt = tiltDegrees*Math.PI/180
+    const focal = Math.max(1,height)/(2*Math.tan(Math.PI/12))
+    let rangeMeters = 5200, heightMeters = 520
+    if (width<560 && height>0) {
+      // At a fixed heading and tilt, putting a point on a given screen row
+      // imposes a linear bound on target height: z = intercept - slope * range.
+      // Leave space for the switcher and summit label above, credits below.
+      function edge({coordinate:[x,y],h},row) {
+        const along = (x-lon)*89900*Math.sin(angle)+(y-lat)*111195*Math.cos(angle)
+        const k = (height/2-row)/focal
+        const sin = Math.sin(tilt), cos = Math.cos(tilt), divisor = sin+k*cos
+        return {intercept:h+along*(cos-k*sin)/divisor,slope:k/divisor}
+      }
+      const peak = edge(trail.at(trail.length),Math.min(152,height*.47))
+      const foot = edge(trail.at(0),height-Math.min(68,height*.2))
+      rangeMeters = Math.max(rangeMeters,(peak.intercept-foot.intercept)/(peak.slope-foot.slope))
+      heightMeters = Math.max(heightMeters,peak.intercept-peak.slope*rangeMeters)
+    }
+    const shift = offset*rangeMeters/focal
+    return {schema:'terra.view-state.v2',mode:'globe',headingDegrees,tiltDegrees,rangeMeters,
+      target:{longitudeDegrees:lon-shift*Math.cos(angle)/89900,
+        latitudeDegrees:lat+shift*Math.sin(angle)/111195,heightMeters}}
+  }
   // A return flight can leave a local summit mesh before the foot of the
   // mountain comes into view. Estimate the required span at Tai's latitude.
   function returnRange(view,[lon,lat,h],aspect) {
@@ -102,6 +130,6 @@ const MountTai = (() => {
       return 'wait'
     }
   }
-  return {load,coverageGate,returnRange}
+  return {load,redGateView,coverageGate,returnRange}
 })()
 if (typeof module!=='undefined') module.exports = MountTai

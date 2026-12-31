@@ -8,10 +8,11 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'">
   <title data-en="Mount Tai · Four ascents | Terra">登泰山 · 四条上山路线 | Terra</title>
   <link rel="stylesheet" href="./taishan.css?rev=REVISION">
+  <link rel="stylesheet" href="/showcase/shared/road-panel.css?rev=REVISION">
   <link rel="stylesheet" href="/showcase/shared/panels.css?rev=REVISION">
 </head>
 <body data-glo90="TERRAIN">
-<main>
+<main class="road-view road-stops">
   <section id="scene" aria-label="三维地形 / 3D terrain">
     <canvas id="globe" aria-label="泰山三维地形 / Mount Tai in 3D"></canvas>
     <div id="pins">
@@ -28,26 +29,28 @@
       <a id="panorama" class="glass" href="https://tsgw.taian.gov.cn/picture/0/92634d383ad0477bbb2cf0a7ead9fd07.jpg" target="_blank" rel="noopener" aria-label="在新标签中打开景区官网全景图 / Open official visitor map">
         <svg viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15M15 6v15"/></svg><span data-en="Visitor map ↗">景区全景图 ↗</span>
       </a>
-      <button id="home" class="glass"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg><span data-en="Overview">全程</span></button>
       <button id="play" class="glass" disabled><svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8Z"/></svg><span data-en="Play">播放</span></button>
       <button id="help" class="glass" aria-label="如何实现 / How it works"><svg viewBox="0 0 24 24"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></svg><span data-en="How it works">如何实现</span></button>
     </nav>
+    <div class="route-actions">
+      <button id="switch-route" class="glass" aria-controls="routes" aria-expanded="false">
+        <span id="current-route"></span><span data-en="Change">换线</span>
+      </button>
+      <button id="toggle" class="glass" aria-controls="panel" aria-expanded="false" data-en="Stops &amp; sights">站点与景点</button>
+    </div>
     <div id="rail">
       <div id="routes" class="glass" role="group" aria-label="选择路线 / Choose a trail"></div>
       <button id="directory" class="glass" aria-haspopup="dialog" aria-controls="atlas" hidden>
         <svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
         <span data-en="Sights">景点</span><b id="count"></b>
       </button>
-      <div id="tools" class="glass" hidden>
-        <button id="north" aria-label="正北 / North up"><svg viewBox="0 0 28 28"><path fill="currentColor" stroke="none" d="M14 2 7 15l7-3 7 3Z"/><path fill="var(--muted)" stroke="none" d="M14 26 7 15l7-3 7 3Z"/></svg></button>
-        <button id="tilt">3D</button>
-        <button id="in" aria-label="放大 / Zoom in">+</button>
-        <button id="out" aria-label="缩小 / Zoom out">−</button>
-      </div>
     </div>
-    <button id="toggle" class="glass" aria-controls="panel" aria-expanded="false" data-en="Stops">沿途站点</button>
+    <!-- camera:trail -->
     <aside id="panel">
-      <button id="close" aria-label="收起 / Collapse">×</button>
+      <div class="panel-head">
+        <span data-en="Stops">沿途站点</span>
+        <button id="close" aria-label="收起 / Collapse">×</button>
+      </div>
       <div class="route-heading">
         <svg id="summit" viewBox="0 0 180 84" aria-hidden="true">
           <g id="summit-art">
@@ -109,7 +112,9 @@
     </footer>
   </section>
   <section id="profile" aria-label="高程剖面 / Elevation profile">
+    <progress id="road-progress" aria-label="当前里程 / Distance along route" max="1" value="0"></progress>
     <div class="bar">
+      <button id="toggle-profile" aria-controls="chart" aria-expanded="false">剖面</button>
       <h2>
         <svg class="ridge" viewBox="0 0 48 30" aria-hidden="true">
           <circle cx="32" cy="10" r="7" fill="#ffb66b"/>
@@ -120,7 +125,7 @@
         <span data-en="Elevation">沿线高程</span><small>GPX · m</small>
       </h2>
       <output id="readout"></output>
-      <button id="bends" disabled data-en="Eighteen Bends">看十八盘</button>
+      <button id="bends" class="profile-only" disabled data-en="Eighteen Bends">看十八盘</button>
       <button id="source" aria-label="路线与数据说明 / Trail data"><span data-en="Trail data">路线与数据说明</span><i aria-hidden="true">i</i></button>
     </div>
     <div id="scenic" role="group" aria-label="沿线景点 / Trail sights" hidden>
@@ -148,8 +153,10 @@
   </section>
 </main>
 <dialog id="atlas" class="glass" aria-labelledby="atlas-title">
-  <form method="dialog"><button aria-label="关闭 / Close">×</button></form>
-  <h2 id="atlas-title" data-en="Sights on Mount Tai">泰山景点</h2>
+  <div class="atlas-head">
+    <h2 id="atlas-title" data-en="Sights on Mount Tai">泰山景点</h2>
+    <form method="dialog"><button aria-label="关闭 / Close">×</button></form>
+  </div>
   <div class="filters">
     <input type="search" id="find" aria-label="搜索景点 / Find a sight" autofocus>
     <select id="zone" aria-label="浏览分区 / Browse area"><option value="" data-en="All areas">全部区域</option></select>
@@ -200,6 +207,7 @@
 <script src="/demo/globe.js?rev=REVISION"></script>
 <script src="/demo/viewer_status.js?rev=REVISION"></script>
 <script src="../shared/globe.js?rev=REVISION"></script>
+<script src="../shared/road-panel.js?rev=REVISION"></script>
 <script src="./route.js?rev=REVISION"></script>
 <script src="./trails.js?rev=REVISION"></script>
 <script src="./landmarks.js?rev=REVISION"></script>

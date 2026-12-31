@@ -51,16 +51,17 @@ window.PassesMap = (() => {
     return {track,cursor,highlight:svg('path',{})}
   }
 
-  function create({canvas,overlay,credit,signal,data,onPlace,onError,onImageryFailure,onView,onInteraction,
+  function create({canvas,overlay,credit,signal,data,onPlace,onError,onImageryFailure,onInteraction,
     label=p=>p.label,insets=()=>({left:0,right:0,top:0,bottom:0})}) {
     const life = new AbortController()
     const {points,samples} = data
     const anchors = points.filter(p=>p.sample!=null)
     const [mountain,town,sea] = anchors.map(p=>samples[p.sample])
     const {track,cursor,highlight} = artwork(overlay)
-    const {promise,resolve,reject} = Promise.withResolvers()
+    let resolve,reject
+    const promise = new Promise((accept,fail)=>{resolve=accept;reject=fail})
     let viewer,stroke,flight,raf,deadline,ready=false
-    let heading,tiltAngle,layout,pose,autoFit=true
+    let layout,pose,autoFit=true
     let pins=[],labels=[],dirty=true,index=null,inspecting=false
     let tick=0,retryTimer
     const heights = new Map()
@@ -233,17 +234,10 @@ window.PassesMap = (() => {
           cursor.setAttribute('cx',dot.x)
           cursor.setAttribute('cy',dot.y)
         }
-        if (heading!==view.headingDegrees || tiltAngle!==view.tiltDegrees) {
-          heading=view.headingDegrees
-          tiltAngle=view.tiltDegrees
-          onView?.({headingDegrees:heading,tiltDegrees:tiltAngle})
-        }
         if (!ready) {
           ready=true
           clearTimeout(deadline)
-          resolve({frame,focus,move,overview,refresh,retry,
-            tilt:()=>adjust(camera=>camera.getView().tiltDegrees>1?camera.topDown():camera.setTilt(40)),
-            zoom:factor=>adjust(camera=>camera.zoomBy(factor)),north:()=>adjust(camera=>camera.northUp())})
+          resolve({frame,focus,move,overview,refresh,retry,reset})
         }
       } catch (error) { dispose(error) }
     }
@@ -297,12 +291,14 @@ window.PassesMap = (() => {
       if (!viewer) return
       index=null
       choose('all')
+      reset()
+    }
+    function reset() {
       adjust(camera=>camera.setView(framing()),true)
     }
     function refresh() {
       if (!viewer) return
-      if (autoFit && layout!==size(insets()))
-        adjust(camera=>camera.setView(framing()),true)
+      if (autoFit && layout!==size(insets())) reset()
       redraw()
     }
     function retry() {
@@ -348,7 +344,7 @@ window.PassesMap = (() => {
       signal.addEventListener('abort',()=>dispose(signal.reason),{signal:life.signal,once:true})
       startupDeadline()
       choose('all')
-      ShowcaseGlobe.create({canvas,credit,signal:life.signal,initialView:framing(),
+      ShowcaseGlobe.create({canvas,credit,adjustCamera:adjust,signal:life.signal,initialView:framing(),
         maxDpr:1.5,terrainPixelError:1.5,imageryPixelError:2,
         onStart:()=>{ autoFit=false; stop(); redraw(); onInteraction?.() },
         onResize:()=>{ measure(); refresh() }

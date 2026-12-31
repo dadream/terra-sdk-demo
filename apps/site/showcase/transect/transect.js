@@ -18,7 +18,7 @@
     rangeMeters:Math.max(13500,26100*canvas.clientHeight/canvas.clientWidth)
   })
   let viewer, ready, pending, batch, cursor, drag, editing, pressed, resume
-  let endpoints = example, line
+  let endpoints = example, line, previous
   const plot = createTransectPlot({chart:$('chart'),distance,signal,
     describe:point=>[distance(point.s),point.h==null ? tr('缺测','Gap') : meters(point.h),
       tr('数据间距 ','Data spacing ')+meters(point.spacing)].join(' · '),
@@ -80,7 +80,7 @@
     plot(profile,Transect.summarize(points))
     const progress = n=>{
       $('progress').textContent = tr('正在采样 ','Sampling ')+n+' / '+count
-      if (n && n<count && n%12===0) plot(profile,Transect.summarize(points))
+      if (n<count && (n===1 || n===4 || n>0 && n%12===0)) plot(profile,Transect.summarize(points))
     }
     progress(0)
     await Transect.sample(viewer,profile,current.controller.signal,progress)
@@ -108,6 +108,7 @@
       hint(tr('请另选一点，端点至少相距 1 米','Choose another point at least 1 m away'))
       return
     }
+    if (points!==endpoints) previous=endpoints
     endpoints = points
     editing = drag = null
     resume = false
@@ -174,8 +175,6 @@
     position($('cursor'),!editing && !drag && cursor?.h!=null ? cursor.coordinate : null)
     const view = viewer.camera.getView()
     if (!editing && !drag?.moved) outline()
-    $('north').firstElementChild.style.transform = 'rotate('+(-view.headingDegrees)+'deg)'
-    $('tilt').textContent = view.tiltDegrees>1?'2D':'3D'
     const scale = TerraViewerStatus.scale(view,6371000,c=>viewer.project(c))
     $('scale').hidden = !scale
     if (scale) {
@@ -189,9 +188,11 @@
     $('draw').querySelector('span').textContent = editing ? tr('取消','Cancel') : tr('重选两点','New line')
     canvas.classList.toggle('choosing',!!editing)
     for (const pin of pins) pin.disabled = !!editing
-    if (editing) hint(editing.index===0 ? tr('点击地面选起点 A','Click terrain to set A') :
-      tr('点击地面选终点 B','Click terrain to set B'))
-    else hint(tr('拖动 A 或 B 调整断面','Drag A or B to edit the line'))
+    $('move-a').hidden=$('move-b').hidden=!!editing
+    $('undo').hidden=editing ? editing.points.length!==1 : !previous
+    if (editing) hint(editing.index===0 ? tr('点地面选起点 A','Tap to set A') :
+      tr('点地面选终点 B','Tap to set B'))
+    else hint(tr('也可拖动端点','Or drag an endpoint'))
     $('retry').disabled = !!editing
     schedule()
   }
@@ -213,6 +214,11 @@
     editing = {index,points}
     controls()
   }
+  function moveEndpoint(i) {
+    const points=endpoints.slice()
+    points[i]=null
+    edit(i,points)
+  }
   function pick(e) {
     const rect = canvas.getBoundingClientRect()
     const x = e.clientX-rect.left, y = e.clientY-rect.top
@@ -223,6 +229,17 @@
     hint(tr('请点选已加载的地面','Choose a point on loaded terrain'))
   }
   function setupInput() {
+    $('move-a').addEventListener('click',()=>moveEndpoint(0),{signal})
+    $('move-b').addEventListener('click',()=>moveEndpoint(1),{signal})
+    $('undo').addEventListener('click',()=>{
+      if (editing) return edit(0,[])
+      const last=previous
+      if (last) {
+        start(last)
+        previous=null
+        controls()
+      }
+    },{signal})
     $('draw').addEventListener('click',()=>editing ? cancel() : edit(0,[]),{signal})
     $('retry').addEventListener('click',()=>start(endpoints),{signal})
     $('home').addEventListener('click',()=>{
@@ -230,12 +247,11 @@
       viewer.camera.setView(home())
       start(example)
     },{signal})
-    $('in').addEventListener('click',()=>viewer.camera.zoomBy(.62),{signal})
-    $('out').addEventListener('click',()=>viewer.camera.zoomBy(1.6),{signal})
-    $('north').addEventListener('click',()=>viewer.camera.northUp(),{signal})
-    $('tilt').addEventListener('click',()=>{
-      if (viewer.camera.getView().tiltDegrees>1) viewer.camera.topDown()
-      else viewer.camera.setTilt(45)
+    $('reset').addEventListener('click',()=>{
+      viewer.interaction.cancel()
+      const view=endpoints===example || editing ? home() :
+        viewer.getRouteView({paddingPixels:Math.min(68,Math.floor(canvas.clientHeight*.16))})
+      viewer.camera.setView(view)
     },{signal})
     window.addEventListener('keydown',e=>{
       if (e.key==='Escape' && !$('info').open && (editing || drag)) cancel()
@@ -261,12 +277,7 @@
       start(next)
     },{signal})
     pins.forEach((pin,i)=>{
-      function move() {
-        const points = endpoints.slice()
-        points[i] = null
-        edit(i,points)
-      }
-      pin.addEventListener('click',e=>{if (!e.detail && !editing) move()},{signal})
+      pin.addEventListener('click',e=>{if (!e.detail && !editing) moveEndpoint(i)},{signal})
       pin.addEventListener('pointerdown',e=>{
         if (editing || drag || !e.isPrimary || e.button!==0) return
         viewer.interaction.cancel()
@@ -291,7 +302,7 @@
         if (drag?.begin.pointerId!==e.pointerId) return
         const {moved} = drag
         drag = null
-        if (!moved) return move()
+        if (!moved) return moveEndpoint(i)
         const p = pick(e)
         const next = endpoints.slice()
         next[i] = p
@@ -307,7 +318,9 @@
   }
 
   try {
-    viewer = await ShowcaseGlobe.create({canvas,initialView:home(),signal,credit:$('credit'),onResize:schedule})
+    viewer = await ShowcaseGlobe.create({
+      adjustCamera:action=>{viewer.interaction.cancel();action(viewer.camera);schedule()},
+      canvas,initialView:home(),signal,credit:$('credit'),onResize:schedule})
     if (signal.aborted) return
     for (const name of events) viewer.on(name,schedule)
     setupInput()

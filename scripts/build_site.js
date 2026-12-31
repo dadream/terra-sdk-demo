@@ -113,7 +113,9 @@ if (terrainDemo) {
   }
 }
 for (const file of ['site.js', 'styles.css', 'product.css', 'product.js', 'manual.js', 'datasets.js', 'demo/app.js', 'demo/globe.js', 'demo/viewer_status.js', 'demo/styles.css', 'demo/imagery_stream.js',
-  'demo/navigation_scenarios.js', 'demo/lightweight_scenarios.js', 'demo/oblique-reverse.json']) {
+  'demo/navigation_scenarios.js', 'demo/lightweight_scenarios.js', 'demo/oblique-reverse.json',
+  'demo/poster.css', 'demo/poster.js', 'demo/poster/compose.js', 'demo/poster/capture.js', 'demo/poster/qr.js',
+  'contact/contact.css', 'contact/contact.js']) {
   let bytes = read('apps/site/' + file)
   if (file === 'product.css') bytes = Buffer.concat([bytes,read('apps/site/manual.css')])
   if (production && file === 'site.js') {
@@ -164,7 +166,10 @@ function copyShowcase(file) {
   write('showcase/'+file,bytes)
   revision.update(bytes)
 }
-if (showcases.size) for (const file of showcase.shared) copyShowcase('shared/'+file)
+if (showcases.size) {
+  revision.update(read('apps/product/camera_controls.js'))
+  for (const file of showcase.shared) copyShowcase('shared/'+file)
+}
 for (const id of showcases) {
   for (const file of showcase.assets[id]) copyShowcase(id+'/'+file)
   const dir = 'showcase/'+id+'/'
@@ -205,6 +210,11 @@ for (const page of ['docs/quickstart/', 'license/', 'demo/globe/', 'demo/planar/
     const main = html.match(/<main[\s\S]*?<\/main>/)[0]
     html = layout(context,page,page === 'license/' ? ['许可和数据来源','License and data'] :
       ['快速接入','Quick start'],main)
+  }
+  if (page === 'demo/globe/') {
+    html = html.replace('</head>', '  <link rel="stylesheet" href="/demo/poster.css?rev='+suffix+'">\n</head>')
+      .replace('<button id="reset-view"', require('../apps/product/camera_controls').posterButton(true)+'\n      <button id="reset-view"')
+      .replace('<script src="/demo/app.js', '<script src="/demo/poster.js?rev='+suffix+'"></script>\n  <script src="/demo/app.js')
   }
   if (info.beijingDataset && page === 'demo/globe/') {
     html = html.replace('<body ', '<body data-beijing="' + info.beijingDataset + '" ')

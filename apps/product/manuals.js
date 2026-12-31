@@ -96,9 +96,12 @@ function page(name,markdown,{info,suffix}) {
         <h2>${t('本页目录','On this page')}</h2>
         <div class="manual-search" hidden>
           <label>${t('查找本页内容','Search this page')}<input type="search" placeholder="API · flyTo" autocomplete="off"></label>
+          <button id="manual-toggle" type="button" aria-expanded="false" aria-controls="manual-sections">
+            <span>${t('目录','Contents')}</span><span>${t('收起','Close')}</span>
+          </button>
           <div role="status"></div>
         </div>
-        <div class="manual-toc">${toc.map(h=>link('#'+h.id,h.label,null,'level-'+h.level)).join('')}</div>
+        <div id="manual-sections" class="manual-toc">${toc.map(h=>link('#'+h.id,h.label,null,'level-'+h.level)).join('')}</div>
       </aside>
       <article lang="zh-CN">
         <small>${t(zh,en+' · Chinese edition')}</small>

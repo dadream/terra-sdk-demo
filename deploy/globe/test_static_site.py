@@ -40,6 +40,8 @@ class StaticSite(TestCase):
         (self.slot/'manual.js').write_text('new-page')
         (self.slot/'showcase').mkdir()
         (self.slot/'showcase'/'index.html').write_text('gallery')
+        (self.slot/'contact').mkdir()
+        (self.slot/'contact'/'index.html').write_text('contact')
         self.old = static_site.inventory(self.mount)
         self.new = static_site.inventory(self.slot)
 

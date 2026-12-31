@@ -1,0 +1,82 @@
+/* A fixed-size summary row and an optional elevation plot. Scope every
+   selector to the route pages so that map tools retain their own styles. */
+main.road-view {
+  --bar-height:56px;
+  display:grid;grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr) var(--bar-height)
+}
+main.road-view.profile-open {grid-template-rows:minmax(0,1fr) var(--profile-height,clamp(200px,27vh,328px))}
+.road-view #profile {min-width:0;min-height:0;position:relative}
+.road-view:not(.profile-open) #profile {margin:0;padding:0 var(--pad);border-radius:0;border-width:1px 0 0}
+.road-view:not(.profile-open) #profile>:not(.bar,#road-progress),
+.road-view:not(.profile-open) #profile .profile-only {display:none}
+.road-view:not(.profile-open) .bar {flex:1;min-height:0;flex-wrap:nowrap;padding:0}
+.road-view #toggle-profile {
+  display:inline-flex;align-items:center;justify-content:center;flex:none;gap:7px;height:44px;
+  padding:0 12px;border:var(--rule);border-radius:9px;background:var(--raised);color:var(--mint);
+  font:600 14px system-ui;white-space:nowrap
+}
+.road-view #toggle-profile::after {
+  content:"";width:7px;height:7px;transform:translateY(2px) rotate(45deg);border-left:2px solid;border-top:2px solid
+}
+.road-view #toggle-profile[aria-expanded=true]::after {transform:translateY(-2px) rotate(225deg)}
+.road-view #toggle-profile:is(:hover,:active,:focus-visible) {color:var(--gold);background:var(--hover)}
+.road-view #road-progress {
+  position:absolute;left:0;top:-2px;width:100%;height:3px;border:0;background:var(--hover);appearance:none;
+  color:var(--gold);accent-color:var(--gold);pointer-events:none
+}
+.road-view #road-progress::-webkit-progress-bar {background:var(--hover)}
+.road-view #road-progress::-webkit-progress-value {background:var(--gold)}
+.road-view #road-progress::-moz-progress-bar {background:var(--gold)}
+.road-view.profile-open #road-progress {display:none}
+.road-stops :is(#play,#close,#prev,#next,#source,#guide) {min-height:44px;min-width:44px}
+.road-stops :is(button,a) {touch-action:manipulation}
+.road-stops header {pointer-events:none}
+.road-stops header a {pointer-events:auto}
+.road-stops #close {font-size:23px}
+/* A fully opaque scrolling layer can produce a reflected occlusion rectangle
+   over a WebGL canvas on accelerated Chromium. Retain a translucent surface. */
+.road-stops #panel {background-color:#142f2cf7}
+.road-stops .panel-head {
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  position:sticky;top:0;z-index:1;background:var(--surface);border-bottom:var(--hair)
+}
+.road-stops .panel-head #close {position:static;display:grid;place-items:center;flex:none;border:0;border-radius:9px}
+.road-stops .panel-head #close:is(:active,:focus-visible,:hover) {background:var(--hover);color:var(--gold)}
+@media(max-width:800px),(max-height:600px) {
+  main.road-view {--pad:10px;--profile-height:38%}
+  .road-view #profile {margin:0;border-radius:0;border-width:1px 0 0;padding:0 var(--pad) 6px}
+  .road-view .bar {gap:6px;min-height:54px;padding:4px 0}
+  .road-view #toggle-profile {padding:0 9px;gap:6px;font-size:13px}
+  .road-stops #readout {flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;padding:0}
+  .road-stops header {top:8px}
+  .road-stops header a[href^="/showcase/"] {display:flex;justify-content:center;gap:0}
+  .road-stops header a[href^="/showcase/"] span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .road-stops header a[href^="/showcase/"] svg {display:block;width:22px;height:22px}
+}
+@media(max-height:520px) and (min-width:600px) {
+  main.road-view.profile-open {
+    grid-template-rows:minmax(0,1fr);grid-template-columns:clamp(266px,39%,400px) minmax(0,1fr)
+  }
+  .road-view.profile-open #profile {grid-row:1;grid-column:1;border-width:0 1px 0 0}
+  .road-view.profile-open #scene {grid-row:1;grid-column:2}
+  .road-view #toggle-profile[aria-expanded=true]::after {transform:rotate(-45deg)}
+}
+@media(max-height:520px) and (max-width:599px) {
+  main.road-view {--bar-height:50px;--profile-height:46%}
+  .road-view .bar {padding-block:2px;min-height:48px}
+}
+@media(max-height:520px) and (min-width:560px) and (max-width:599px) {
+  main.road-stops.profile-open {
+    grid-template-rows:minmax(0,1fr);grid-template-columns:254px minmax(0,1fr)
+  }
+  .road-stops.profile-open #profile {grid-row:1;grid-column:1;border-width:0 1px 0 0}
+  .road-stops.profile-open #scene {grid-row:1;grid-column:2}
+}
+/* One focused task when even a side-by-side split would clip the chart.
+   Keep the underlying canvas sized so closing it resumes the same view. */
+@media(max-height:440px) and (max-width:559px) {
+  main.road-stops.profile-open {grid-template-rows:minmax(0,1fr)}
+  main.road-stops.profile-open #profile {position:absolute;inset:0;z-index:10;overflow:auto}
+  .road-stops.profile-open .bar {position:sticky;top:0;z-index:2;background:var(--surface)}
+}

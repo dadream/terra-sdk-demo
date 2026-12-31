@@ -22,7 +22,7 @@ main {display:grid;grid-template-rows:minmax(0,1fr) clamp(170px,24dvh,264px);hei
 header,header a,.actions,header button,nav,#sides,#ranges,.subhead,footer,#credit,.bar {display:flex;align-items:center;gap:8px}
 header {position:absolute;inset:16px var(--pad) auto;z-index:3;justify-content:space-between;align-items:flex-start;pointer-events:none}
 header a,nav,.actions {pointer-events:auto}
-header svg,#reset svg {width:18px;height:18px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
+header svg {width:18px;height:18px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .brand {text-shadow:0 2px 9px #02120de8}
 header a {width:max-content;font-size:13px}
 a:hover {color:var(--gold)}
@@ -32,7 +32,7 @@ h1 b {font-size:11px;line-height:1.08;background:#b63c22;color:#ffe7bb;padding:4
 .brand small {font-size:12px;letter-spacing:.22em;color:#f1ebce}
 :lang(en) h1 {letter-spacing:0;font-size:27px}
 :lang(en) .brand small {font-size:10px;letter-spacing:.12em}
-nav,.actions button,#sides,#tools,#status,#quality,#panel,dialog {
+nav,.actions button,#sides,#status,#quality,#panel,dialog {
   background:var(--surface);border:var(--rule);box-shadow:var(--shadow);border-radius:12px}
 nav,#sides {position:absolute;left:50%;transform:translateX(-50%);gap:3px;padding:4px}
 nav button {height:42px;justify-content:center;padding:0 clamp(12px,1.3vw,24px);font-weight:650}
@@ -83,13 +83,7 @@ h3 {font-size:16px}
 .map-pin::after {width:7px;height:7px;border-radius:50%;border:2px solid var(--base);top:calc(100% + 6px)}
 .map-pin:is([aria-pressed=true],:hover)::before {background:var(--gold)}
 .map-pin:is([aria-pressed=true],:hover)::after {background:var(--gold);box-shadow:0 0 0 4px #f6cb845c}
-#tools,#status,#quality,footer {position:absolute;z-index:2}
-#tools {right:var(--pad);top:52%;transform:translateY(-50%);display:grid;width:42px;overflow:hidden}
-#tools button {height:42px;font:23px/1 system-ui;border-radius:0;outline-offset:-2px}
-#tools button+button {border-top:var(--rule)}
-#tools #tilt {font-size:14px;font-weight:650}
-#north svg {width:30px;height:30px;display:block;margin:auto}
-#reset svg {width:20px;height:20px;vertical-align:middle}
+#status,#quality,footer {position:absolute;z-index:2}
 #status {top:47%;left:57%;transform:translate(-50%,-50%);width:max-content;max-width:80%;padding:10px 16px;z-index:2}
 #quality {bottom:40px;right:var(--pad);font-size:12px;padding:8px 12px}
 #quality button,#status button {color:var(--gold);margin-left:12px}
@@ -139,7 +133,7 @@ dialog .meta {color:var(--muted);font-size:12px}
 dialog a {color:var(--mint)}
 .links {display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px}
 button:not(#markers button):hover,#close:hover {background:var(--hover);color:var(--ink);box-shadow:inset 0 0 0 1px #f8d29955}
-:is(nav,.actions,#tools,#sides,#anchors,#directory,#ranges) button:is([aria-pressed=true],[aria-expanded=true],:active),
+:is(nav,.actions,#sides,#anchors,#directory,#ranges) button:is([aria-pressed=true],[aria-expanded=true],:active),
 #overlay .map-pin:is([aria-pressed=true],:hover),body:has(dialog[open]) #source,#close:active,#locate:active,dialog button:active {
   background:var(--active);color:var(--on-gold);box-shadow:inset 0 0 0 1px #ffe4a977}
 @media (max-height:880px) {
@@ -199,9 +193,6 @@ button:not(#markers button):hover,#close:hover {background:var(--hover);color:va
   #sides:not([hidden]) + #panel {max-height:calc(100% - 208px)}
   #story img {height:94px}
   #anchors button {height:34px}
-  #tools {right:8px;width:36px;top:auto;bottom:47px;transform:none}
-  #tools button {height:36px}
-  #north svg {width:25px;height:25px}
   #status {left:50%}
   #quality {right:51px;bottom:48px}
   footer {font-size:10px;gap:2px 8px}
@@ -242,5 +233,157 @@ button:not(#markers button):hover,#close:hover {background:var(--hover);color:va
   #sides {top:63px}
   #panel,#sides:not([hidden]) + #panel {max-height:calc(100% - 110px)}
   #story img {display:none}
-  #tools button {height:31px}
+}
+
+/* Mountain passes only. DEM comparison and the peak lookout also use the
+   base palette, chart and map controls from this file. */
+.pass-page .tabs {display:contents}
+.pass-page :is(#toggle-profile,#toggle-detail,#close-profile,#panel-title) {display:none}
+.pass-page :is(nav,.actions,#sides,#ranges,#anchors,#directory) button {
+  min-width:44px;min-height:44px;justify-content:center
+}
+.pass-page #anchors button {justify-content:flex-start}
+.pass-page #close,.pass-page #close-profile {width:44px;height:44px;flex:none;font:23px/1 system-ui;color:var(--mint)}
+.pass-page #close:hover,.pass-page #close-profile:hover {color:var(--gold)}
+.pass-page #close {right:6px;top:6px}
+.pass-page #sides button {padding-block:0}
+.pass-page #profile {min-width:0}
+.pass-page .sample {display:flex;align-items:center;color:var(--mint);margin-left:auto}
+.pass-page .sample button {width:44px;height:44px;font:24px/1 system-ui;color:var(--mint)}
+.pass-page .sample button:disabled {cursor:default;opacity:.4}
+.pass-page #readout {border:0;padding:0;min-width:118px;text-align:center}
+.pass-page #markers button {width:44px;height:44px}
+.pass-page #markers span {bottom:32px}
+.pass-page #markers .first span {left:18px}
+.pass-page #markers .last span {right:18px}
+.pass-page #ranges {margin-left:auto}
+.pass-page #ranges button {padding-block:0}
+.pass-page #quality {right:80px;bottom:35px}
+@media(min-width:901px) {
+  .pass-page header {top:8px}
+  .pass-page h1 {margin:0}
+  .pass-page #panel {top:132px;max-height:calc(100% - 168px)}
+  .pass-page #places h2 {min-height:38px}
+  .pass-page #sides {top:70px}
+  .pass-page #profile .bar {min-height:58px}
+  .pass-page #hint {margin-inline:auto}
+}
+@media(min-width:901px) and (max-width:1400px) {
+  .pass-page #hint,.pass-page #china span,.pass-page #source span {display:none}
+  .pass-page .actions button {padding-inline:8px}
+}
+@media(min-width:901px) and (max-width:1160px) {
+  .pass-page nav button {padding-inline:10px}
+  .pass-page :is(nav,.actions button:not(#source,#china)) svg,.pass-page #distance {display:none}
+}
+@media(min-width:901px) and (max-height:720px) {
+  .pass-page #story img,.pass-page .brand small {display:none}
+  .pass-page #eyebrow {min-height:32px}
+  .pass-page #panel {top:104px;max-height:calc(100% - 140px)}
+}
+
+/* A single dock switches between the guide, index, profile and current place.
+   Its sheets are overlays so a selection or a manual zoom survives opening
+   and closing them. The chart keeps its own horizontal and vertical scales. */
+@media(max-width:900px),(max-height:600px) {
+  .pass-page {
+    --dock-width:min(428px,calc(100% - 72px));
+    --sheet-height:clamp(174px,32dvh,320px);
+    position:relative;grid-template-rows:minmax(0,1fr)
+  }
+  .pass-page header {inset:6px 8px 28px;gap:4px}
+  .pass-page .brand {display:flex;align-items:center}
+  .pass-page .brand a {justify-content:center}
+  .pass-page .brand a svg {width:21px;height:21px}
+  .pass-page .brand a span,.pass-page .brand small,.pass-page h1 b {display:none}
+  .pass-page h1 {font-size:19px;margin:0}
+  .pass-page .actions {gap:4px;margin:0}
+  .pass-page .actions button {padding-inline:6px;font-size:13px;box-shadow:none}
+  .pass-page #china svg,.pass-page #source svg {display:block}
+  .pass-page .actions .tabs svg,.pass-page nav svg {display:none}
+  .pass-page nav {top:50px;left:0;right:0;transform:none;padding:3px;gap:1px}
+  .pass-page nav button {flex:1;width:auto;gap:4px;font-size:13px;padding:0 2px}
+  .pass-page #sides {left:calc(50% - 22px);top:114px;gap:2px;padding:2px}
+  .pass-page #sides button {padding-inline:11px}
+  .pass-page #quality {right:64px;bottom:88px}
+  .pass-page #status {left:50%;max-width:calc(100% - 24px)}
+  .pass-page .tabs {
+    position:absolute;left:0;bottom:0;display:flex;gap:3px;padding:3px;
+    width:100%;max-width:420px;background:var(--surface);border:var(--rule);border-radius:12px;box-shadow:var(--shadow)
+  }
+  .pass-page .tabs button {flex:1;padding:0 6px;min-width:44px;border:0;background:var(--raised);font-size:14px}
+  .pass-page #scene .tabs button[aria-expanded=true] {background:var(--gold);color:var(--on-gold)}
+  .pass-page #toggle-profile,.pass-page #toggle-detail {display:flex;flex:2;gap:5px}
+  .pass-page #toggle-profile:has(+ #toggle-detail:not([hidden])) {flex:1}
+  .pass-page #toggle-detail {color:var(--gold)}
+  .pass-page #toggle-detail[aria-expanded=true] {color:var(--on-gold)}
+  .pass-page #toggle-detail span {min-width:0;white-space:normal;line-height:1.15}
+  .pass-page #summary {font-size:12px;color:var(--mint)}
+  .pass-page #toggle-profile[aria-expanded=true] #summary {color:inherit}
+  .pass-page footer {bottom:4px;left:8px;right:8px;font-size:10px;gap:2px 8px}
+  .pass-page #legend {font-size:10px}
+  .pass-page #legend::before {width:10px}
+  .pass-page #panel,.pass-page #sides:not([hidden])+#panel,.pass-page #profile {
+    position:absolute;inset:auto auto 86px 8px;width:var(--dock-width);max-height:none;
+    height:var(--sheet-height);margin:0;z-index:3;border:var(--rule);border-radius:13px;
+    background:var(--surface);box-shadow:var(--shadow);overflow:hidden
+  }
+  .pass-page .sheet-head {display:flex;align-items:center;justify-content:space-between;flex:none;
+    border-bottom:var(--hair);padding-left:14px;font-size:15px;color:var(--gold)}
+  .pass-page #panel-title {display:block}
+  .pass-page #close {position:static;border:0;border-radius:8px;background:transparent}
+  .pass-page #story img,.pass-page #eyebrow,.pass-page #places h2 {display:none}
+  .pass-page #chapter {font-size:18px;margin-top:0}
+  .pass-page #panel p {font-size:14px;line-height:1.6}
+  .pass-page .copy,.pass-page #places,.pass-page #detail {padding:10px 12px}
+  .pass-page #detail {border:0;flex:auto;overflow:auto;overscroll-behavior:contain}
+  .pass-page #place-name {font-size:16px}
+  .pass-page #locate {display:block;min-height:44px;padding:0}
+  .pass-page #profile {padding:0 8px 8px}
+  .pass-page #profile .bar {display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:0;min-height:0;flex:none;padding:2px 0}
+  .pass-page #profile .bar :is(h2,svg,#hint,#distance) {display:none}
+  .pass-page #close-profile {display:block;grid-row:1;grid-column:2}
+  .pass-page .sample {justify-content:space-between;margin-left:0;min-width:0}
+  .pass-page .sample button {flex:none}
+  .pass-page #readout {font-size:12px;min-width:0;white-space:normal;line-height:1.3;text-wrap:balance}
+  .pass-page #ranges {grid-column:1/-1;width:100%;padding:0;background:none;border:0;gap:3px}
+  .pass-page #ranges button {flex:1;background:var(--raised);font-size:13px;padding:0 4px}
+  .pass-page #ranges button[aria-pressed=true] {background:var(--gold);color:var(--on-gold)}
+  .pass-page #plot text,.pass-page #markers span {font-size:10px}
+  :lang(en) .pass-page #markers span {font-size:0}
+  :lang(en) .pass-page #markers span::after {content:attr(data-short);font-size:10px}
+}
+@media(max-width:420px) {
+  .pass-page .tabs button {font-size:13px}
+  .pass-page #summary {font-size:11px}
+  .pass-page #legend {display:none}
+  :lang(en) .pass-page nav button {font-size:12px;padding-inline:0}
+  :lang(en) .pass-page nav button[data-scene=sea] {flex:1.15}
+  :lang(en) .pass-page #toggle-detail span {font-size:12px}
+}
+@media(min-width:560px) and (max-height:600px) {
+  .pass-page {--dock-width:clamp(258px,36%,360px);--sheet-height:calc(100% - 150px)}
+  .pass-page h1 {font-size:16px}
+  .pass-page nav {left:50%;right:auto;transform:translateX(-50%);top:0}
+  .pass-page nav button {flex:none;padding-inline:9px}
+  .pass-page #sides {left:62%;top:62px}
+  .pass-page #china span,.pass-page #source span {display:none}
+  .pass-page .tabs {width:var(--dock-width);max-width:none}
+  .pass-page .tabs button {font-size:13px;padding-inline:3px}
+  .pass-page #summary {display:none}
+  .pass-page #toggle-profile {flex:1}
+  .pass-page #toggle-detail {flex:2}
+  :lang(en) .pass-page #toggle-detail span {font-size:11px}
+  .pass-page #legend {margin-left:auto;margin-right:0}
+}
+@media(min-width:560px) and (max-width:720px) and (max-height:600px) {
+  :lang(en) .pass-page h1 {font-size:14px}
+  .pass-page nav {left:54%}
+  .pass-page nav button {padding-inline:5px;font-size:12px}
+  .pass-page #sides {left:72%}
+}
+@media(max-height:360px) {
+  .pass-page #profile {overflow:auto;overscroll-behavior:contain}
+  .pass-page #profile .bar {position:sticky;top:0;z-index:2;background:var(--surface)}
+  .pass-page #chart {min-height:68px}
 }

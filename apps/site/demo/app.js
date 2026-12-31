@@ -8,6 +8,7 @@
   const isGlobe = mode === 'globe'
   const parameters = new URLSearchParams(window.location.search)
   const embedded = parameters.get('embed') === '1'
+  const compact = window.matchMedia('(max-width: 1000px), (max-height: 620px)')
   const production = document.body.dataset.deployment === 'production'
   const offline = isGlobe && (parameters.get('offline') === '1' ||
     (!production && parameters.get('terrain') !== '1' && !parameters.has('imagery')))
@@ -159,7 +160,7 @@
     elements.mode.textContent = offline ? text('demo.grid') : isGlobe ? text('demo.globe') : 'PS 1k'
     liveReadouts.write(elements.cameraHeightLabel, text(isGlobe ? 'demo.cameraHeight' : 'demo.cameraRange'))
     const resetLabel = text(beijing ? 'demo.beijing.reset' : isGlobe ? 'demo.layers.reset' : 'demo.reset')
-    elements.reset.textContent = resetLabel
+    elements.reset.textContent = compact.matches && !beijing ? text('demo.reset') : resetLabel
     elements.reset.title = resetLabel
     elements.reset.setAttribute('aria-label', resetLabel)
     if (!state.viewer) {
@@ -380,6 +381,7 @@
 
   function setEnvironmentPanelVisible(visible) {
     const next = Boolean(visible) && isGlobe
+    if (next && compact.matches) setWorkspaceVisible(false)
     elements.environmentPanel.hidden = !next
     elements.environmentToggle.setAttribute('aria-expanded',
       next ? 'true' : 'false')
@@ -488,12 +490,22 @@
     }))
   }
 
-  function wireFlight() {
-    const setWorkspaceVisible = visible => {
-      elements.workspaceContent.hidden = !visible
-      elements.workspaceToggle.setAttribute('aria-expanded', visible ? 'true' : 'false')
+  function setWorkspaceVisible(visible) {
+    if (visible && compact.matches) {
+      if (!elements.environmentPanel.hidden) setEnvironmentPanelVisible(false)
+      if (state.debugVisible) setDebugVisible(false)
     }
-    setWorkspaceVisible(!window.matchMedia('(max-width: 720px)').matches)
+    elements.workspaceContent.hidden = !visible
+    elements.workspaceToggle.setAttribute('aria-expanded', String(visible))
+  }
+
+  function wireFlight() {
+    setWorkspaceVisible(!compact.matches)
+    compact.addEventListener('change', () => {
+      updateStaticLabels()
+      if (compact.matches && (!elements.environmentPanel.hidden || state.debugVisible))
+        setWorkspaceVisible(false)
+    }, {signal: state.lifetime.signal})
     if (!isGlobe) document.querySelector('.interaction-settings').open = true
     elements.workspaceToggle.addEventListener('click', () =>
       setWorkspaceVisible(elements.workspaceContent.hidden))
@@ -566,6 +578,7 @@
   }
 
   function setDebugVisible(visible) {
+    if (visible && compact.matches) setWorkspaceVisible(false)
     state.debugVisible = Boolean(visible)
     elements.debug.hidden = !state.debugVisible
     elements.scenarioControls.hidden = !state.debugVisible || !isGlobe || elements.debugToggle.hidden
@@ -675,8 +688,8 @@
     command('pan-right', (viewer) => viewer.camera.panBy({ xPixels: 64, yPixels: 0 }))
     command('pan-up', (viewer) => viewer.camera.panBy({ xPixels: 0, yPixels: -64 }))
     command('pan-down', (viewer) => viewer.camera.panBy({ xPixels: 0, yPixels: 64 }))
-    command('zoom-out', (viewer) => viewer.camera.zoomBy(1.28))
-    command('zoom-in', (viewer) => viewer.camera.zoomBy(0.78))
+    command('zoom-out', (viewer) => viewer.camera.zoomBy(1.4))
+    command('zoom-in', (viewer) => viewer.camera.zoomBy(1 / 1.4))
     command('top-down', (viewer) => {
       const view = viewer.camera.getView()
       if (Math.abs(view.tiltDegrees || 0) < 1) viewer.camera.setTilt(45)
@@ -712,6 +725,10 @@
     elements.developerToggle.addEventListener('click', toggleDiagnostics)
     document.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || document.getElementById('camera-dialog').open) return
+      if (compact.matches && !elements.workspaceContent.hidden) {
+        setWorkspaceVisible(false)
+        elements.workspaceToggle.focus()
+      }
       if (state.debugVisible) setDebugVisible(false)
       if (!elements.environmentPanel.hidden) setEnvironmentPanelVisible(false)
     },{signal:state.lifetime.signal})
@@ -770,6 +787,10 @@
         return
       }
       if (!state.viewer) return
+      // A new provider may still be fetching its metadata while the SDK
+      // reports the old image as settled.
+      const poster = document.getElementById('make-poster')
+      if (poster) poster.disabled = true
       try {
         elements.error.hidden = true
         liveReadouts.write(elements.runtime, text('demo.status.loading'))
@@ -794,6 +815,8 @@
         const previous = status.requestedImageryId || status.imageryId
         elements.imagery.value = choices.find(item => item.imagery === previous)?.value || preview?.value || previous
         showError(error)
+      } finally {
+        if (poster && revision === imageryRevision) poster.disabled = false
       }
     }
   }
@@ -1194,7 +1217,7 @@
     if (camera) options.initialView = camera
     options.webgl1 = parameters.get('webgl') === '1'
     const profile = parameters.get('profile')
-    if (['mini', 'mobile', 'desktop'].includes(profile)) options.profile = profile
+    if (profile === 'mini') options.profile = 'mini'
     if (profile === 'mini' || parameters.get('execution') === 'direct') options.workerUrl = null
     if (isGlobe) {
       if (!offline && (!beijing || highGrid) && parameters.get('transport') !== 'get') {
@@ -1228,6 +1251,16 @@
     // explicit shared view after that fit, before the first user interaction.
     if (camera && !isGlobe) viewer.camera.setView(camera)
     wireCameraShare()
+    if (isGlobe && !embedded && !layers?.privateView) {
+      const terrain=layers?.name || preview?.terrain || (parameters.get('terrain') === '1' ? '1' : null)
+      window.TerraPoster?.attach({
+        canvas,viewer,signal:state.lifetime.signal,
+        terrain:offline ? '' : ({glo90:'GLO-90',srtm:'SRTM','1':'SRTM'})[terrain] || '',
+        globeURL:(view,texture)=>TerraGlobe.cameraURL(location.origin,view,{
+          offline,terrain,imagery:texture ? layers?.imagery || state.activeImage : 'none'
+        })
+      })
+    }
     state.viewport = options.viewport
     state.suspended = document.hidden
     if (state.suspended) viewer.pause()

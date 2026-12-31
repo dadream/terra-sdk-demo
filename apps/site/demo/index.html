@@ -2,7 +2,7 @@
 <html lang="zh-CN" data-terra-status="starting">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="same-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'">
@@ -40,6 +40,7 @@
       </div>
     </header>
 
+    <div class="viewer-panels">
     <aside class="workspace-panel" aria-label="测试项目" data-i18n-aria-label="demo.tests">
       <button id="workspace-toggle" class="workspace-heading" type="button" aria-expanded="true" aria-controls="workspace-content">
         <span class="workspace-heading-icon" aria-hidden="true">◉</span>
@@ -93,12 +94,6 @@
       </div>
     </aside>
 
-    <nav class="navigation-tools" data-i18n-aria-label="demo.navigation" aria-label="地图导航">
-      <button id="reset-view" class="nav-button globe-button" data-i18n-title="demo.globe" type="button" title="全球">全球</button>
-      <button id="top-down" class="nav-button view-button" data-i18n-title="demo.top" data-i18n-aria-label="demo.top" type="button" title="俯视" aria-label="俯视"><span id="view-mode-label">俯视</span></button>
-      <button id="north-up" class="nav-button compass-button" data-i18n-title="demo.north" data-i18n-aria-label="demo.north" type="button" title="北向上" aria-label="北向上"><span class="compass-needle" id="compass-needle" aria-hidden="true"><span>N</span><i></i></span></button>
-      <div class="zoom-group" role="group" data-i18n-aria-label="demo.zoom" aria-label="缩放控制"><button id="zoom-in" type="button" data-i18n-title="demo.zoom.in" data-i18n-aria-label="demo.zoom.in" title="放大" aria-label="放大">+</button><span aria-hidden="true"></span><button id="zoom-out" type="button" data-i18n-title="demo.zoom.out" data-i18n-aria-label="demo.zoom.out" title="缩小" aria-label="缩小">−</button></div>
-    </nav>
     <section id="environment-panel" class="environment-panel" hidden>
       <header>
         <strong data-i18n="demo.environment">环境</strong>
@@ -167,6 +162,13 @@
       </div>
       <pre id="debug-text" class="debug-text" tabindex="0" data-i18n-aria-label="demo.debug.diagnostics" aria-label="诊断信息"></pre>
     </section>
+    </div>
+    <nav class="navigation-tools" data-i18n-aria-label="demo.navigation" aria-label="地图导航">
+      <button id="reset-view" class="nav-button globe-button" data-i18n-title="demo.globe" type="button" title="全球">全球</button>
+      <button id="top-down" class="nav-button view-button" data-i18n-title="demo.top" data-i18n-aria-label="demo.top" type="button" title="俯视" aria-label="俯视"><span id="view-mode-label">俯视</span></button>
+      <button id="north-up" class="nav-button compass-button" data-i18n-title="demo.north" data-i18n-aria-label="demo.north" type="button" title="北向上" aria-label="北向上"><span class="compass-needle" id="compass-needle" aria-hidden="true"><span>N</span><i></i></span></button>
+      <div class="zoom-group" role="group" data-i18n-aria-label="demo.zoom" aria-label="缩放控制"><button id="zoom-in" type="button" data-i18n-title="demo.zoom.in" data-i18n-aria-label="demo.zoom.in" title="放大" aria-label="放大">+</button><span aria-hidden="true"></span><button id="zoom-out" type="button" data-i18n-title="demo.zoom.out" data-i18n-aria-label="demo.zoom.out" title="缩小" aria-label="缩小">−</button></div>
+    </nav>
     <div id="error-banner" class="error-banner" role="alert" hidden>
       <span id="error-message"></span>
       <div id="planar-help" hidden>

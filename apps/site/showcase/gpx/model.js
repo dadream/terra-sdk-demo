@@ -120,6 +120,20 @@ const GpxTrack = (() => {
     return result
   }
 
+  // A camera gesture ends SDK playback. Keep its exact chainage, even on
+  // a sparse track with no terrain sampling point near the interruption.
+  function remaining(points,s) {
+    if (!(s>0) || s>=points.at(-1).s) return points
+    const next=points.findIndex(p=>p.s>s)
+    const a=points[next-1],b=points[next]
+    if (s===a.s) return points.slice(next-1)
+    const t=(s-a.s)/(b.s-a.s)
+    const [lon,lat]=a.coordinate,[x,y]=b.coordinate
+    const longitude=((lon+((x-lon+540)%360-180)*t+540)%360)-180
+    const h=a.h==null || b.h==null ? null : a.h+(b.h-a.h)*t
+    return [{coordinate:[longitude,lat+(y-lat)*t],h,s},...points.slice(next)]
+  }
+
   // playRoute measures distance along its simplified line. Transfer progress
   // back to original segment chainage, including out-and-back sections.
   function playback(points) {
@@ -129,7 +143,7 @@ const GpxTrack = (() => {
       return {s:length,original:p.s}
     })
     return progress=>{
-      if (progress<=0) return 0
+      if (progress<=0) return points[0].s
       if (progress>=1) return points.at(-1).s
       const s=progress*length
       let i=nearest(marks,s)
@@ -170,6 +184,6 @@ const GpxTrack = (() => {
     return {...fallback,headingDegrees:heading,tiltDegrees:tilt,rangeMeters:range,
       target:{longitudeDegrees:x,latitudeDegrees:y,heightMeters:z}}
   }
-  return {maxBytes,parse,prepare,meters,nearest,sampling,simplify,playback,frame}
+  return {maxBytes,parse,prepare,meters,nearest,sampling,simplify,remaining,playback,frame}
 })()
 if (typeof module!=='undefined') module.exports=GpxTrack

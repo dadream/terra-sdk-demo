@@ -61,12 +61,22 @@ function setup(host='https://demo.invalid') {
   return {browser,props,manifest,calls,controller,sdk,create:browser.ShowcaseGlobe.create}
 }
 
+test('single tap zoom returns to the original scale over repeated pairs',()=>{
+  const {zoomIn,zoomOut}=setup().browser.ShowcaseGlobe
+  assert.ok(zoomIn>0 && zoomIn<1)
+  assert.equal(zoomOut,1.4)
+  let range=19851
+  for(let i=0;i<200;i++) range=range*zoomIn*zoomOut
+  assert.ok(Math.abs(range-19851)<1e-8)
+})
+
 test('the build pins the showcase terrain, imagery and assets regardless of page or case options', async () => {
   const {browser,props,calls,controller,create} = setup()
   const {options:o} = await create({...props, mode:'planar',manifest:{},imagery:'none',workerUrl:null,wasmUrl:null})
   assert.deepEqual(calls,[root+'manifest',bing])
   assert.equal(o.manifest.content_revision,dataset)
   assert.equal(o.mode,'globe')
+  assert.equal(Object.hasOwn(o,'profile'),false)
   assert.equal(browser.ShowcaseGlobe.imageryId,'bing-aerial')
   assert.deepEqual(o.imagery,xyz.options)
   assert.equal(o.attributionContainer,props.credit)
@@ -96,6 +106,72 @@ test('a lookout can choose its initial vertical field of view and sun direction'
   assert.deepEqual(options.atmosphere,atmosphere)
   assert.equal(options.viewport.devicePixelRatio,1)
   controller.abort()
+})
+
+test('initialization and timeout retry both use the SDK default profile',async()=>{
+  const {browser,props,sdk,create,controller}=setup()
+  const attempts=[],events=[]
+  browser.ShowcaseStartup={begin:name=>events.push(name),end(){},watch(){}}
+  const start=sdk.viewer.TerraViewer.create
+  sdk.viewer.TerraViewer.create=async options=>{
+    attempts.push(Object.hasOwn(options,'profile'))
+    if (attempts.length===1) throw Object.assign(Error('Request timed out'),{code:'initialization_failed'})
+    return start(options)
+  }
+  const viewer=await create(props)
+  assert.equal(Object.hasOwn(viewer.options,'profile'),false)
+  assert.deepEqual(attempts,[false,false])
+  assert.deepEqual(events,['manifest','imagery','sdk','retry'])
+  controller.abort()
+})
+
+test('engine startup never loops or retries after leaving or on a WebGL error',async()=>{
+  for (const scenario of ['timeout','leave','WebGL']) {
+    const {props,sdk,create,controller}=setup()
+    let count=0
+    const failure=Object.assign(Error(scenario==='WebGL'?'WebGL context is unavailable':'Request timed out'),
+      {code:'initialization_failed'})
+    sdk.viewer.TerraViewer.create=async()=>{
+      count++
+      if (scenario==='leave') controller.abort()
+      throw failure
+    }
+    await assert.rejects(create(props),failure)
+    assert.equal(count,scenario==='timeout'?2:1)
+    controller.abort()
+  }
+})
+
+test('older WebViews can load case data and start the viewer without AbortSignal helpers',async()=>{
+  const {browser,props,create,controller}=setup()
+  const timers=new Map()
+  Object.assign(browser,{AbortSignal:{},AbortController,DOMException,
+    setTimeout:(fn,ms)=>{timers.set(ms,fn);return ms},clearTimeout:id=>timers.delete(id)})
+  const get=browser.fetch, requests=[]
+  browser.fetch=async(url,options)=>{
+    requests.push(options)
+    return url==='./data.json'?Response.json({ok:true}):get(url,options)
+  }
+  assert.deepEqual(await browser.ShowcaseGlobe.loadData('./data.json',props.signal,12000),{ok:true})
+  const viewer=await create(props)
+  assert.equal(viewer.options.imagery.id,'bing-aerial')
+  assert.deepEqual([...timers.keys()],[12000,20000])
+  assert.ok(requests.every(o=>o.mode==='same-origin' && o.redirect==='error' && !o.signal.aborted))
+  controller.abort()
+  assert.ok(requests.every(o=>o.signal.aborted))
+  assert.equal(timers.size,0)
+})
+
+test('the fallback timeout covers a stalled body and a failed data request reports its status',async()=>{
+  const {browser,props}=setup()
+  let expire
+  Object.assign(browser,{AbortSignal:{},AbortController,DOMException,
+    setTimeout:fn=>{expire=fn},clearTimeout(){}})
+  browser.fetch=async(url,{signal})=>({ok:true,json:async()=>{expire();assert.ok(signal.aborted);return {}}})
+  await assert.rejects(browser.ShowcaseGlobe.loadData('./data.json',props.signal),{name:'TimeoutError'})
+  assert.equal(props.signal.aborted,false)
+  browser.fetch=async()=>new Response(null,{status:404})
+  await assert.rejects(browser.ShowcaseGlobe.loadData('./data.json',props.signal),/Case data HTTP 404/)
 })
 
 test('Bing metadata keeps gateway QuadKeys and coverage credits intact',async()=>{
@@ -192,10 +268,15 @@ test('Hebei loads through the shared globe and detaches scene events on exit', a
   })
   Object.assign(browser,{console,AbortController,queueMicrotask,TerraSiteI18n:{language:'zh'},
     addEventListener:(event,fn)=>browser[event]=fn})
+  let controls
+  browser.ShowcaseCamera={attach:(viewer,adjust,signal)=>{controls={viewer,adjust,signal}}}
   await runInNewContext(source('showcase/places/places.js'),browser)
+  assert.equal(typeof controls.adjust,'function')
+  assert.ok(!controls.signal.aborted)
   assert.match(nodes.destination.textContent,/河北省 · /)
   assert.deepEqual([...events],['statechange','camerachange','cameramotion'])
   browser.pagehide()
+  assert.ok(controls.signal.aborted)
   assert.equal(events.size,0)
   assert.deepEqual(calls.slice(2),['disconnect','unbind','destroy'])
 })

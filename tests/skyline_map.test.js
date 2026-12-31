@@ -40,23 +40,42 @@ function project(view,{clientWidth:w,clientHeight:h},[lon,lat,z],tanHalf) {
   return {x:px,y:py,visible:depth>0 && px>=0 && px<w && py>=0 && py<h}
 }
 
-async function setup({small=false,english=false,coverage=true,native=true,overview=false,compare=false}={}) {
+async function setup({small=false,english=false,coverage=true,native=true,overview=false,compare=false,buffer=false}={}) {
   const controller=new AbortController(),overlay=new Element(),window={}
   const document=Object.assign(new Element(),{documentElement:new Element(),
     createElement:()=>new Element(),createElementNS:()=>new Element()})
   const canvas=new Element(),photo=new Element()
   overlay.clientWidth=canvas.clientWidth=small?390:1366
   overlay.clientHeight=small?556:626
+  if (buffer) {
+    canvas.width=canvas.clientWidth
+    canvas.height=overlay.clientHeight
+    canvas.copies=0
+    canvas.requests=[]
+    canvas.getContext=canvas.original=(kind,attrs)=>{
+      canvas.requests.push([kind,{...attrs}])
+      if (buffer==='webgl' && kind==='webgl2') return null
+      return {getContextAttributes:()=>attrs}
+    }
+    canvas.after=el=>{canvas.still=el;el.remove=()=>{delete canvas.still}}
+    canvas.removeAttribute=key=>{delete canvas.attributes[key]}
+    document.createElement=tag=>{
+      const el=new Element()
+      if (tag==='canvas') el.getContext=()=>({drawImage:src=>{assert.equal(src,canvas);canvas.copies++}})
+      return el
+    }
+  }
   Object.defineProperty(canvas,'clientHeight',{get:()=>parseFloat(canvas.style.height)||overlay.clientHeight})
   const bounds=small?{left:8,right:8,top:108,bottom:96}:{left:18,right:68,top:85,bottom:96}
   const listeners=new Map(),timers=new Map(),frames=new Map(),views=[],clicked=[],calls=[],failures=[]
   const scene={status:'source-limited',coverage:{current:coverage}}
-  const fovUpdates=[],animations=[]
+  const fovUpdates=[],viewUpdates=[],animations=[]
   let sequence=0,view,options,fov
   const viewer={
     on:(k,fn)=>listeners.set(k,fn),off:(k,fn)=>{ if (listeners.get(k)===fn) listeners.delete(k) },
     camera:{getView:()=>view,stopMotion(){},
       setView:(next,opts)=>{
+        viewUpdates.push(next)
         view=next
         if (!view.fixedPosition) fov=options.verticalFovRadians
         if (opts?.animate) animations.push(opts.durationMs)
@@ -83,6 +102,10 @@ async function setup({small=false,english=false,coverage=true,native=true,overvi
   const horizontal=()=>360/Math.PI*Math.atan(Math.tan(fov/2)*
     (canvas.width||canvas.clientWidth)/(canvas.height||canvas.clientHeight))
   const globe={imageryId:'bing-aerial',async create(opts) {
+    if (buffer) {
+      const attrs={alpha:false,depth:true,antialias:false}
+      assert.ok(canvas.getContext('webgl2',attrs) || canvas.getContext('webgl',attrs))
+    }
     options=opts
     fov=opts.verticalFovRadians
     view=opts.initialView
@@ -104,7 +127,7 @@ async function setup({small=false,english=false,coverage=true,native=true,overvi
   paint()
   const pins=()=>overlay.children.slice(1).filter(p=>!p.hidden)
   return {loaded,paint,controller,overlay,canvas,photo,viewer,document,scene,options,bounds,pins,
-    clicked,calls,views,listeners,timers,frames,failures,horizontal,fovUpdates,animations}
+    clicked,calls,views,listeners,timers,frames,failures,horizontal,fovUpdates,viewUpdates,animations}
 }
 
 function checkLabels({pins,bounds,overlay},count) {
@@ -132,7 +155,7 @@ test('six peaks, reference altitudes, fixed-eye navigation, framing and ridge to
   assert.equal(app.options.initialView.fixedPosition,true)
   assert.equal(view.fixedPosition,true)
   assert.deepEqual(Object.values(view.position),[...station.center,station.sdkHeight+60])
-  assert.equal(view.headingDegrees,130.35)
+  assert.equal(view.headingDegrees,130.73)
   checkLabels(app,6)
   const ridge=overlay.children[0].children[1]
   assert.ok(ridge.attributes.d.startsWith('M'))
@@ -141,7 +164,7 @@ test('six peaks, reference altitudes, fixed-eye navigation, framing and ridge to
   assert.deepEqual(app.clicked,['edgar'])
   map.rotate(230,-view.pitchDegrees)
   paint()
-  assert.ok(Math.abs(views.at(-1).heading-.35)<1e-8)
+  assert.ok(Math.abs(views.at(-1).heading-.73)<1e-8)
   assert.equal(app.pins().length,0)
   assert.ok(ridge.attributes.d.length>100)
   map.setOutline(false)
@@ -149,7 +172,7 @@ test('six peaks, reference altitudes, fixed-eye navigation, framing and ridge to
   assert.equal(ridge.attributes.d,'')
   canvas.dispatchEvent(Object.assign(new Event('keydown'),{key:'ArrowLeft'}))
   paint()
-  assert.ok(Math.abs(views.at(-1).heading-357.35)<1e-8)
+  assert.ok(Math.abs(views.at(-1).heading-357.73)<1e-8)
   assert.equal(view.position.heightMeters,station.sdkHeight+60)
   map.reset()
   paint()
@@ -194,6 +217,117 @@ test('the default photo starts at the calibrated view and uses the lookout image
   assert.equal(canvas.inert,false)
   assert.ok(Math.abs(app.horizontal()-20.26)<1e-8)
   app.controller.abort()
+})
+
+function annotations(overlay) {
+  return {
+    labels:overlay.children.slice(1).map(el=>[el.hidden,el.style.transform]),
+    paths:overlay.children[0].children.map(el=>({...el.attributes}))
+  }
+}
+
+test('toggling the Gaoersi photograph preserves every label, leader and camera coordinate',async ()=>{
+  for (const native of [true,false]) for (const compare of [true,false]) {
+    const app=await setup({native,compare}),map=await app.loaded
+    const {canvas,overlay,viewer,photo,bounds,paint,calls,fovUpdates,viewUpdates}=app
+    for (const [w,h] of [[1366,860],[390,556],[1440,300]]) {
+      overlay.clientWidth=canvas.clientWidth=w
+      overlay.clientHeight=h
+      map.refresh()
+      paint()
+      const pose=viewer.camera.getView(),fov=app.horizontal(),width=photo.style.width
+      const original=annotations(overlay)
+      assert.equal(pose.headingDegrees,130.73)
+      assert.ok(Math.abs(fov-20.26)<.02)
+      calls.length=fovUpdates.length=viewUpdates.length=0
+      for (const active of [!compare,compare,!compare,compare]) {
+        bounds.top=active?132:85
+        bounds.right=active?8:68
+        map.set({compare:active})
+        paint()
+        assert.equal(canvas.inert,active)
+        assert.equal(viewer.camera.getView(),pose)
+        assert.equal(app.horizontal(),fov)
+        assert.equal(photo.style.width,width)
+        assert.deepEqual(annotations(overlay),original)
+        assert.deepEqual([viewUpdates.length,fovUpdates.length,calls.length],[0,0,0])
+      }
+    }
+    app.controller.abort()
+  }
+})
+
+test('terrain preservation keeps SDK context options and WebGL 1 fallback scoped to viewer creation',async ()=>{
+  for (const buffer of [true,'webgl']) {
+    const app=await setup({buffer}),map=await app.loaded
+    const {canvas}=app
+    const attrs={alpha:false,depth:true,antialias:false,preserveDrawingBuffer:true}
+    const expected=[['webgl2',attrs]]
+    if (buffer==='webgl') expected.push(['webgl',attrs])
+    assert.deepEqual(canvas.requests,expected)
+    assert.equal(canvas.getContext,canvas.original)
+    map.rotate(5)
+    assert.equal(canvas.copies,1)
+    app.controller.abort()
+  }
+})
+
+test('one terrain frame and its annotations bridge rapid turns and lens changes until coverage',async ()=>{
+  const app=await setup({buffer:true,compare:true}),map=await app.loaded
+  const {canvas,overlay,scene,paint,listeners,timers,views}=app
+  const original=annotations(overlay),heading=views.at(-1).heading
+  map.set({compare:false})
+  assert.equal(canvas.copies,0)
+  map.rotate(5)
+  scene.coverage.current=false
+  paint()
+  const still=canvas.still
+  assert.deepEqual([still.width,still.height],[canvas.width,canvas.height])
+  for (const change of [()=>map.rotate(-5),()=>map.set({lens:'wide'}),()=>map.rotate(5)]) {
+    change()
+    paint()
+    assert.equal(canvas.copies,1)
+    assert.equal(canvas.still,still)
+    assert.equal(timers.size,1)
+    assert.equal(views.at(-1).heading,heading)
+    assert.deepEqual(annotations(overlay),original)
+  }
+  scene.coverage.current=true
+  listeners.get('statechange')()
+  paint()
+  assert.equal(canvas.still,undefined)
+  assert.equal(still.width+still.height+timers.size,0)
+  assert.equal(canvas.attributes['aria-busy'],undefined)
+  assert.notDeepEqual(annotations(overlay),original)
+  assert.ok(Math.abs(views.at(-1).heading-136.968)<1e-8)
+  app.controller.abort()
+})
+
+test('a pending terrain handoff is discarded when interrupted, resized, expired or destroyed',async ()=>{
+  for (const interrupt of ['drag','resize','photo','overview','station','hide','timeout','failed','abort']) {
+    const app=await setup({buffer:true}),map=await app.loaded
+    const {canvas,scene,options,timers,document,controller}=app
+    map.rotate(-5)
+    scene.coverage.current=false
+    app.paint()
+    assert.ok(canvas.still)
+    if (interrupt==='drag') options.onStart()
+    if (interrupt==='resize') map.refresh()
+    if (interrupt==='photo') map.set({compare:true})
+    if (interrupt==='overview') map.set({overview:true})
+    if (interrupt==='station') map.set({stationId:'yaha'})
+    if (interrupt==='hide') {
+      document.hidden=true
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+    if (interrupt==='timeout') for (const timer of timers.values()) timer()
+    if (interrupt==='failed') {scene.status='failed';app.listeners.get('statechange')()}
+    if (interrupt==='abort') controller.abort()
+    app.paint()
+    assert.equal(canvas.still,undefined,interrupt)
+    assert.equal(timers.size,0,interrupt)
+    controller.abort()
+  }
 })
 
 test('photo matching preserves focal length, locks the view and restores a manual orientation',async ()=>{

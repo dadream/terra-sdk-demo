@@ -28,7 +28,7 @@ viewer.camera.setView({
     latitudeDegrees: p.center[1],
     heightMeters: p.sdkHeight + 60
   },
-  headingDegrees: 130.35, pitchDegrees: 1.04
+  headingDegrees: 130.73, pitchDegrees: 2.99
 })
 const {width, height} = document.querySelector('#globe')
 const horizontal = 20.26 * Math.PI / 180
@@ -119,6 +119,7 @@ function implementation(id,live=false) {
   const {api}=cases.find(c=>c.id===id)
   const {prep,code,related}=guides[id]
   const next=cases.find(c=>c.id===related)
+  const contact=`<a class="case-contact" href="/contact/?case=${id}" target="_blank" rel="noopener noreferrer">${t('联系作者 ↗','Contact the author ↗')}</a>`
   const share=live&&!['gpx','gorge','transect'].includes(id)
   const content=`<p><b>${t('数据准备','Data preparation')}</b> ${t(...prep)}</p>
     <p><b>${t('运行时接口','Runtime API')}</b> ${api.map(k=>`<code>${k}()</code>`).join(' ')}</p>
@@ -128,10 +129,11 @@ function implementation(id,live=false) {
       <a href="/docs/quickstart/" target="_blank" rel="noopener">${t('快速接入 ↗','Quick start ↗')}</a>
       <a href="/showcase/${related}/">${t(...next.title)} →</a>
     </div>`
-  if(!live) return content
+  if(!live) return content+contact
   return `<div class="case-guide">
     <details><summary>${t('技术实现','How it works')}</summary>${content}</details>
     ${share?`<button type="button" data-copy-scene>${t('复制场景链接','Copy scene link')}</button>`:''}
+    ${contact}
   </div>`
 }
 

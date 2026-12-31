@@ -13,7 +13,15 @@ function observe(watch) {
   const network=watch(null,9000),errors=[]
   addEventListener('error',e=>errors.push(e.message))
   addEventListener('unhandledrejection',e=>errors.push(String(e.reason)))
-  let viewer,initialFov
+  // Case pages catch render failures and replace the canvas with a retry
+  // message. Keep the error for the test report even after viewer teardown.
+  let viewer,initialFov,lastError
+  const logError=console.error.bind(console)
+  console.error=(...args)=>{
+    const error=args.find(value=>value instanceof Error)
+    if (error) lastError=(error.stack || error.message).slice(0,700)
+    logError(...args)
+  }
   Object.defineProperty(window,'TerraWebSdk',{configurable:true,set(sdk) {
     Object.defineProperty(window,'TerraWebSdk',{value:sdk,writable:true,configurable:true})
     const Viewer=sdk.viewer.TerraViewer,create=Viewer.create.bind(Viewer)
@@ -23,6 +31,20 @@ function observe(watch) {
     }
   }})
   window.batch={
+    budgets() {
+      const {profile,budget,resources}=viewer.getStatus()
+      const {storage}=viewer.diagnostics.snapshot().navigation
+      const MiB=1048576
+      return {profile,total:budget.maximumResourceBytes/MiB,textures:resources.limits.textures/MiB,
+        records:storage.maximumRecordBytes/MiB,heights:storage.maximumHeightBytes/MiB}
+    },
+    framing() {
+      const {camera}=viewer
+      const {headingDegrees,pitchDegrees,position}=camera.getView()
+      return {headingDegrees,pitchDegrees,position,fov:camera.getVerticalFovRadians?.(),
+        height:document.querySelector('#globe').clientHeight,
+        ridge:document.querySelector('#overlay .ridge').getAttribute('d')}
+    },
     lens(expected) {
       const {camera}=viewer,canvas=document.querySelector('#globe'),overlay=document.querySelector('#overlay')
       const native=typeof camera.setVerticalFovRadians==='function'
@@ -35,7 +57,7 @@ function observe(watch) {
     },
     read() {
       const s=viewer?.getStatus(),scene=s?.scene
-      return {errors,network,pathname:location.pathname,title:document.title,imagery:s?.imageryId,
+      return {errors,lastError,network,pathname:location.pathname,title:document.title,imagery:s?.imageryId,
         state:document.documentElement.dataset.scene,loading:document.querySelector('#status')?.innerText,
         overflow:document.documentElement.scrollWidth>innerWidth,
         // At eye level the maximum available imagery zoom can limit the
@@ -67,14 +89,15 @@ module.exports=async ({call,evaluate,deadline})=>{
   const {identifier}=await call('Page.addScriptToEvaluateOnNewDocument',{source:'('+observe+')('+watch+')'})
   async function shot(name) {
     if (!dir) return
-    const {width,height,y}=await evaluate('({width:innerWidth,height:innerHeight,y:scrollY})')
+    const {width,height,y,dpr}=await evaluate('({width:innerWidth,height:innerHeight,y:scrollY,dpr:devicePixelRatio})')
     const {data}=await call('Page.captureScreenshot',{format:'jpeg',quality:82,
-      clip:{x:0,y,width,height,scale:Math.min(1,800/Math.max(width,height))}})
+      clip:{x:0,y,width,height,scale:Math.min(1,800/(dpr*Math.max(width,height)))}})
     fs.writeFileSync(path.join(dir,name+'.jpg'),Buffer.from(data,'base64'))
   }
   const size=(width,height)=>call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false})
   const click=selector=>evaluate('document.querySelector('+JSON.stringify(selector)+').click()')
   const check=async expr=>assert.ok(await evaluate(expr),expr)
+  const desktopBudgets={profile:'desktop',total:552,textures:224,records:48,heights:80}
   const photoOn='document.querySelector("#compare").getAttribute("aria-pressed")==="true" && '+
     'document.querySelector("#photo").naturalWidth===1657 && document.querySelector("#photo").offsetWidth>0'
   const photoOff='document.querySelector("#compare").getAttribute("aria-pressed")==="false" && '+
@@ -108,6 +131,13 @@ module.exports=async ({call,evaluate,deadline})=>{
     await check('document.querySelector("#toggle-analysis").getAttribute("aria-expanded")==="false"')
     await checkBlend()
     await shot(name)
+    const before=await evaluate('batch.framing()')
+    await click('#compare')
+    await ready(photoOff+' && batch.lens(20.26)')
+    assert.deepEqual(await evaluate('batch.framing()'),before)
+    await click('#compare')
+    await ready(photoOn)
+    assert.deepEqual(await evaluate('batch.framing()'),before)
   }
   const summitSpan=()=>evaluate(`(() => {
     const peaks=Array.from(document.querySelectorAll('.sky-lines circle:not(.sample)[visibility=visible]'),p=>p.cx.baseVal.value)
@@ -239,6 +269,7 @@ module.exports=async ({call,evaluate,deadline})=>{
       await wait(380)
       if (id!=='skyline') await shot(id)
       if(id==='skyline') {
+        assert.deepEqual(await evaluate('batch.budgets()'),desktopBudgets)
         await defaultSkyline(ready,id)
         await click('#compare')
         await ready(photoOff+' && batch.lens(20.26)')
@@ -249,19 +280,19 @@ module.exports=async ({call,evaluate,deadline})=>{
         const visible='document.querySelectorAll("#overlay button.map-pin:not([hidden])").length'
         const ridge='document.querySelector("#overlay .ridge").getAttribute("d")'
         const heading='document.querySelector("#heading").textContent'
-        await ready(visible+'===6 && '+heading+'==="130°" && '+ridge+'.length>100')
+        await ready(visible+'===6 && '+heading+'==="131°" && '+ridge+'.length>100')
         await check('batch.lens(20.26)')
         await check('document.querySelector("#overlay [data-id=gongga] span").textContent==="7508.9 m"')
         const groupSpan=await summitSpan()
         await shot(id+'-peaks')
         await click('#right')
-        await ready(heading+'!=="130°"')
+        await ready(heading+'!=="131°"')
         await click('#ridge')
         await ready(ridge+'===""')
-        await check(heading+'!=="130°"')
+        await check(heading+'!=="131°"')
         await click('#ridge')
         await click('#reset')
-        await ready(heading+'==="130°" && '+ridge+'.length>100')
+        await ready(heading+'==="131°" && '+ridge+'.length>100')
         await click('[data-lens=wide]')
         await ready(heading+'==="132°" && '+visible+'===6')
         await check('batch.lens(44)')
@@ -303,7 +334,7 @@ module.exports=async ({call,evaluate,deadline})=>{
         await ready('batch.lens(82) && '+visible+'===3')
         await shot(id+'-yaha-panorama')
         await click('#stations [data-station=gaoersi]')
-        await ready(heading+'==="130°" && '+visible+'===6')
+        await ready(heading+'==="131°" && '+visible+'===6')
         await check('batch.lens(20.26)')
       } else if(id==='dem-study') {
         await check('document.querySelectorAll("[data-curve]").length===2 && document.querySelector("#mean").innerText==="5.60 m"')
@@ -361,9 +392,36 @@ module.exports=async ({call,evaluate,deadline})=>{
         await ready(photoOff+' && batch.lens(55)')
         await check('document.querySelector("#compare").disabled')
         assert.ok(await evaluate('batch.close()'),'skyline resources after station change')
-        await navigate(home.origin+route)
+        // Exercise the first load in an embedded-browser-like environment.
+        // Remove only the recent convenience APIs, keeping native fetch/abort.
+        await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:3,mobile:true})
+        await call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5})
+        const legacy=await call('Page.addScriptToEvaluateOnNewDocument',{source:`
+          Promise.withResolvers=AbortSignal.timeout=AbortSignal.any=AbortSignal.prototype.throwIfAborted=undefined
+        `})
+        await navigate(home.origin+route+'?debug=1')
+        await ready('document.querySelector("#case-debug pre")?.textContent.includes("current=true")')
+        await call('Page.removeScriptToEvaluateOnNewDocument',legacy)
+        await check('!Promise.withResolvers && !AbortSignal.any && devicePixelRatio===3')
+        await check('matchMedia("(pointer: coarse)").matches')
+        assert.deepEqual(await evaluate('batch.budgets()'),desktopBudgets)
+        await check('document.querySelector("#case-debug pre").textContent.includes("552 MiB")')
+        await shot('skyline-startup')
+        await click('#case-debug summary')
         await defaultSkyline(ready,'skyline-default-narrow')
         assert.ok(await evaluate('batch.close()'),'skyline resources after narrow default')
+        await navigate(home.origin+route)
+        await ready(photoOn)
+        assert.deepEqual(await evaluate('batch.budgets()'),desktopBudgets)
+        assert.ok(await evaluate('batch.close()'),'default desktop budgets on a touch screen')
+        await navigate(home.origin+route+'?debug=1&profile=mobile')
+        await ready('document.querySelector("#case-debug pre")?.textContent.includes("current=true")')
+        await check('matchMedia("(pointer: coarse)").matches && batch.lens(20.26)')
+        assert.deepEqual(await evaluate('batch.budgets()'),desktopBudgets)
+        await check('document.querySelectorAll("#case-debug button").length===1')
+        await check('document.querySelector("#case-debug pre").textContent.includes("552 MiB")')
+        assert.ok(await evaluate('batch.close()'),'legacy links use the same Web defaults')
+        await call('Emulation.setTouchEmulationEnabled',{enabled:false})
         await size(1440,900)
         await navigate(home.origin+route+'?station=gaoersi&photo=1&mix=75&panel=0&eye=45')
         await ready(photoOn+' && document.querySelector("#analysis").hidden')

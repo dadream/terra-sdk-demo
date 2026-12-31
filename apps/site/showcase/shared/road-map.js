@@ -32,10 +32,11 @@ const RoadMap=(()=>{
         heightMeters:z},rangeMeters:range+dy*up}
   }
 
-  async function create({trail,signal,canvas,overlay,credit,insets,select,label,playState,progress,viewState,
-    quality,failed}) {
+  async function create({trail,signal,canvas,overlay,credit,insets,select,label,playState,progress,
+    quality,failed,blank}) {
     const life=new AbortController(),options={signal:life.signal}
-    const {promise,resolve,reject}=Promise.withResolvers()
+    let resolve,reject
+    const promise=new Promise((accept,fail)=>{resolve=accept;reject=fail})
     const $=id=>document.getElementById(id)
     const pins=new Map()
     let viewer,raf,timeout,flight,stroke,tour,ready=false
@@ -129,12 +130,9 @@ const RoadMap=(()=>{
         stroke.draw(view,scene,canvas.clientWidth,canvas.clientHeight,active,schedule,!!flight||!!tour&&!tour.paused)
         drawPins()
         move(s)
-        viewState(view)
         if (!ready) {
           ready=true
           resolve({focus,mark,move,play,pause,stop,refresh:schedule,
-            north:()=>adjust(c=>c.northUp()),zoom:n=>adjust(c=>c.zoomBy(n)),
-            tilt:()=>adjust(c=>c.getView().tiltDegrees>1?c.topDown():c.setTilt(43)),
             retry:()=>{if (viewer && missing(viewer.getStatus().scene)) viewer.retryFailed()}})
         }
       } catch(e) { dispose(e) }
@@ -251,10 +249,13 @@ const RoadMap=(()=>{
         if (d<best) { best=d; hit=a.s+t*(b.s-a.s) }
       }
       if (hit!=null && viewer.pickGround({x,y})?.source==='rendered-surface') select(hit)
+      else blank?.()
     },options)
     document.addEventListener('visibilitychange',()=>{
       if (document.hidden) {
-        pause()
+        // Pausing the viewer may discard a paused camera motion. End the
+        // old run and retain the last distance reported to the route UI.
+        if (tour) stop()
         clearTimeout(timeout)
         cancelAnimationFrame(raf)
         raf=null
@@ -268,7 +269,7 @@ const RoadMap=(()=>{
     },options)
     signal.addEventListener('abort',()=>dispose(signal.reason),{...options,once:true})
     deadline()
-    ShowcaseGlobe.create({canvas,credit,signal:life.signal,initialView:frame(null),maxDpr:1.5,
+    ShowcaseGlobe.create({canvas,credit,adjustCamera:adjust,signal:life.signal,initialView:frame(null),maxDpr:1.5,
       terrainPixelError:1.5,imageryPixelError:2,onStart:()=>{stop();fit=undefined;schedule()},
       onResize:()=>{
         stroke?.cancel()

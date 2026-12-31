@@ -75,7 +75,7 @@ function downloads(info, manifest, input, site) {
   const builder = mirror ? mirrorBuilder(group,mirror,site) : group
   return {schema:'terra.product-downloads.v1', builder, sdk:{
     tag:info.tag,platform:'desktop-web',prerelease:false,
-    url:'https://github.com/dadream/terra-sdk-public/releases/tag/'+info.tag,
+    url:'/docs/manual/release-notes/',
     assets:manifest.targets.map(kind => {
       const file = manifest[kind+'_archive']
       return {kind,file,bytes:input(file).length,sha256:manifest[kind+'_sha256'],url:info[kind]}

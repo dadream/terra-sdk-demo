@@ -6,7 +6,6 @@
   const tr = (zh,en)=>english?en:zh
   const canvas = $('globe')
   const lifetime = new AbortController(), {signal} = lifetime
-  const narrow = matchMedia('(max-width:800px),(max-height:600px)')
   const names = {
     dongyudao:['东御道','East Imperial'], tianwaicun:['天外村','Tianwaicun'], taohuayu:['桃花峪','Taohuayu'],
     climb:['爬升段','Key climb'],
@@ -33,7 +32,7 @@
   const pins = new Map()
   const sightPins = new Map()
   let sights = [], rows = [], visibleSights = [], touring = null
-  let directoryRows, previewSight
+  let directoryRows, previewSight, readingTour=false
   const clusters = []
   const sightName = p=>tr(p.name,p.en)
   const zoneName = p=>tr(...TaiLandmarks.zones[p.zone])
@@ -43,6 +42,20 @@
   let data,trail,section,profile,viewer,flight,playing,selected,hover,playS,deadline
   let showingOverview = false, reverse = false, ready = false, frame, stroke, totalGain, updateImagery
   const events = ['statechange','camerachange','cameramotion']
+  const strip = RoadPanel.create({signal,pause,close:()=>expand(false),change:schedule})
+  const narrow = strip.compact
+  function layout() {
+    $('panel').classList.remove('dismissed')
+    if (narrow.matches) $('close').before($('directory'),$('panorama'))
+    else {
+      $('rail').append($('directory'))
+      $('play').before($('panorama'))
+    }
+    $('find').autofocus = !narrow.matches
+    schedule()
+  }
+  layout()
+  narrow.addEventListener('change',layout,{signal})
 
   function element(tag,text,action) {
     const node = document.createElement(tag)
@@ -75,6 +88,8 @@
   }
   function openDirectory() { browse() }
   function browse(subset) {
+    pause()
+    const previous = !directoryRows && !subset ? $('sights').scrollTop : 0
     if (subset || directoryRows) {
       $('find').value = $('zone').value = ''
     }
@@ -87,6 +102,7 @@
     directory()
     if (!$('atlas').open) $('atlas').showModal()
     else $('find').focus()
+    $('sights').scrollTop = previous
   }
   $('all-sights').onclick = openDirectory
   function indexSights() {
@@ -109,9 +125,7 @@
   }
   async function loadSights() {
     try {
-      const response = await fetch('./landmarks.json'+rev,{signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])})
-      if (!response.ok) throw Error('Sights HTTP '+response.status)
-      sights = TaiLandmarks.load(await response.json())
+      sights = TaiLandmarks.load(await ShowcaseGlobe.loadData('./landmarks.json'+rev,signal))
       if (signal.aborted) return
       $('count').textContent = sights.length
       $('directory').onclick = openDirectory
@@ -130,6 +144,7 @@
     $('directory').hidden = false
   }
   function dialog(methods) {
+    pause()
     $('methods').hidden = !methods
     $('info').querySelector('.case-guide details').open = methods
     $('sources').hidden = methods
@@ -138,17 +153,43 @@
   }
   $('help').onclick = ()=>dialog(true)
   $('source').onclick = ()=>dialog(false)
+  function switcher(open) {
+    if (open) {
+      pause()
+      expand(false)
+      strip.collapse()
+    }
+    $('switch-route').setAttribute('aria-expanded',String(open))
+    $('rail').classList.toggle('choosing',open)
+    schedule()
+  }
+  $('switch-route').onclick = ()=>switcher(!$('rail').classList.contains('choosing'))
   function expand(open,showDetail=false) {
-    $('panel').classList.toggle('open',open)
-    $('panel').classList.toggle('inspecting',showDetail)
-    $('panel').scrollTop = 0
+    if (open) {
+      pause()
+      strip.collapse()
+    }
+    switcher(false)
+    const panel=$('panel')
+    if (open) panel.classList.remove('dismissed')
+    if (panel.classList.contains('open') && !panel.classList.contains('inspecting'))
+      panel.dataset.scroll=panel.scrollTop
+    panel.classList.toggle('open',open)
+    panel.classList.toggle('inspecting',showDetail)
+    panel.scrollTop = showDetail?0:Number(panel.dataset.scroll)||0
     $('toggle').setAttribute('aria-expanded',String(open && !showDetail))
     schedule()
   }
   $('toggle').onclick = ()=>expand($('toggle').getAttribute('aria-expanded')!=='true')
   $('close').onclick = ()=>{
-    if (selected?.landmark) select(undefined,false,true)
-    else expand(false)
+    if (readingTour) {
+      readingTour=false
+      detail(selected)
+    }
+    expand(false)
+    if (!narrow.matches) $('panel').classList.add('dismissed')
+    $('toggle').focus({preventScroll:true})
+    schedule()
   }
   function destroyMap() {
     clearTimeout(deadline)
@@ -231,7 +272,12 @@
     const steps = element('div','')
     steps.className = 'steps'
     steps.append(element('span',tr('沿线 ','Near ')+km(row.s)),
-      element('button',tr('查看景点 →','View sight →'),()=>select(row)))
+      element('button',tr('查看景点 →','View sight →'),()=>{
+        pause()
+        readingTour=true
+        detail(row)
+        expand(true,true)
+      }))
     const close = element('button','×',()=>{
       if (playing) playing.quiet = true
       showTour(null)
@@ -376,15 +422,18 @@
   function updateCursor() {
     const s = hover ?? playS ?? selected?.s
     const point = s!=null ? trail.at(s) : null
+    strip.progress(s??0,trail.length)
     profile.move(s,point?.h)
     let text
     if (s!=null) {
       const {before,after,h} = point
       const where = previewSight ? sightName(previewSight.landmark) : [before,after].filter(Boolean).map(p=>label(p.id)).join(' → ')
-      text = [km(s),meters(h),where].join(' · ')
+      text = narrow.matches && !strip.open && playS!=null ?
+        km(s)+' · '+(touring?sightName(touring.landmark):label((before||after).id)):
+        [km(s),meters(h),where].join(' · ')
       if (selected?.landmark && hover==null && playS==null) text = tr('最近点 ','Nearest ')+text
     } else {
-      text = km(trail.length)+' · '+tr('累计爬升 ','Ascent ')+meters(totalGain)
+      text = km(trail.length)+' · '+(narrow.matches && !strip.open?'↑ ':tr('累计爬升 ','Ascent '))+meters(totalGain)
     }
     if (playing?.blocked) text = tr('地形尚未就绪，请点继续重试','Terrain pending. Resume to retry.')
     if ($('readout').textContent!==text) $('readout').textContent = text
@@ -409,6 +458,7 @@
   }
   function select(item,back=false,changingRoute=false) {
     stop()
+    readingTour=false
     selected = item
     reverse = back
     hover = previewSight = playS = undefined
@@ -443,6 +493,7 @@
       const pin = element('button',label(station.id),()=>select(station))
       pin.className = 'pin'
       pin.dataset.id = station.id
+      if (station.id==='yuhuangding') pin.append(element('span',''))
       pin.style.visibility = 'hidden'
       $('pins').append(pin)
       pins.set(station,pin)
@@ -467,6 +518,15 @@
     viewer.camera.setView(overview())
   }
   function overview() {
+    const left = narrow.matches ? 0 : $('panel').offsetWidth
+    const right = narrow.matches ? 58 : $('routes').offsetWidth
+    const offset = (left-right)/2
+    if (data.id==='hongmen') {
+      // The trailhead is much closer than the camera target. Limit the
+      // horizontal shift to keep Red Gate clear of the map controls.
+      const width = canvas.clientWidth
+      return MountTai.redGateView(trail,width,canvas.clientHeight,Math.min(width*.055,offset))
+    }
     const vertices = data.parts[0].vertices
     const center = i=>{
       const values = vertices.map(v=>v[i])
@@ -477,9 +537,6 @@
     const heading = data.id==='taohuayu'?16:data.id==='dongyudao'?-15:27
     let range = (fit?.rangeMeters ?? trail.length*2)*stretch
     // Center the climb between the trail guide and the route selector.
-    const left = narrow.matches ? 0 : $('panel').offsetWidth
-    const right = $('routes').offsetWidth
-    const offset = (left-right)/2
     const halfWidth = Math.max(60,(canvas.clientWidth-left-right)/2-30)
     const focal = canvas.clientHeight/(2*Math.tan(Math.PI/12))
     const angle = heading*Math.PI/180, tilt = 36*Math.PI/180
@@ -518,7 +575,7 @@
       rangeMeters:interval ? Math.max(2700,(item.endS-item.startS)*3.1)*padding : p ? 2150 : 2600,
       headingDegrees:heading+direction+(interval && !reverse?32:0),tiltDegrees:interval?48:42}
     const target = [...point.coordinate,point.h]
-    if (p && narrow.matches && $('panel').offsetTop>8) {
+    if (p && narrow.matches && canvas.clientWidth<600 && $('panel').offsetTop>8) {
       // Center the pin in the gap above the bottom sheet. Offset only
       // the camera target, using the same 30° vertical FOV as overview().
       const height = canvas.clientHeight
@@ -543,19 +600,24 @@
     const button = $('play')
     if (button.dataset.state===state) return
     button.dataset.state = state
+    $('scene').classList.toggle('running',state==='playing')
     button.querySelector('span').textContent = {
       play:tr('播放','Play'),playing:tr('暂停','Pause'),paused:tr('继续','Resume'),done:tr('重播','Replay')
     }[state]
     button.querySelector('path').setAttribute('d',state==='playing'?'M6 4h4v16H6ZM14 4h4v16h-4Z':'M6 4l13 8-13 8Z')
   }
-  function stop() {
+  function pause() {
+    if (playing && !playing.paused) play()
+  }
+  function stop(keepPosition=false) {
+    const interrupted = keepPosition && (playing || $('play').dataset.state==='paused')
     showingOverview = false
     const current = flight
     flight = playing = null
     showTour(null)
     current?.cancel()
     viewer?.camera.stopMotion()
-    playLabel('play')
+    playLabel(interrupted?'paused':'play')
   }
   async function approach(run,target,options,next) {
     try {
@@ -577,6 +639,14 @@
   function play() {
     if (!ready) return
     const camera = viewer.camera
+    if (readingTour) {
+      readingTour=false
+      detail(selected)
+    }
+    if (narrow.matches && (!playing || playing.paused)) {
+      expand(false)
+      strip.collapse()
+    }
     if (playing) {
       // A short SDK pause for terrain is independent of the user's pause.
       playing.paused = !playing.paused
@@ -585,6 +655,7 @@
       } else if (flight) camera.resumeMotion()
       else playing.coverage = null
       playing.blocked = false
+      playLabel(playing.paused?'paused':'playing')
       schedule()
       return
     }
@@ -597,7 +668,6 @@
     playS = from
     playing = trail.playback(from,end)
     playing.end = end
-    if (narrow.matches) expand(false)
     const run = playing
     run.from = from
     run.durationMs = Math.max(8500,(end-from)*6)
@@ -656,34 +726,46 @@
       if (done) playS = playing.end
       playing = null
       showTour(null)
-      playLabel(done?'done':'play')
+      playLabel(done?'done':'paused')
     }
   }
 
   function renderPins(view) {
-    const reserved = ['panel','tour','toggle','tools','routes','credit','scale','layers','notice','directory']
+    const rect = canvas.getBoundingClientRect()
+    const reserved = ['panel','tour','toggle','switch-route','tools','routes','credit','scale','layers','notice','directory']
       .map($).concat(document.querySelector('nav'),document.querySelector('header'))
-      .filter(e=>e.offsetWidth).map(e=>e.getBoundingClientRect())
+      .filter(e=>e.offsetWidth).map(e=>{
+        const r=e.getBoundingClientRect()
+        return {left:r.left-rect.left,right:r.right-rect.left,top:r.top-rect.top,bottom:r.bottom-rect.top}
+      })
     const score = p=>p===selected ? 0 : selected===section &&
       (p.s===section.startS || p.s===section.endS) ? 1 :
-      ['yuhuangding',data.id].includes(p.id)?2 : p.id==='nantianmen'?3:4
+      p.id==='yuhuangding'?2 : p.id===data.id?3 : p.id==='zhongtianmen'?4 : p.id==='nantianmen'?5:6
     const widthPx = canvas.clientWidth, heightPx = canvas.clientHeight
     const occupied = []
     const widthByPin = new Map([...pins.values()].map(pin=>[pin,pin.offsetWidth]))
-    const limit = Math.min(narrow.matches?6:15,Math.floor((narrow.matches?2:5)+19000/view.rangeMeters))
+    const limit = Math.min(narrow.matches?3:15,Math.floor((narrow.matches?1:5)+19000/view.rangeMeters))
+    // Dense labels have equivalent buttons in the guide. Keep a selected
+    // point first, then reserve uninterrupted room for touch navigation.
+    const capacity=narrow.matches ? Math.max(2,Math.floor(widthPx*heightPx/(english?66000:47000))) : Infinity
     const available = []
     const featured = playing ? touring : selected?.landmark ? selected : null
-    function place(pin,screen,width,gap) {
-      if (!screen) return false
+    function place(pin,screen,width,gap,lift=0) {
+      if (!screen || occupied.length>=capacity) return false
       const {x,y} = screen
       if (occupied.some(p=>Math.hypot(x-p.x,y-p.y)<gap)) return false
-      const top = y-14, bottom = y+14
-      const left = [x+4,x-4-width].find(left=>left>2 && left+width<widthPx-2 &&
+      const top = y-14-lift, bottom = y+14-lift
+      const options = lift ? [x-width/2] : [x+4,x-4-width]
+      const left = options.find(left=>left>2 && left+width<widthPx-2 &&
         top>2 && bottom<heightPx-22 &&
         !reserved.some(r=>r.left<left+width+5 && r.right>left-5 && r.top<bottom+2 && r.bottom>top-2))
       if (left===undefined) return false
       occupied.push(screen)
-      pin.classList.toggle('flip',left<x)
+      pin.classList.toggle('flip',!lift && left<x)
+      if (lift) {
+        pin.style.setProperty('--lift',lift+'px')
+        reserved.push({left:x-5,right:x+5,top:bottom,bottom:y+5})
+      }
       pin.style.transform = 'translate('+left+'px,'+top+'px)'
       reserved.push({left,right:left+width,top,bottom})
       return true
@@ -704,7 +786,23 @@
     if (featured && (!playing || $('show-sights').checked)) sight(featured)
     for (const station of [...pins.keys()].sort((a,b)=>score(a)-score(b))) {
       const pin = pins.get(station)
-      pin.style.visibility = place(pin,stroke.at(station.s),widthByPin.get(pin),25)?'':'hidden'
+      const width = widthByPin.get(pin)
+      const summit = station.id==='yuhuangding'
+      let screen,raised=false
+      if (summit && !playing && (!selected || station===selected)) {
+        // Treat the summit as a destination while exploring. A foreground
+        // ridge can hide the last GPX vertex. Keep the line depth-tested
+        // and lift just the label above the projected endpoint.
+        const point = trail.at(station.s)
+        const peak = viewer.project([...point.coordinate,point.h])
+        if (peak.visible && peak.y<heightPx) {
+          screen = peak
+          const lift = Math.max(30,Math.min(44,heightPx*.06))
+          raised = place(pin,peak,width,25,lift) || place(pin,peak,width,25,24)
+        }
+      }
+      if (summit) pin.classList.toggle('raised',raised)
+      pin.style.visibility = raised || place(pin,screen ?? stroke.at(station.s),width,25)?'':'hidden'
     }
     if ($('show-sights').checked) {
       for (const row of rows) {
@@ -755,8 +853,6 @@
     stroke.draw(view,scene,canvas.clientWidth,canvas.clientHeight,selected===section,schedule,!!playing && !playing.paused)
     renderPins(view)
     updateCursor()
-    $('north').firstElementChild.style.transform = 'rotate('+(-view.headingDegrees)+'deg)'
-    $('tilt').textContent = view.tiltDegrees>1?'2D':'3D'
     const scale = TerraViewerStatus.scale(view,6371000,c=>viewer.project(c))
     $('scale').hidden = !scale
     if (scale) {
@@ -778,6 +874,7 @@
     if (ground?.source!=='rendered-surface') return
     const matches = trail.match(ground.coordinate,{point,project:c=>viewer.project([...c,ground.heightMeters]),currentS:playS ?? selected?.s})
     if (matches.length===1) select({s:matches[0]})
+    if (!matches.length && narrow.matches) expand(false)
     if (matches.length>1) {
       $('choices').replaceChildren(tr('选择里程','Choose distance'),
         ...matches.map(s=>element('button',km(s),()=>select({s}))))
@@ -797,18 +894,10 @@
       const rect = canvas.getBoundingClientRect()
       pick({x:e.clientX-rect.left,y:e.clientY-rect.top})
     }
-    $('in').onclick = ()=>{stop();viewer.camera.zoomBy(.65)}
-    $('out').onclick = ()=>{stop();viewer.camera.zoomBy(1.55)}
-    $('north').onclick = ()=>{stop();viewer.camera.northUp()}
-    $('tilt').onclick = ()=>{
-      stop()
-      if (viewer.camera.getView().tiltDegrees>1) viewer.camera.topDown()
-      else viewer.camera.setTilt(48)
-    }
     $('play').onclick = play
     window.addEventListener('keydown',e=>{
       if (e.key==='Escape' && !$('info').open && !$('atlas').open) {
-        stop()
+        stop(true)
         $('choices').hidden = true
         expand(false)
       }
@@ -817,8 +906,10 @@
       watchStartup()
       if (!viewer) return
       if (document.hidden) {
-        if (playing) playing.paused = true
-        viewer.camera.pauseMotion()
+        // viewer.pause() can end the underlying camera motion. Keep the
+        // distance so one tap can resume the same trail or selected climb.
+        if (playing) stop(true)
+        else viewer.camera.pauseMotion()
         viewer.pause()
       } else {
         viewer.resume()
@@ -838,6 +929,7 @@
     schedule()
   }
   function chooseRoute(row) {
+    switcher(false)
     if (row.data===data) return
     stop()
     profile?.destroy()
@@ -849,6 +941,8 @@
     rows = []
     totalGain = trail.stats().gain
     section = data.sections[0]
+    $('current-route').textContent = label(data.id)
+    $('panel').dataset.scroll = '0'
     $('trail-name').textContent = label(data.id)+' → '+tr('玉皇顶','Summit')
     document.documentElement.dataset.route = data.id
     ShowcaseScene.update({route:data.id})
@@ -863,9 +957,7 @@
     if (ready) drawRoute()
   }
   try {
-    const result = await fetch('./trails.json'+rev,{signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])})
-    if (!result.ok) throw Error('Trails HTTP '+result.status)
-    const routes = MountTai.load(await result.json())
+    const routes = MountTai.load(await ShowcaseGlobe.loadData('./trails.json'+rev,signal))
     if (signal.aborted) return
     for (const row of routes) {
       const button = element('button',label(row.id),()=>chooseRoute(row))
@@ -886,7 +978,13 @@
     watchStartup()
     const instance = await ShowcaseGlobe.create({canvas,initialView:overview(),credit:$('credit'),
       maxDpr:1.5,terrainPixelError:1.5,imageryPixelError:2,
-      signal:mapLife.signal,onStart:stop,onResize(){
+      adjustCamera:action=>{
+        stop(true)
+        viewer.interaction.cancel()
+        action(viewer.camera)
+        schedule()
+      },
+      signal:mapLife.signal,onStart:()=>stop(true),onResize(){
         if (playing) playing.coverage = null
         if (viewer && ready && showingOverview) showOverview()
         schedule()

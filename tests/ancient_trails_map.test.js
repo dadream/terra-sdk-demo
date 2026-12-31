@@ -43,7 +43,7 @@ async function setup({width=1000,error,coverage=true,insets}={}) {
   const picks=[],clicks=[],flights=[],errors=[],frames=new Map(),listeners=new Map()
   const status = {scene:{coverage:{current:coverage},status:'ready',camera:{mode:'idle'},
     revisions:{model:1,presented:1},waitingReasons:[]},imageryId:'bing-aerial'}
-  const samples=[],depth=[],projections=[],views=[],timers=new Map()
+  const samples=[],depth=[],projections=[],timers=new Map()
   let frameId=0,options,view
   const camera = {
     getView:()=>view,setView:goal=>{view=goal},stopMotion(){},
@@ -96,7 +96,7 @@ async function setup({width=1000,error,coverage=true,insets}={}) {
   runInNewContext(source,browser)
   const loaded = browser.window.HuihangMap.create({canvas,overlay,signal:controller.signal,trail,
     onPlace:id=>clicks.push(id),onSelect:s=>picks.push(s),onError:error=>errors.push(error),
-    insets,onView:angles=>views.push(angles),onImageryFailure:failed=>{ viewer.reduced=failed }})
+    insets,onImageryFailure:failed=>{ viewer.reduced=failed }})
   function paint() {
     const before = depth.length
     for (const [id,fn] of [...frames]) if (frames.delete(id)) fn()
@@ -121,7 +121,7 @@ async function setup({width=1000,error,coverage=true,insets}={}) {
   const pins = ()=>overlay.children.filter(node=>node.className==='map-pin')
   const layer = id=>overlay.children[0].children.find(node=>node.attributes.id===id).attributes
   return {loaded,controller,document,options,viewer,camera,frames,listeners,status,paint,pointer,
-    picks,clicks,errors,flights,pins,layer,overlay,timeout,timers,settle,samples,depth,projections,views}
+    picks,clicks,errors,flights,pins,layer,overlay,timeout,timers,settle,samples,depth,projections}
 }
 
 test('the initial terrain and imagery gate the GPX route; partial cuts retain exact chainage',async ()=>{
@@ -219,9 +219,9 @@ test('place flight uses the original point; interruption, stale failures and bac
   flights[1].resolve({status:'cancelled'})
   await Promise.all([first,second])
   assert.deepEqual(errors,[])
-  map.tilt()
-  map.north()
-  map.zoom(.5)
+  options.adjustCamera(c=>c.setTilt(0))
+  options.adjustCamera(c=>c.northUp())
+  options.adjustCamera(c=>c.zoomBy(.5))
   assert.equal(camera.getView().tiltDegrees,0)
   assert.equal(camera.getView().headingDegrees,0)
   map.overview()
@@ -393,9 +393,9 @@ test('gesture, page visibility and disposal cancel outstanding probes, including
 })
 
 test('late village heights appear in top-down view on statechange alone, without another cut',async ()=>{
-  const {loaded,viewer,listeners,paint,frames,pins,depth,samples,timers} = await setup()
+  const {loaded,options,viewer,listeners,paint,frames,pins,depth,samples,timers} = await setup()
   const map = await loaded
-  map.tilt()
+  options.adjustCamera(c=>c.setTilt(0))
   viewer.missing=true
   map.update({section:all,places:[{id:'late',name:'晚到',lon:118.02,lat:30,s:2000}]})
   paint()
@@ -414,9 +414,9 @@ test('late village heights appear in top-down view on statechange alone, without
 })
 
 test('persistent misses back off, a final state event is not lost and teardown clears a pending retry',async ()=>{
-  const {loaded,viewer,listeners,paint,frames,pins,samples,timers,timeout,controller,status} = await setup()
+  const {loaded,options,viewer,listeners,paint,frames,pins,samples,timers,timeout,controller,status} = await setup()
   const map = await loaded
-  map.tilt()
+  options.adjustCamera(c=>c.setTilt(0))
   viewer.missing=true
   map.update({section:all,places:[{id:'late',name:'晚到',lon:118.02,lat:30,s:2000}]})
   paint()
@@ -461,12 +461,12 @@ test('waiting for a surface flight suppresses probes even if the scene still rep
 
 test('asymmetric panel margins affect the terrain target and pin layout, while tools follow the camera',async ()=>{
   const bounds = {left:320,right:72,top:105,bottom:30}
-  const {loaded,options,views,pins,paint,camera} = await setup({insets:()=>bounds})
+  const {loaded,options,pins,paint,camera} = await setup({insets:()=>bounds})
   const map = await loaded
   const initial = options.initialView
   assert.ok(initial.target.longitudeDegrees<118.04)
   assert.ok(initial.target.latitudeDegrees>30)
-  assert.equal(views[0].headingDegrees,initial.headingDegrees)
+  assert.equal(camera.getView().headingDegrees,initial.headingDegrees)
   const places = [{id:'left',name:'甲',lon:118.02,lat:30},{id:'center',name:'乙',lon:118.05,lat:30}]
   map.update({section:all,places})
   paint()
@@ -476,9 +476,9 @@ test('asymmetric panel margins affect the terrain target and pin layout, while t
   paint()
   assert.equal(pins().length,2)
   assert.ok(camera.getView().target.longitudeDegrees>118.04)
-  map.north()
-  map.tilt()
+  options.adjustCamera(c=>c.northUp())
+  options.adjustCamera(c=>c.setTilt(0))
   paint()
-  assert.equal(views.at(-1).headingDegrees,0)
-  assert.equal(views.at(-1).tiltDegrees,0)
+  assert.equal(camera.getView().headingDegrees,0)
+  assert.equal(camera.getView().tiltDegrees,0)
 })

@@ -6,7 +6,6 @@
   const km = s=>(s/1000).toFixed(2)+' km'
   const meters = h=>Math.round(h)+' m'
   const lifetime = new AbortController(), {signal}=lifetime
-  const small = matchMedia('(max-width:760px)')
   const buttons = [...document.querySelectorAll('[data-section]')]
   const stories = {
     all:[tr('从绩溪翻山到临安','From Jixi to Lin’an'),
@@ -38,21 +37,32 @@
     浙基田:tr('浙基田隶属浙江临安的浙川村。从山路上离它最近的位置到终点，还有约 310 米。','Zhejitian is part of Zhechuan in Lin’an, Zhejiang. The track continues for about 310 m past the closest point.')
   }
   let drawer
+  const strip=RoadPanel.create({close:()=>panel(null),change:()=>map?.refreshPins(),signal})
+  const small=strip.compact
   function panel(view) {
     const changed=drawer!==view
     drawer=view
+    if(view) strip.collapse()
+    $('scene').classList.toggle('with-drawer',!!view)
     $('panel').hidden=!view
     $('story').hidden=view!=='guide'
     $('localities').hidden=view!=='places'
     $('toggle-guide').setAttribute('aria-expanded',String(view==='guide'))
     $('toggle-places').setAttribute('aria-expanded',String(view==='places'))
-    if (view) $(view==='guide'?'story':'localities').scrollTop=0
+    $('drawer-title').textContent=view==='guide'?tr('古道导览','Trail guide'):tr('周边地名','Nearby places')
     if (changed && map) map.refreshPins()
   }
   function insets() {
-    if (small.matches) return {left:8,right:45,top:128,bottom:40}
-    return {left:drawer?$('panel').offsetLeft+$('panel').offsetWidth+12:16,
-      right:70,top:innerWidth<1020?120:92,bottom:36}
+    const scene=$('scene').getBoundingClientRect()
+    const panel=$('panel').getBoundingClientRect()
+    const bar=$('profile').getBoundingClientRect()
+    const footer=document.querySelector('footer').getBoundingClientRect()
+    const nav=document.querySelector('nav').getBoundingClientRect()
+    const actions=document.querySelector('.actions').getBoundingClientRect()
+    return {left:drawer && panel.width<scene.width*.6?panel.right-scene.left+10:8,
+      right:$('tools').hidden?64:scene.right-$('tools').getBoundingClientRect().left+6,
+      top:Math.max(actions.bottom,nav.bottom)-scene.top+6,
+      bottom:Math.max(28,scene.bottom-footer.top+6,!drawer && bar.top>scene.top?scene.bottom-bar.top+6:0)}
   }
   function resetLayout() {
     panel(small.matches?null:'guide')
@@ -60,7 +70,11 @@
   resetLayout()
   $('toggle-guide').onclick=()=>panel(drawer==='guide'?null:'guide')
   $('toggle-places').onclick=()=>panel(drawer==='places'?null:'places')
-  $('close').onclick=()=>panel(null)
+  $('close').onclick=()=>{
+    const trigger=$('toggle-'+drawer)
+    panel(null)
+    trigger.focus({preventScroll:true})
+  }
   $('back-guide').onclick=()=>panel('guide')
   small.addEventListener('change',resetLayout,{signal})
   for (const id of ['source','help']) $(id).onclick = ()=>{
@@ -87,7 +101,7 @@
     document.documentElement.dataset.scene='failed'
     $('tools').hidden=true
     $('quality').hidden=true
-    $('nearest').hidden=true
+    $('to-trail').hidden=$('nearest').hidden=true
     $('status').hidden=false
     $('status').textContent=trail?tr('地形暂不可用，仍可浏览剖面与地名。','Terrain unavailable. Profile and places remain available.'):
       tr('路线数据加载失败。','Trail data unavailable.')
@@ -98,7 +112,9 @@
   }
   function read(s=locked) {
     const point=trail.at(s)
-    $('readout').textContent=km(point.s)+'　'+meters(point.h)
+    $('distance').textContent=km(point.s)
+    $('elevation').textContent=meters(point.h)
+    strip.progress(point.s,trail.length)
     profile.move(point.s,point.h)
     map?.move(point.s)
   }
@@ -109,7 +125,9 @@
     $('place-name').textContent=selected?.name || tr('沿途与周边','Along the trail')
     $('kind').textContent=selected?.kind || ''
     $('note').textContent=selected?.featured?notes[selected.name]:''
-    $('nearest').hidden=!selected || !map
+    $('to-trail').hidden=$('nearest').hidden=!selected || !map
+    const chapter=buttons.find(button=>button.dataset.section===section.id)
+    $('summary-name').textContent=selected?.name || (locked===trail.peak?labels.peak:chapter.querySelector('span').textContent)
     for (const b of $('stops').children)
       b.setAttribute('aria-pressed',String(b.dataset.id===(selected?.id || (locked===trail.peak?'peak':''))))
     $('details').textContent=selected?
@@ -125,6 +143,7 @@
     read()
   }
   function showSection(id) {
+    if(section?.id!==id) $('story').scrollTop=0
     section=trail.sections.find(s=>s.id===id)
     const {startS,endS,rise}=section
     for (const b of buttons) b.setAttribute('aria-pressed',String(b.dataset.section===id))
@@ -159,7 +178,11 @@
   }
   function choose(id) {
     const place=places.find(p=>p.id===id)
-    if (place) { panel('places'); locate(place.s,place) }
+    if (place) {
+      panel(small.matches?null:'places')
+      $('localities').scrollTop=0
+      locate(place.s,place)
+    }
     else chapter(section.id)
   }
   function filter() {
@@ -185,11 +208,8 @@
     }))
   }
   try {
-    const response=await fetch('./huihang.json'+rev,{mode:'same-origin',redirect:'error',
-      signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])})
-    if (!response.ok) throw Error('Trail HTTP '+response.status)
-    trail=HuihangTrail.load(await response.json())
-    signal.throwIfAborted()
+    trail=HuihangTrail.load(await ShowcaseGlobe.loadData('./huihang.json'+rev,signal))
+    if (signal.aborted) return
     const query=ShowcaseScene.initial
     if ([...$('radius').options].some(o=>o.value===query.get('radius')))
       $('radius').value=query.get('radius')
@@ -203,7 +223,7 @@
       else update()
     }
     $('places').onchange=()=>choose($('places').value)
-    $('nearest').onclick=()=>{if (small.matches) panel(null); map?.fly(locked)}
+    $('to-trail').onclick=$('nearest').onclick=()=>{if (small.matches) panel(null); map?.fly(locked)}
     for (const b of buttons) {
       const part=trail.sections.find(s=>s.id===b.dataset.section)
       b.querySelector('small').textContent=km(part.endS-part.startS)
@@ -216,12 +236,9 @@
     $('status').textContent=tr('正在加载三维地形…','Loading terrain…')
     map=await HuihangMap.create({canvas:$('globe'),overlay:$('overlay'),credit:$('credit'),signal,trail,
       onPlace:choose,onSelect:s=>locate(s),onError:failure,insets,
-      onView:({headingDegrees,tiltDegrees})=>{
-        $('north').firstElementChild.style.transform='rotate('+(-headingDegrees)+'deg)'
-        $('tilt').textContent=tiltDegrees>1?'2D':'3D'
-      },
+      onBlank:()=>{if(small.matches && drawer) panel(null)},
       onImageryFailure:failed=>{ $('quality').hidden=!failed }})
-    signal.throwIfAborted()
+    if (signal.aborted) return
     $('status').hidden=true
     $('tools').hidden=false
     $('retry-images').onclick=()=>{
@@ -229,10 +246,11 @@
       map.retry()
       retryTimer=setTimeout(()=>{ $('retry-images').disabled=false },5000)
     }
-    $('plus').onclick=()=>map.zoom(.65)
-    $('minus').onclick=()=>map.zoom(1.55)
-    $('north').onclick=()=>map.north()
-    $('tilt').onclick=()=>map.tilt()
+    $('reset').onclick=()=>{
+      if(small.matches) panel(null)
+      if(section.id==='all') map.overview()
+      else map.frame(section)
+    }
     update()
     if (selected) map.fly(locked,selected)
     else if (section.id!=='all') map.frame(section)

@@ -245,6 +245,7 @@ module.exports = function selfHost({packages,info}) {
       <p>${t('结束试用时关闭标签页，在终端按 Ctrl+C，然后执行 exit 退出专用 Bash。退出钩子会停止本次容器并保留作业目录。正式部署请在自己的 HTTPS 网关转发 /terra/v1/，分别配置公共与私有访问策略。',
         'To finish, close the tab, press Ctrl+C in the terminal and run exit to leave the dedicated shell. The exit trap stops the trial containers and keeps the job directory. For production, route /terra/v1/ through your own HTTPS gateway with separate public and private access controls.')}</p>
     </section>
-    <div class="resource-bar">${link('/skills/','构建与托管 Skills','Build and hosting skills')}${link('/docs/quickstart/','SDK 接入','SDK quick start')}${link('/docs/#faq','常见问题','Troubleshooting')}</div>
+    <div class="resource-bar">${link('/skills/','构建与托管 Skills','Build and hosting skills')}${link('/docs/quickstart/','SDK 接入','SDK quick start')}${link('/docs/#faq','常见问题','Troubleshooting')}
+      ${link('/contact/?topic=integration','联系作者评估部署 →','Discuss deployment →')}</div>
   </main>`
 }

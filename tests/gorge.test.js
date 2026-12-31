@@ -31,6 +31,7 @@ async function page({hash='',width=1200,english=false,covered=true,failure,reduc
   let motion,view
   const camera = {
     getView:()=>view,setView:goal=>{view=goal},getMotionState:()=>motion,
+    zoomBy(factor) { view={...view,rangeMeters:view.rangeMeters*factor}; motion=null },
     startOrbit(center,options) { motion={mode:'orbiting',center,options} },
     pauseMotion() { motion.paused=true },
     resumeMotion() { motion.paused=false },
@@ -55,7 +56,7 @@ async function page({hash='',width=1200,english=false,covered=true,failure,reduc
     navigator:{},matchMedia:()=>({matches:reduced}),console:{error() {}},
     setTimeout:(fn,ms)=>{browser.timer=fn;return ms},clearTimeout(){},
     TerraSiteI18n:{language:english?'en':'zh-CN'},TerraViewerStatus:{scale:()=>null},
-    ShowcaseGlobe:{imageryId:'bing-aerial',create:async options=>{
+    ShowcaseGlobe:{imageryId:'bing-aerial',zoomIn:1/1.4,zoomOut:1.4,create:async options=>{
       browser.options = options
       view = options.initialView
       if (failure) throw Error(failure)
@@ -113,6 +114,26 @@ test('a later preset wins over stale failures and a manual gesture stops orbit a
   nodes.home.onclick()
   assert.equal(camera.getView().tiltDegrees,0)
   assert.equal(nodes.overview['aria-pressed'],'true')
+})
+
+test('step zoom preserves a pending orbit and resets to the selected preset',async ()=>{
+  const {nodes,camera,browser}=await page({hash:'#valley'})
+  const initial=camera.getView()
+  nodes.orbit.onclick()
+  nodes.plus.onclick()
+  nodes.plus.onclick()
+  nodes.minus.onclick()
+  assert.equal(nodes.orbit.dataset.state,'paused')
+  assert.ok(!camera.getMotionState())
+  const zoomed=camera.getView()
+  assert.ok(Math.abs(zoomed.rangeMeters-initial.rangeMeters/1.4)<1e-6)
+  nodes.orbit.onclick()
+  assert.equal(nodes.orbit.dataset.state,'playing')
+  assert.equal(camera.getMotionState().options.rangeMeters,zoomed.rangeMeters)
+  nodes.reset.onclick()
+  assert.equal(nodes.orbit.dataset.state,'idle')
+  assert.equal(browser.location.hash,'#valley')
+  assert.deepEqual(camera.getView(),initial)
 })
 
 test('the gorge waits for imagery, pauses in the background and releases all viewer subscriptions',async ()=>{

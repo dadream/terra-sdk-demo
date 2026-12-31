@@ -39,7 +39,7 @@ async function setup({mobile=false,english=false,gap,coverage=true}={}) {
   const document=Object.assign(new Element(),{documentElement:new Element(),
     createElement:()=>new Element(),createElementNS:()=>new Element()})
   const frames=new Map(),timers=new Map(),listeners=new Map()
-  const flights=[],errors=[],clicks=[],reads=[],samplings=[],angles=[]
+  const flights=[],errors=[],clicks=[],reads=[],samplings=[]
   const scene={status:'ready',coverage:{current:coverage},camera:{mode:'idle'},revisions:{model:1,presented:1}}
   let view,options,sequence=0
   const camera={
@@ -99,7 +99,7 @@ async function setup({mobile=false,english=false,gap,coverage=true}={}) {
   runInNewContext(source,context)
   const loaded=context.PassesMap.create({canvas,overlay,signal:controller.signal,data,
     insets:()=>margins,onError:e=>errors.push(e),onPlace:id=>clicks.push(id),
-    onView:v=>angles.push(v),label:(p,s)=>s==='china'?'山海关':english?p.en:p.label,
+    label:(p,s)=>s==='china'?'山海关':english?p.en:p.label,
     onImageryFailure:f=>{viewer.degraded=f}})
   function paint() {
     const before=reads.length
@@ -126,7 +126,7 @@ async function setup({mobile=false,english=false,gap,coverage=true}={}) {
   await Promise.resolve()
   paint()
   return {loaded,viewer,document,controller,options,overlay,layer,pins,camera,scene,data,canvas,margins,
-    paint,settle,arrive,frames,timers,timeout,listeners,clicks,reads,samplings,flights,errors,angles}
+    paint,settle,arrive,frames,timers,timeout,listeners,clicks,reads,samplings,flights,errors}
 }
 
 test('desktop and portrait overviews fit all three anchors, panel changes respect manual zoom',async ()=>{
@@ -148,7 +148,7 @@ test('desktop and portrait overviews fit all three anchors, panel changes respec
     margins.left=0
     map.refresh()
     assert.notEqual(camera.getView(),options.initialView)
-    map.zoom(.65)
+    options.adjustCamera(c=>c.zoomBy(.65))
     const zoomed=camera.getView()
     margins.left=40
     options.onResize()
@@ -191,11 +191,11 @@ test('mountain and coast views, opposing town views, national locator and exact 
     selected[0].onclick()
     assert.equal(app.clicks.at(-1),chosen.id)
   }
-  map.tilt()
-  map.north()
+  app.options.adjustCamera(c=>c.setTilt(0))
+  app.options.adjustCamera(c=>c.northUp())
   app.paint()
-  assert.equal(app.angles.at(-1).headingDegrees,0)
-  assert.equal(app.angles.at(-1).tiltDegrees,0)
+  assert.equal(app.camera.getView().headingDegrees,0)
+  assert.equal(app.camera.getView().tiltDegrees,0)
 })
 
 test('portrait framing allows for longer English labels and preserves the scale of the town comparison',async ()=>{

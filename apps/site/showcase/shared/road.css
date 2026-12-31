@@ -16,8 +16,8 @@ button:is([aria-pressed=true],[aria-expanded=true],:active):not(:disabled),#play
   background:var(--active);color:var(--on-gold);box-shadow:inset 0 0 0 1px #ffe4a977}
 ::selection {color:var(--on-gold);background:var(--active)}
 a:hover {color:var(--gold)}
-main {display:grid;grid-template-rows:minmax(0,1fr) clamp(160px,23dvh,248px);height:100dvh;min-height:500px}
-#scene {position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 60% 65%,#254c3d,#091e1b)}
+main.road-view {--profile-height:clamp(172px,23dvh,248px)}
+#scene {position:relative;overflow:hidden;isolation:isolate;container-type:size;background:radial-gradient(ellipse at 60% 65%,#254c3d,#091e1b)}
 #globe,#overlay,#scene::after {position:absolute;inset:0;width:100%;height:100%}
 #globe {display:block;touch-action:none;outline:none}
 #scene::after {content:"";pointer-events:none;background:linear-gradient(118deg,#031915a8,transparent 39%),
@@ -25,29 +25,30 @@ main {display:grid;grid-template-rows:minmax(0,1fr) clamp(160px,23dvh,248px);hei
 header,header a,.actions,header button,nav,h3,footer,.bar,#series,#play,#credit {display:flex;align-items:center;gap:8px}
 header {position:absolute;inset:16px var(--pad) auto;z-index:3;justify-content:space-between;align-items:flex-start;pointer-events:none}
 header a,nav,.actions {pointer-events:auto}
-header svg,#reset svg {width:18px;height:18px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
+header svg {width:18px;height:18px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .brand {text-shadow:0 1px 4px #02120d,0 2px 9px #02120de8}
 header a {width:max-content;font-size:13px}
 h1,h2 {font:700 22px/1.35 var(--serif)}
 h1 {font-size:clamp(28px,2.4vw,40px);letter-spacing:.12em;margin:4px 0}
 .brand small {font-size:12px;letter-spacing:.19em;color:#f1ebce}
 :lang(en) h1 {letter-spacing:0;font-size:24px}
-nav,.actions button,#tools,#status,#quality,#panel,dialog,#profile {
+nav,.actions button,#status,#quality,#panel,dialog,#profile {
   background:var(--surface);border:var(--rule);box-shadow:var(--shadow);border-radius:12px}
 nav {position:absolute;left:50%;transform:translateX(-50%);gap:3px;padding:4px}
-nav button {height:42px;justify-content:center;padding:0 clamp(12px,1.2vw,21px);font-weight:650}
+nav button {min-width:44px;height:44px;justify-content:center;padding:0 clamp(12px,1.2vw,21px);font-weight:650}
 [data-case=cycling] #overview {margin-right:8px;position:relative}
 [data-case=cycling] #overview::after {content:"";position:absolute;top:20%;height:60%;right:-6px;border-right:var(--rule)}
 button i {font:600 11px system-ui;color:var(--mint)}
 button[aria-pressed=true] :is(i,strong,span) {color:inherit!important}
 .actions {margin-top:4px}
-.actions button {padding:0 11px;height:42px;font-size:13px;border-radius:9px;gap:6px}
-#panel {position:absolute;z-index:2;left:var(--pad);top:132px;width:clamp(286px,21vw,320px);
-  max-height:calc(100% - 174px);overflow:auto;overscroll-behavior:contain;padding:18px;
+.actions button {padding:0 11px;height:44px;font-size:13px;border-radius:9px;gap:6px}
+#panel {position:absolute;z-index:2;left:var(--pad);top:154px;width:clamp(286px,21vw,320px);
+  max-height:calc(100% - 196px);overflow:auto;overscroll-behavior:contain;padding:0 16px 14px;
   scrollbar-color:#618779 transparent;scrollbar-width:thin;border-radius:15px}
-#close,dialog button {position:absolute;top:11px;right:10px;border-radius:50%;width:26px;height:26px;
+#close {
   background:var(--base);font:20px/1 system-ui;border:var(--hair)}
-#eyebrow {font-size:12px;color:var(--mint);letter-spacing:.15em;margin-bottom:8px}
+#eyebrow {font-size:12px;color:var(--mint);letter-spacing:.15em}
+div.panel-head {margin-bottom:10px}
 #chapter {letter-spacing:.04em}
 [data-case=cycling] #chapter {font:650 19px/1.3 system-ui;letter-spacing:0}
 #summary {margin:7px 0 12px;color:var(--body);font-size:13px;line-height:1.7}
@@ -56,11 +57,11 @@ button[aria-pressed=true] :is(i,strong,span) {color:inherit!important}
 .metrics strong {display:block;font-size:18px;color:var(--gold)}
 h3 {margin:14px 0 6px;font-size:14px;justify-content:space-between}
 h3 small {font-weight:400}
-#stops button,#ranks button {width:100%;height:34px;padding:0 8px;display:flex;align-items:center;gap:10px;font-size:13px}
+#stops button,#ranks button {width:100%;min-height:44px;padding:0 8px;display:flex;align-items:center;gap:10px;font-size:13px}
 #stops button span,#ranks button strong {color:var(--mint);margin-left:auto}
 #stops button:before {content:"";width:6px;height:6px;background:var(--mint);border:1px solid var(--trail);border-radius:50%}
 #stops button[aria-pressed=true]:before {background:currentColor;border-color:currentColor}
-#continuous {width:100%;margin-top:7px;font-size:12px;padding:6px;border:var(--rule);color:var(--mint)}
+#continuous {width:100%;min-height:44px;margin-top:7px;font-size:12px;padding:6px;border:var(--rule);color:var(--mint)}
 #overlay {pointer-events:none;z-index:1}
 #outline {stroke:#092420cf;stroke-width:8}
 #track {stroke:var(--trail);stroke-width:4}
@@ -72,12 +73,7 @@ h3 small {font-weight:400}
 .pin::before,.pin::after {content:"";position:absolute;left:50%;background:var(--mint);transform:translateX(-50%)}
 .pin::before {height:16px;width:1px;top:100%}
 .pin::after {height:6px;width:6px;border:2px solid var(--base);border-radius:50%;top:36px}
-#tools,#quality,#status,footer {position:absolute;z-index:2}
-#tools {right:var(--pad);top:52%;transform:translateY(-50%);display:grid;width:42px;overflow:hidden}
-#tools button {height:42px;font:23px/1 system-ui}
-#tools button+button {border-top:var(--rule)}
-#tools #tilt {font-size:14px;font-weight:650}
-#north svg {width:30px;height:30px;display:block;margin:auto}
+#quality,#status,footer {position:absolute;z-index:2}
 #status {top:48%;left:55%;transform:translate(-50%,-50%);width:max-content;max-width:80%;padding:10px 16px}
 #quality {bottom:40px;right:var(--pad);font-size:12px;padding:8px 12px}
 #quality button,#status button {color:var(--gold);margin-left:12px}
@@ -87,13 +83,16 @@ footer>span:first-child {margin-right:auto}
 #credit {pointer-events:auto}
 #profile {display:flex;flex-direction:column;margin:0 var(--pad) 12px;padding:0 18px 8px;min-width:0;
   background-image:linear-gradient(175deg,var(--surface),var(--base) 70%)}
-.bar {min-height:clamp(48px,6dvh,65px);white-space:nowrap;gap:12px}
+.bar {min-height:clamp(56px,6dvh,65px);white-space:nowrap;gap:12px}
 .bar>svg {width:40px}
 .bar h2 {font-size:20px;letter-spacing:.05em}
 #readout {border-left:var(--rule);padding-left:15px;font-weight:650;color:var(--body)}
 #hint {margin-left:auto}
 #series {background:var(--base);border:var(--hair);padding:2px;border-radius:9px;gap:3px}
-#series button,#play {font-weight:600;font-size:13px;padding:5px 15px}
+#series button,#play,#rank-step button {font-weight:600;font-size:13px;padding:5px 12px;min-width:44px;min-height:44px}
+#rank-step {display:flex;align-items:center;gap:4px}
+#rank-step button {font:24px/1 system-ui;background:var(--raised);color:var(--mint);border:var(--hair)}
+#rank-step button:hover {background:var(--hover)}
 #play {min-width:88px;justify-content:center;min-height:34px}
 #play svg {fill:currentColor;width:18px;height:18px}
 #play:hover:not(:disabled) {background:var(--gold)}
@@ -115,59 +114,91 @@ dialog {width:min(530px,92vw);max-height:82dvh;color:var(--ink);padding:24px}
 dialog::backdrop {background:#001612ab}
 dialog p {margin-top:14px;line-height:1.75;color:var(--body);overflow-wrap:anywhere}
 dialog .meta {color:var(--mint)}
-@media(max-height:890px) {
-  #panel {top:118px;max-height:calc(100% - 153px);padding:12px 15px}
-  #stops button,#ranks button {height:27px}
-  #eyebrow {margin-bottom:4px}
-  #summary {margin:6px 0 8px;line-height:1.5}
-  h3 {margin:8px 0 3px}
-  .metrics {padding:6px 0}
-}
-@media(max-width:1100px) {
-  .actions button span {display:none}
+
+@media(max-width:1230px) {
+  #hint,.actions button span {display:none}
+  .actions button {justify-content:center;width:44px;padding:0}
+  #series,#play,#rank-step {margin-left:auto}
+  #rank-step+#series {margin-left:0}
   nav button {padding-inline:10px;gap:6px}
   :lang(en) h1 {font-size:20px}
 }
 @media(max-width:990px) {
   nav {top:56px}
   .brand small {display:none}
-  #hint {display:none}
-  #series,#play {margin-left:auto}
   h1 {font-size:23px}
   header {top:8px}
+  #panel {top:128px;max-height:calc(100% - 170px)}
+  .bar h2,.bar>svg {display:none}
 }
-@media(max-width:800px) {
-  :root {--pad:10px}
-  #profile {margin:0;border-inline:0;border-radius:0;padding:0 9px 4px}
-  nav {top:59px;max-width:100%;padding:3px}
-  nav button {font-size:13px;height:35px;padding-inline:9px;gap:4px}
-  .actions button {width:38px;height:38px;justify-content:center;padding:0}
-  #tools {right:8px;width:35px;top:calc(50% + 26px)}
-  #tools button {height:36px}
-  #panel {top:118px;max-height:calc(100% - 168px);max-width:calc(100% - 63px);padding:12px}
-  #stops button,#ranks button {height:36px}
-  #status {left:50%}
-  #quality {bottom:45px}
-  footer {font-size:10px;gap:1px 7px}
-  .bar {gap:7px}
-  .bar h2 {font-size:17px}
-  .bar>svg {display:none}
-  #readout {font-size:12px;padding-left:7px}
-  #series button,#play {padding-inline:10px}
-}
-@media(max-width:580px) {
-  #profile h2 {display:none}
-  #readout {padding:0;border:0}
-  nav button i {display:none}
-  :lang(en) nav button {font-size:11px;padding-inline:5px}
-  #overview svg {display:none}
-  #series button {padding-inline:6px}
-}
-@media(max-width:380px) {
-  nav button {font-size:11px;padding-inline:5px}
-  :lang(en) nav button {font-size:10px;padding-inline:3px}
-  #readout {font-size:11px}
+@media(max-width:800px),(max-height:600px) {
+  .brand {display:flex;align-items:center;margin-left:-6px;gap:2px}
+  .brand small,.actions button span,.bar>svg,.bar h2,#hint {display:none}
+  h1,:lang(en) h1 {font-size:18px;margin:0;letter-spacing:.04em}
+  .actions {margin-top:0;gap:6px}
+  .actions button {justify-content:center;width:44px;padding:0}
+  nav {top:52px;max-width:100%;padding:2px;gap:2px}
+  nav button {font-size:13px;padding-inline:9px;gap:4px}
+  #panel {top:auto;bottom:30px;max-height:min(36dvh,100% - 150px);width:min(344px,100% - 74px);
+    padding:0 11px 12px;display:flex;flex-direction:column}
+  #panel>* {flex:none}
+  #panel #summary {order:1}
+  #panel .metrics {order:2}
+  #chapter,[data-case=cycling] #chapter {font-size:17px}
+  #summary {margin:6px 0 9px;line-height:1.5}
+  h3 {margin:10px 0 3px}
+  .metrics {padding:6px 0}
   .metrics strong {font-size:16px}
-  #ranks button {font-size:12px;gap:5px}
-  :lang(en) h1 {font-size:17px}
+  #ranks button {font-size:12px;gap:5px;padding-inline:5px}
+  #status {left:50%}
+  #quality {bottom:34px}
+  footer {font-size:10px;gap:1px 7px;bottom:4px;line-height:1.3}
+  #readout {font-size:13px}
+  #series,#play,#rank-step {margin-left:auto}
+  #series button,#play {padding-inline:9px}
+  .profile-open.road-view .bar {flex-wrap:wrap;gap:4px 6px}
+  .profile-open.road-view #readout {order:3;flex:0 0 100%;min-height:20px}
+  .profile-open #rank-step {margin-left:auto}
+  #rank-step button {padding:0}
+  .profile-open #rank-step+#series {margin-left:0}
+}
+@media(max-height:520px) and (min-width:560px) {
+  .profile-open #rank-step {display:none}
+  .profile-open #rank-step+#series {margin-left:auto}
+}
+@media(max-width:390px) {
+  .profile-open #series button {padding-inline:6px;font-size:12px}
+  .profile-open:lang(en) #rank-step {display:none}
+  .profile-open:lang(en) #series {margin-left:auto}
+  :lang(en) h1 {font-size:16px;letter-spacing:0}
+}
+@container (max-width:580px) {
+  nav button i,#overview svg {display:none}
+  :lang(en) nav button {font-size:12px;padding-inline:6px}
+  #overview {flex:none}
+  :lang(en) nav [data-leg] span {white-space:normal;line-height:1.25}
+}
+@container (max-width:380px) {
+  nav button {font-size:12px;padding-inline:6px}
+  :lang(en) nav button {font-size:11px;padding-inline:4px}
+}
+@container (min-width:600px) and (max-height:540px) {
+  #panel {bottom:24px;width:36%;max-height:calc(100% - 142px)}
+}
+@container (min-width:740px) and (max-height:540px) {
+  nav {top:0}
+  #panel {max-height:calc(100% - 94px)}
+}
+@container (max-height:386px) {
+  .brand h1 {font-size:16px}
+}
+@container (max-height:362px) and (max-width:739px), (max-height:316px) {
+  .brand h1 {font-size:16px}
+}
+@container (max-height:362px) and (max-width:430px) {
+  .brand h1 {line-height:1.15}
+}
+@container (max-height:270px) {
+  nav {top:46px}
+  #panel {max-height:calc(100% - 126px);bottom:20px}
 }

@@ -35,6 +35,7 @@
   function create({data,chart,label,read,select,signal}) {
     const plot=chart.querySelector('#plot'),markers=chart.querySelector('#markers')
     const line=chart.querySelector('#line'),slider=chart.querySelector('#slider')
+    const previous=document.getElementById('prev-sample'),next=document.getElementById('next-sample')
     const ranges=document.querySelectorAll('[data-range]')
     const {samples}=data
     let range='full',layout,locked,shown,raf
@@ -44,6 +45,8 @@
       button.dataset.index=p.sample
       const text=document.createElement('span')
       text.textContent=label(p)
+      text.dataset.short=document.querySelector('nav [data-scene="'+p.group+'"] span').textContent
+      button.setAttribute('aria-label',label(p))
       button.append(text)
       markers.append(button)
       return {button,i:p.sample}
@@ -65,6 +68,8 @@
       }
       for (const {button,i} of dots) button.setAttribute('aria-pressed',String(i===shown))
       slider.setAttribute('aria-valuenow',shown)
+      previous.disabled=shown===layout.start
+      next.disabled=shown===layout.end
       slider.setAttribute('aria-valuetext',read(shown,preview))
     }
     function draw() {
@@ -73,6 +78,7 @@
       const {start,end,first,last,left,span,bottom,low,high,x,y,lines}=layout
       slider.setAttribute('aria-valuemin',start)
       slider.setAttribute('aria-valuemax',end)
+      if (!width || !height) return move(shown??locked)
       plot.replaceChildren()
       const gradient=svg('linearGradient',{id:'wash',x2:0,y2:1},svg('defs',{}))
       svg('stop',{offset:0,'stop-opacity':.34},gradient)
@@ -123,6 +129,8 @@
       return button?Number(button.dataset.index):layout.nearest(Math.floor(event.clientX)-chart.getBoundingClientRect().left)
     }
     const bind=(target,event,fn)=>target.addEventListener(event,fn,{signal})
+    bind(previous,'click',()=>move(shown-1,true))
+    bind(next,'click',()=>move(shown+1,true))
     for (const b of ranges) bind(b,'click',()=>extent(b.dataset.range))
     bind(chart,'pointermove',e=>{ if (e.pointerType!=='touch') move(position(e),true) })
     bind(chart,'pointerleave',()=>move(locked))
@@ -142,7 +150,7 @@
     })
     observer.observe(chart)
     signal.addEventListener('abort',()=>{ observer.disconnect(); cancelAnimationFrame(raf) },{once:true})
-    return {lock}
+    return {lock,restore:()=>move(locked)}
   }
   if (typeof module!=='undefined') module.exports={scale}
   else window.PassProfile={create}

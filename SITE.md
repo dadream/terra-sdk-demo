@@ -10,26 +10,34 @@
 
 交互案例[固定使用全球 GLO-90 和 Bing Maps 航拍影像](docs/SDK_SHOWCASES.md#固定地形与影像)（`bing-aerial`，EPSG:3857）。请在[同源网关](gateway/README.md)启用已获授权的 Bing 图层。页面从 `/terra/v1/imagery/aerial/bing-aerial` 获取图层描述，在同一路径下请求单片或使用 v2 批流，SDK 动态显示影像署名。天地图地名保留原始经纬度（EPSG:4490），GPX 轨迹与高程保持原样。构建后可按[案例回归流程](docs/SDK_SHOWCASES.md#河北飞行回归)核验影像加载。
 
+## 联系作者
+
+产品导航、页脚和案例目录提供双语的 `/contact/` 入口。每个案例的说明链接只传公开编号 `?case=<id>`，自托管指南用 `?topic=integration` 预选部署。页面根据目录生成参考案例和沟通提纲。公开邮箱在 [联系页模板](apps/product/contact.js) 中配置。访客可复制邮箱或提纲，通过 `mailto:` 在自己的客户端确认发送，无需服务端收集表单。无脚本时保留可直接使用的邮箱链接。
+
+[联系页浏览器检查](tests/contact_driver.js)覆盖中英文、移动和桌面宽度、邮箱链接、复制及手动选择。测试在本机检查收件地址和正文，不会打开邮件客户端。
+
 ## Web 版本发布
 
 Web 版本独立于 SDK 和 Builder，使用 `package.json` 的 `version`。推送 `main` 时 GitHub Actions 构建并测试便携站点。推送与当前版本匹配的 `vX.Y.Z` 标签后会重新构建、校验并发布 [GitHub Release](https://github.com/dadream/terra-sdk-demo/releases)。49 生产站的镜像下载和在线服务配置单独部署，见 [仅更新网站和版本产物](deploy/globe/README.md#仅更新网站和版本产物)。
 
-在 Git 检出目录执行 `npm run release`，脚本使用 curl 下载 `apps/releases/sdk/v*.sha256` 所固定的六份公开附件。也可以执行 `npm run release -- /path/to/sdk-release` 复用本地附件。两种方式均先校验全部输入再构建和测试，需要 Linux、Git、Node.js、Python 3、GNU tar、gzip、diff 和 sha256sum。升级 SDK 时从官方发布页核实每个摘要，并替换唯一的 SDK 校验文件。
+在 Git 检出目录执行 `npm run release -- /path/to/sdk-release`，使用同一版 SDK 的六份本地发行文件。SDK 标签和附件已在 GitHub 发布时，也可执行 `npm run release` 自动下载。两种方式都先根据 `apps/releases/sdk/v*.sha256` 校验全部输入，再构建和测试，需要 Linux、Git、Node.js、Python 3、GNU tar、gzip、diff 和 sha256sum。
+
+本地联调升级 SDK 时，核对完整发行目录后替换唯一的 SDK 校验文件。公开发布前再核对 GitHub Release 的六项摘要，其中 SPDX 清单包含构建时间。若发布时使用了不同的 `SOURCE_DATE_EPOCH`，需按实际附件核实并更新校验文件。
 
 `dist/web-release/` 生成静态站点包、`manifest.json` 和 `SHA256SUMS`。清单记录 Web 版本、源码提交、SDK 与 Builder 标签、文件字节数和摘要。归档只包含许可证和离线模式的 `site/`，无需服务凭据或数据卷。使用方式见 [直接使用网站发行包](README.md#直接使用网站发行包)。
 
 ## 构建输入
 
-从 SDK 构建输出的 `dist/release/` 或可信发布渠道取得同一版的六个文件，放入一个目录。以下以交互案例使用的 SDK 0.4.0 为例。
+从 SDK 构建输出的 `dist/release/` 或可信发布渠道取得同一版的六个文件，放入一个目录。以下以交互案例使用的 SDK 0.4.1 为例。
 
 | 文件 | 用途 |
 | --- | --- |
 | `release_manifest.json` | 版本、归档名、摘要、Wasm ABI 与 Worker 协议 |
 | `SHA256SUMS` | 三份下载文件的 SHA-256 |
-| `terra-sdk-0.4.0.spdx.json` | 软件物料清单 |
-| `terra-sdk-0.4.0-web.tar.gz` | 演示运行时、最小示例、许可和 Web 下载 |
-| `terra-sdk-0.4.0-npm.tgz` | 可本地安装的 npm 包 |
-| `terra-sdk-0.4.0-skills.tar.gz` | 三项 SDK 开发 Skills、五份公开文档与许可 |
+| `terra-sdk-0.4.1.spdx.json` | 软件物料清单 |
+| `terra-sdk-0.4.1-web.tar.gz` | 演示运行时、最小示例、许可和 Web 下载 |
+| `terra-sdk-0.4.1-npm.tgz` | 可本地安装的 npm 包 |
+| `terra-sdk-0.4.1-skills.tar.gz` | 三项 SDK 开发 Skills、五份公开文档与许可 |
 
 在 Demo 仓根目录执行构建和静态检查。省略输入目录时从本仓 `dist/release/` 读取。
 

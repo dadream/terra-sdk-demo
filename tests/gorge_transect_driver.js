@@ -82,9 +82,9 @@ module.exports = async ({call,evaluate,deadline}) => {
         assert.ok(await evaluate(`(() => {
           const buttons = [...document.querySelectorAll('.strip button')]
           const boxes = buttons.map(el=>el.getBoundingClientRect())
-          return boxes.length===4 && boxes.every((b,i)=>b.left>innerWidth/2 && b.right<=innerWidth &&
+          return boxes.length===3 && document.querySelector('#tools #orbit').offsetWidth>=44 && boxes.every((b,i)=>b.left>innerWidth/2 && b.right<=innerWidth &&
             (!i || b.top>=boxes[i-1].bottom) && buttons[i].contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2)))
-        })()`),'Expected four reachable controls in a vertical column on the right')
+        })()`),'Expected three reachable presets and an orbit control on the right')
         await click('[data-view=valley]')
         await wait(id,s=>s.ready && s.mode!=='flying' && s.tilt>55)
         await click('#orbit')
@@ -110,7 +110,10 @@ module.exports = async ({call,evaluate,deadline}) => {
         await mouse('mousePressed',x,y,true)
         await mouse('mouseMoved',x+50,y+45,true)
         await mouse('mouseReleased',x+50,y+45,false)
-        await wait(id,s=>s.profile==='ready' && s.distance!==line.distance)
+        const custom=await wait(id,s=>s.profile==='ready' && s.distance!==line.distance)
+        await click('#in')
+        await click('#reset')
+        await wait(id,s=>s.ready && s.profile==='ready' && s.distance===custom.distance && s.relief===custom.relief)
         await click('#home')
         await wait(id,s=>s.profile==='ready' && s.distance===initial.distance && s.relief===initial.relief)
       }

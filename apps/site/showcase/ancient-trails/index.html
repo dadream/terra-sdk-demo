@@ -8,10 +8,11 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'">
   <title data-en="Ancient trails · Huihang Trail | Terra">中国古道 · 徽杭古道 | Terra</title>
   <link rel="stylesheet" href="./huihang.css?rev=REVISION">
+  <link rel="stylesheet" href="/showcase/shared/road-panel.css?rev=REVISION">
   <link rel="stylesheet" href="/showcase/shared/panels.css?rev=REVISION">
 </head>
 <body data-glo90="TERRAIN">
-<main>
+<main class="road-view">
   <section id="scene" aria-label="三维地形 / Terrain">
     <canvas id="globe" tabindex="0" aria-label="徽杭古道三维路线 / Huihang Trail in 3D"></canvas>
     <div id="overlay"></div>
@@ -22,7 +23,7 @@
         <small data-en="ANHUI · ZHEJIANG">HUIHANG TRAIL</small>
       </div>
       <nav aria-label="路线分段 / Chapters">
-        <button data-section="all" aria-pressed="true"><span data-en="Overview">全程</span><small></small></button>
+        <button data-section="all" aria-pressed="true"><span data-en="All">全程</span><small></small></button>
         <button data-section="valley"><span data-en="Valley">入山</span><small></small></button>
         <button data-section="turn"><span data-en="Turn">折返</span><small></small></button>
         <button data-section="climb"><span data-en="Ascent">翻岭</span><small></small></button>
@@ -34,7 +35,7 @@
         <button id="help" aria-label="如何实现 / How it works"><svg viewBox="0 0 24 24"><path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></svg><span data-en="How it works">如何实现</span></button>
       </div>
     </header>
-    <aside id="panel">
+    <aside id="panel" hidden>
       <svg class="village" viewBox="0 0 320 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
         <defs>
           <linearGradient id="mist" x2="0" y2="1">
@@ -67,7 +68,10 @@
         <path d="m128 76 27 1m31 2 38-1m-92 6h40" stroke="#d7bb80" opacity=".6"/>
         <path d="m116 13 4 2 4-3m6 8 3 1 3-3m49 1 4 2 3-3" fill="none" stroke="#b1c9b0"/>
       </svg>
-      <button id="close" aria-label="收起 / Close">×</button>
+      <div id="drawer-head">
+        <strong id="drawer-title"></strong>
+        <button id="close" aria-label="收起 / Close">×</button>
+      </div>
       <article id="story">
         <div aria-live="polite">
           <div id="kicker"></div>
@@ -103,16 +107,12 @@
       <button id="retry-images" data-en="Retry">重试</button>
     </div>
     <div id="status" role="status"><span data-en="Loading trail…">正在加载古道…</span></div>
-    <div id="tools" hidden>
-      <button id="north" aria-label="正北向上 / North up"><svg viewBox="0 0 32 32"><path d="m16 2 7 15-7-2-7 2Z" fill="var(--red)"/><path d="m16 30 7-13-7-2-7 2Z" fill="var(--mint)"/></svg></button>
-      <button id="plus" aria-label="放大 / Zoom in">+</button>
-      <button id="minus" aria-label="缩小 / Zoom out">−</button>
-      <button id="tilt" aria-label="俯视与斜视 / Toggle tilt">2D</button>
-    </div>
+    <!-- camera:ancient-trails -->
     <footer><span id="credit"></span><a href="http://lbs.tianditu.gov.cn/server/search2.html" target="_blank" rel="noopener" data-en="Places · Tianditu ↗">地名 · 天地图 ↗</a></footer>
   </section>
   <section id="profile" aria-label="高程剖面 / Elevation profile">
     <div class="bar">
+      <button id="toggle-profile" aria-controls="chart" aria-expanded="false" data-en="Profile">剖面</button>
       <svg class="ridge" viewBox="0 0 48 32" aria-hidden="true">
         <circle cx="33" cy="10" r="7" fill="#ffb66b"/>
         <path fill="#568375" d="M1 27 14 9l15 11 9-5 9 12Z"/>
@@ -120,11 +120,13 @@
         <path d="m10 27 8-6 4 1 4-6 9 11Z" fill="var(--surface)"/>
       </svg>
       <h2 data-en="Elevation">沿线高程</h2><small>GPX · m</small>
-      <output id="readout"></output>
+      <div id="summary"><strong id="summary-name"></strong><output id="readout"><span id="distance"></span> <span id="elevation"></span></output></div>
+      <button id="to-trail" data-en="Nearest" hidden>最近点</button>
       <span id="hint" data-en="Hover to preview · Click to locate">悬停预览，点击定位</span>
       <button id="focus-turn" data-en="View bend ↗">看折返 ↗</button>
       <button id="source" aria-label="路线与数据说明 / Sources"><i aria-hidden="true">i</i><span data-en="Sources">路线与数据说明</span></button>
     </div>
+    <progress id="road-progress" max="1" value="0" aria-label="沿线里程 / Trail distance"></progress>
     <div id="chart">
       <svg id="plot" role="img" aria-label="沿线 GPX 高程 / GPX elevation along the route"></svg>
       <div id="markers"></div><i id="line" hidden></i>
@@ -161,6 +163,7 @@
 <script src="/demo/imagery_stream.js?rev=REVISION"></script>
 <script src="/demo/globe.js?rev=REVISION"></script>
 <script src="../shared/globe.js?rev=REVISION"></script>
+<script src="/showcase/shared/road-panel.js?rev=REVISION"></script>
 <script src="../taishan/profile.js?rev=REVISION"></script>
 <script src="../taishan/stroke.js?rev=REVISION"></script>
 <script src="./model.js?rev=REVISION"></script>

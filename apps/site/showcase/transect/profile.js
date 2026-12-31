@@ -91,7 +91,8 @@ if (typeof module==='object') module.exports = Transect
 // No interpolation across unavailable heights, even for cursor readouts.
 function createTransectPlot({chart,select,describe,distance,signal}) {
   const plot = chart.querySelector('svg'), guide = chart.querySelector('#guide'), dot = chart.querySelector('#dot')
-  let profile, stats, x, y, left, span, hover, locked = 0
+  const prev = document.getElementById('prev'), next = document.getElementById('next')
+  let profile, stats, x, y, left, span, hover, selected, locked = 0
   function svg(tag,attrs,parent=plot) {
     const node = document.createElementNS('http://www.w3.org/2000/svg',tag)
     for (const [name,value] of Object.entries(attrs)) node.setAttribute(name,value)
@@ -101,6 +102,8 @@ function createTransectPlot({chart,select,describe,distance,signal}) {
   function cursor() {
     if (!profile) return
     const point = profile.samples[hover ?? locked]
+    prev.disabled=!stats.count || locked===0
+    next.disabled=!stats.count || locked===profile.samples.length-1
     chart.setAttribute('aria-valuenow',locked)
     chart.setAttribute('aria-valuetext',describe(profile.samples[locked]))
     select(point,describe(point))
@@ -166,28 +169,37 @@ function createTransectPlot({chart,select,describe,distance,signal}) {
   chart.addEventListener('pointerleave',()=>{hover=null;cursor()},{signal})
   chart.addEventListener('click',e=>{
     if (!x) return
-    locked = index(e)
-    hover = null
-    cursor()
+    choose(index(e))
   },{signal})
+  function choose(i) {
+    if (!profile) return
+    hover=null
+    selected=true
+    locked=Math.max(0,Math.min(profile.samples.length-1,i))
+    cursor()
+  }
+  prev.addEventListener('click',()=>choose(locked-1),{signal})
+  next.addEventListener('click',()=>choose(locked+1),{signal})
   chart.addEventListener('keydown',e=>{
     if (!x) return
     const last = profile.samples.length-1
     const next = {ArrowLeft:locked-1,ArrowRight:locked+1,ArrowUp:locked+1,ArrowDown:locked-1,Home:0,End:last}[e.key]
     if (!Number.isFinite(next)) return
     e.preventDefault()
-    hover = null
-    locked = Math.max(0,Math.min(last,next))
-    cursor()
+    choose(next)
   },{signal})
   const observer = new ResizeObserver(paint)
   observer.observe(chart)
   signal.addEventListener('abort',()=>observer.disconnect(),{once:true})
   return (data,summary)=>{
+    if (data!==profile) {
+      selected=false
+      hover=null
+    }
     profile = data
     stats = summary
-    locked = stats.min ? data.samples.indexOf(stats.min) : 0
-    hover = null
+    // Subsequent chunks refine heights. Keep a manually chosen station.
+    if (!selected) locked = stats.min ? data.samples.indexOf(stats.min) : 0
     chart.setAttribute('aria-valuemax',data.samples.length-1)
     paint()
   }

@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/showcase/shared/panels.css?rev=REVISION">
 </head>
 <body data-glo90="TERRAIN">
-<main>
+<main class="section-map">
   <section id="map">
     <canvas id="globe" aria-label="三维地形 / 3D terrain"></canvas>
     <header>
@@ -20,21 +20,16 @@
       <div id="place" data-en="Tiger Leaping Gorge · Sample">虎跳峡 · 示例断面</div>
     </header>
     <nav>
-      <button class="glass" id="home" disabled>
-        <svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></svg>
-        <span data-en="Reset">恢复示例</span>
+      <button class="glass" id="home" aria-label="恢复示例 / Reset example" disabled>
+        <svg viewBox="0 0 24 24"><path d="M2 19h20M3 16l5-7 4 4 5-9 4 12"/></svg>
+        <span data-en="Example">恢复示例</span>
       </button>
       <button class="glass" id="help" aria-label="如何实现 / How it works">
         <svg viewBox="0 0 24 24"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></svg>
         <span data-en="How it works">如何实现</span>
       </button>
     </nav>
-    <div id="tools" class="glass" hidden>
-      <button id="north" aria-label="正北 / North up"><svg viewBox="0 0 28 28"><path fill="currentColor" stroke="none" d="M14 2 7 15l7-3 7 3Z"/><path fill="#ffffff70" stroke="none" d="M14 26 7 15l7-3 7 3Z"/></svg></button>
-      <button id="in" aria-label="放大 / Zoom in">+</button>
-      <button id="out" aria-label="缩小 / Zoom out">−</button>
-      <button id="tilt" aria-label="切换俯视和倾斜 / Toggle tilt">3D</button>
-    </div>
+    <!-- camera:transect -->
     <div id="pins">
       <svg id="trace" aria-hidden="true"><path id="section-line"/><use href="#section-line"/></svg>
       <button id="a" class="pin" aria-label="移动起点 A / Move A" hidden>A</button>
@@ -47,6 +42,9 @@
         <svg viewBox="0 0 24 24"><circle cx="5" cy="18" r="3"/><circle cx="19" cy="6" r="3"/><path d="M7.5 16 16.5 8"/></svg>
         <span data-en="New line">重选两点</span>
       </button>
+      <button id="move-a" data-en="Move A">移动 A</button>
+      <button id="move-b" data-en="Move B">移动 B</button>
+      <button id="undo" data-en="Undo" hidden>撤销</button>
       <span id="hint" role="status"></span>
     </div>
     <footer>
@@ -57,6 +55,9 @@
   </section>
   <section id="profile" data-state="loading" aria-labelledby="heading">
     <div class="summary">
+      <button id="expand" aria-controls="chart" aria-expanded="false">
+        <span data-en="Profile">查看剖面</span><span data-en="Map">收起剖面</span>
+      </button>
       <h2 id="heading"><svg viewBox="0 0 24 24"><path d="m2 18 6-10 4 6 4-10 6 14ZM2 22h20"/></svg><span data-en="Elevation">地形高程</span><small>m</small></h2>
       <dl>
         <div><dt data-en="Distance">水平距离</dt><dd id="distance">—</dd></div>
@@ -71,6 +72,10 @@
       <i id="dot" hidden></i>
     </div>
     <div class="details">
+      <div class="steps">
+        <button id="prev" aria-label="上一采样点 / Previous sample" disabled>‹</button>
+        <button id="next" aria-label="下一采样点 / Next sample" disabled>›</button>
+      </div>
       <span id="readout" aria-hidden="true"></span>
       <span id="progress" role="status" data-en="Waiting for terrain">等待地形</span>
       <button id="retry" data-en="Resample" hidden>重新采样</button>
@@ -81,7 +86,7 @@
   <form method="dialog"><button aria-label="关闭 / Close">×</button></form>
   <h2 id="about" data-en="Reading the profile">怎样读剖面</h2>
   <!-- sdk:transect -->
-  <p data-en="Drag A or B, or start a new line by clicking two points. Hover over the chart to preview a sample. Click to pin it or use the arrow keys.">拖动 A 或 B，也可以重新点选两点。悬停剖面预览采样点，单击锁定，方向键逐点查看。</p>
+  <p data-en="Choose Move A or Move B, then tap the ground. You can also drag an endpoint or select two new points. Tap the profile to pin a sample and use the arrows to step through it.">选择「移动 A」或「移动 B」后点击地面。也可拖动端点或重新选两点。点击剖面锁定采样点，用左右按钮或方向键逐点查看。</p>
   <p data-en="The horizontal axis follows a great-circle arc. Up to 129 evenly spaced points include both ends. Each sample reports its own horizontal data spacing. This is separate from the step along the line. Vertical accuracy is unknown. Limited samples have a usable height but fall short of the requested detail. Gaps mark missing data. Relief uses unrounded heights.">横轴是球面弧长，含两端最多等距取 129 点。图下方的测线步长表示相邻点距离。每点的数据间距来自 SDK，反映地形数据的水平采样间距，垂直精度未知。受限样本有可用高程，未达到请求的采样精细度。缺测处断线，高差取有效样本的最高值减最低值，计算后再取整。</p>
   <p data-en="The sample line near Tiger Leaping Gorge illustrates the terrain. Heights describe the ground surface and cannot tell you the water depth.">虎跳峡示例断面仅用于观察地形。高程来自地形数据，无法据此判断水深。</p>
   <p data-en="Use pickGround for the endpoints, setRoute to drape the line and project for the outline. For each sample, query the fixed GLO-90 revision. Cancel pending queries when the line changes.">用 pickGround 拾取端点，setRoute 绘制贴地线，project 投影到屏幕上描边。沿线逐点查询固定版本的 GLO-90，测线变动时中止旧查询。</p>
@@ -96,5 +101,6 @@
 <script src="/demo/viewer_status.js?rev=REVISION"></script>
 <script src="../shared/globe.js?rev=REVISION"></script>
 <script src="./profile.js?rev=REVISION"></script>
+<script src="../shared/section-panel.js?rev=REVISION"></script>
 <script src="./transect.js?rev=REVISION"></script>
 </body></html>

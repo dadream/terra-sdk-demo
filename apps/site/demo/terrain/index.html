@@ -48,6 +48,7 @@
           </form>
           <button id="beijing" disabled data-i18n="demo.build.beijing">北京四幅</button>
           <button id="world" data-i18n="demo.build.world">全球</button>
+          <a class="map-jump" href="#tile-settings" data-i18n="demo.build.toSelection">到选区 ↓</a>
         </div>
         <div class="map-frame">
           <canvas id="map" tabindex="0" data-i18n-aria-label="demo.build.map" aria-label="GLO-90 分幅地图。方向键平移，回车选取，加减键缩放。" aria-describedby="gestures"></canvas>
@@ -71,7 +72,8 @@
           <p id="gestures" data-i18n="demo.build.gestures">单击切换分幅 · 拖动平移 · 滚轮缩放 · Shift 拖动框选</p>
         </div>
       </div>
-      <aside data-i18n-aria-label="demo.build.settings" aria-label="生产设置">
+      <aside id="tile-settings" data-i18n-aria-label="demo.build.settings" aria-label="生产设置">
+        <a class="map-jump" href="#new-job" data-i18n="demo.build.toMap">回地图 ↑</a>
         <div class="row">
           <h2><span data-i18n="demo.build.tiles">已选分幅</span> <span id="count">0 / 4</span></h2>
           <button class="flat" id="clear" disabled data-i18n="demo.build.clear">清空</button>

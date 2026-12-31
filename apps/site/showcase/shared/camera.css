@@ -1,0 +1,36 @@
+/* Orbit and inclination are grouped separately from zoom and reset. The
+   anchor follows the bottom of the usable map, not the document viewport. */
+#tools.camera-tools {
+  position:absolute;inset:auto 10px 32px auto;transform:none;z-index:5;
+  display:flex;flex-direction:column;gap:8px;align-items:flex-end;
+  width:max-content;height:max-content;overflow:visible;pointer-events:none;
+  padding:0;border:none;background:none;box-shadow:none;backdrop-filter:none
+}
+#tools.camera-tools [hidden],#tools.camera-tools[hidden] {display:none!important}
+#tools.camera-tools>div {
+  display:flex;flex-direction:column;pointer-events:auto;overflow:hidden;
+  border:var(--rule);border-radius:14px;color:var(--ink);background:var(--surface);box-shadow:var(--shadow)
+}
+#tools.camera-tools .camera-angle {color:var(--mint)}
+#tools.camera-tools button {
+  box-sizing:border-box;display:flex;flex:none;flex-direction:column;gap:0;align-items:center;
+  justify-content:center;min-width:44px;width:44px;min-height:44px;height:44px;
+  margin:0;padding:0;border:0;border-radius:0;outline-offset:-3px;box-shadow:none;
+  touch-action:manipulation;background:none;color:inherit;cursor:pointer;font:500 23px/1 system-ui
+}
+#tools.camera-tools button+button {border-top:var(--rule)}
+#tools.camera-tools svg {display:block;width:20px;height:20px;fill:none;stroke:currentColor;
+  stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round;color:inherit}
+#tools.camera-tools button span {
+  display:block;font:600 12px/1.25 system-ui;font-variant-numeric:tabular-nums;white-space:nowrap
+}
+#tools.camera-tools #left,#tools.camera-tools #right {font-size:30px}
+#tools.camera-tools [aria-pressed=false] svg+svg,#tools.camera-tools [aria-pressed=true] svg:first-child {display:none}
+#tools.camera-tools button:enabled:is(:hover,:focus-visible,:active) {background:var(--hover);color:var(--gold)}
+#tools.camera-tools button[aria-pressed=true] {color:var(--on-gold);background:var(--gold)}
+#tools.camera-tools[data-layout=pair],#tools.camera-tools[data-layout=line] {flex-direction:row}
+#tools.camera-tools:is([data-layout=rows],[data-layout=line])>div {flex-direction:row}
+#tools.camera-tools:is([data-layout=rows],[data-layout=line]) button+button {border:0;border-left:var(--rule)}
+@media (min-width:901px) and (min-height:621px) {
+  #tools.camera-tools {right:20px}
+}

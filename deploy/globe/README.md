@@ -4,7 +4,7 @@
 
 ## 仅更新网站和版本产物
 
-适用于网关、API、任务执行器和数据集配置保持不变的版本更新。49 通过 HTTP 提供同源下载。两个产品的 GitHub Release 是原始附件来源，站点按选定的两个版本发布，不跟踪 latest。SDK 归档位于 `/downloads/`，Builder 的三个归档位于 `/downloads/builder/<tag>/`。各自目录保留独立的校验文件。历史版本仍可从各项目的 Release 获取。
+适用于网关、API、任务执行器和数据集配置保持不变的版本更新。49 通过 HTTP 提供同源下载。站点按固定版本使用 GitHub Release 附件，SDK 联调也可使用已核对六项摘要的本地发行目录。SDK 归档位于 `/downloads/`，Builder 的三个归档位于 `/downloads/builder/<tag>/`。各自目录保留独立的校验文件。已公开的历史版本可从各项目的 Release 获取。
 
 1. 按 [SITE.md](../../SITE.md) 准备两组发布附件。设置 `TERRA_DEMO_MODE=production`、`TERRA_TERRAIN_DEMO=1`、`TERRA_BUILDER_RELEASE_DIR` 和下节的五个数据修订，核对现网 `/assets/release.json`。构建到独立的 `TERRA_SITE_DIR` 并执行 `npm test`。
 2. 在工作站执行 `python3 -B deploy/globe/static_site.py inspect "$TERRA_SITE_DIR" > expected.json`。在 49 同一文件系统、站点挂载之外创建权限 0700 的专用目录。通过 SSH 将完整成品目录作为其子目录 `slot/` 传入，将 `expected.json`、`static_site.py` 和 `verify_downloads.py` 放入专用目录根部。只传公开成品与这三个运维文件。确保站点内的目录和文件可供容器读取。

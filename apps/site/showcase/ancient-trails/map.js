@@ -73,7 +73,7 @@ window.HuihangMap = (() => {
     return {outline,track,highlight,cursor}
   }
 
-  function create({canvas,overlay,credit,signal,trail,onPlace,onSelect,onError,onImageryFailure,onView,
+  function create({canvas,overlay,credit,signal,trail,onPlace,onSelect,onBlank,onError,onImageryFailure,
     insets=()=>({left:0,right:0,top:0,bottom:0})}) {
     const life = new AbortController()
     const bindings = {signal:life.signal}
@@ -82,10 +82,11 @@ window.HuihangMap = (() => {
     const {outline,track,highlight,cursor} = artwork(overlay)
     let viewer,deadline,raf,flight,stroke,ready=false
     let section,places=[],selected,distance,segments=[]
-    let heading,tiltAngle,pinsDirty=true
+    let pinsDirty=true
     let retryTimer,waitFrames=0,missFrames=0
     let fit = {id:'all'}
-    const {promise,resolve,reject} = Promise.withResolvers()
+    let resolve,reject
+    const promise = new Promise((accept,fail)=>{resolve=accept;reject=fail})
 
     function stop() {
       resetHeightRetry()
@@ -155,7 +156,8 @@ window.HuihangMap = (() => {
     function drawPins(range,scene) {
       const width = canvas.clientWidth,height = canvas.clientHeight
       const bounds = insets()
-      const limit = Math.min(width<600?11:20,Math.round((width<600?5:9)+13000/range))
+      const capacity=width<350?4:height<410?6:width<600?11:20
+      const limit = Math.min(capacity,Math.round((width<600?5:9)+13000/range))
       const occupied = [{left:width-65,right:width,top:height-188,bottom:height}]
       const visible = new Set()
       labels.length = 0
@@ -250,14 +252,9 @@ window.HuihangMap = (() => {
           move(distance)
         }
         stroke.labels(labels)
-        if (view.headingDegrees!==heading || view.tiltDegrees!==tiltAngle) {
-          heading = view.headingDegrees
-          tiltAngle = view.tiltDegrees
-          onView?.({headingDegrees:heading,tiltDegrees:tiltAngle})
-        }
         if (!ready) {
           ready = true
-          resolve({update,move,fly,overview,frame,tilt,zoom,retry,refreshPins,north:()=>adjust(camera=>camera.northUp())})
+          resolve({update,move,fly,overview,frame,retry,refreshPins})
         }
       } catch (error) { dispose(error) }
     }
@@ -293,12 +290,6 @@ window.HuihangMap = (() => {
         fit = {id:'all'}
         camera.setView(framing(canvas,trail,fit,insets()))
       })
-    }
-    function tilt() {
-      adjust(camera=>camera.getView().tiltDegrees>1 ? camera.topDown() : camera.setTilt(48))
-    }
-    function zoom(factor) {
-      adjust(camera=>camera.zoomBy(factor))
     }
     async function travel(target,options,framed) {
       let handle
@@ -341,6 +332,7 @@ window.HuihangMap = (() => {
         if (pixels<best) { best=pixels; s=a.s+t*(b.s-a.s) }
       }
       if (s!=null && viewer.pickGround({x,y})?.source==='rendered-surface') onSelect(s)
+      else onBlank?.()
     }
     let press
     const dragged = e=>Math.hypot(e.clientX-press.clientX,e.clientY-press.clientY)>5
@@ -372,7 +364,7 @@ window.HuihangMap = (() => {
     else {
       signal.addEventListener('abort',abort,{...bindings,once:true})
       armTimeout()
-      ShowcaseGlobe.create({canvas,credit,signal:life.signal,initialView:framing(canvas,trail,fit,insets()),
+      ShowcaseGlobe.create({canvas,credit,adjustCamera:adjust,signal:life.signal,initialView:framing(canvas,trail,fit,insets()),
         maxDpr:1.5,terrainPixelError:1.5,imageryPixelError:2,
         onStart:()=>{ fit=null; stop(); refreshPins() },
         onResize:()=>{

@@ -48,11 +48,57 @@
     window.addEventListener('pagehide',close)
   }
 
+  const backToTop=document.querySelector('#back-to-top')
+  if (backToTop) {
+    function updateTopButton() {
+      const hidden=scrollY<Math.min(320,innerHeight/2)
+      if (backToTop.hidden!==hidden) backToTop.hidden=hidden
+    }
+    backToTop.onclick=()=>{
+      // Keep the current filter or chapter URL. The page's scroll-behavior
+      // handles smooth scrolling and the reduced-motion preference.
+      document.querySelector('.site-header .brand').focus({preventScroll:true})
+      window.scrollTo({top:0})
+    }
+    window.addEventListener('scroll',updateTopButton,{passive:true})
+    window.addEventListener('resize',updateTopButton)
+    window.addEventListener('pageshow',updateTopButton)
+    updateTopButton()
+  }
+
   const filters = all('.show-filters button')
   if (filters.length) {
+    const layout=document.querySelector('#show-layout')
+    const jump=document.querySelector('#show-filter-return')
+    if (layout) {
+      const grid=document.querySelector('.show-grid')
+      layout.hidden=false
+      function compact(enabled) {
+        grid.classList.toggle('compact',enabled)
+        layout.setAttribute('aria-pressed',String(enabled))
+      }
+      let preference
+      try {preference=sessionStorage.getItem('terra.showcase.compact')} catch {}
+      compact(preference==null?matchMedia('(max-width:680px)').matches:preference==='true')
+      layout.onclick=()=>{
+        const next=layout.getAttribute('aria-pressed')!=='true'
+        compact(next)
+        try {sessionStorage.setItem('terra.showcase.compact',String(next))} catch {}
+      }
+      const row=filters[0].parentElement
+      backToTop?.before(jump)
+      jump.onclick=()=>{
+        row.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+        row.scrollIntoView({block:'start'})
+      }
+      if ('IntersectionObserver' in window) new IntersectionObserver(([entry])=>{
+        jump.hidden=entry.isIntersecting || entry.boundingClientRect.top>=0
+      },{rootMargin:'-64px 0px 0px'}).observe(row)
+    }
     function filterCases() {
       const key = location.hash.slice(1)
       const active = Array.from(filters).find(button=>button.dataset.filter===key) || filters[0]
+      if (jump) jump.textContent=tr('筛选 · ','Filter · ')+active.textContent
       for (const button of filters) button.setAttribute('aria-pressed',String(button===active))
       let collections=0, cases=0
       for (const card of all('.show-card')) {
@@ -72,6 +118,79 @@
     window.addEventListener('hashchange',filterCases)
     window.addEventListener('terra-language-change',filterCases)
     filterCases()
+  }
+
+  // Save only the public catalogue position in this tab. The route, private
+  // track, query string and camera are never included in a return link.
+  function catalogueNavigation() {
+    const path=location.pathname
+    const ref=document.referrer && new URL(document.referrer)
+    const from=ref && ref.origin===location.origin && ref.pathname
+    const key='terra.showcase.return:'
+    const back=document.querySelector('header a[href^="/showcase/"],main.showcase>a.accent')
+    if (back && from==='/showcase/') {
+      const saved=JSON.parse(sessionStorage.getItem(key+from))
+      if (saved?.to===path) {
+        back.href=from+saved.filter
+        const label=back.querySelector('span')
+        if (label) {
+          label.dataset.en='Showcase'
+          label.dataset.zh='应用案例'
+          label.textContent=tr('应用案例','Showcase')
+        }
+      }
+    }
+    const entries=Array.from(all('a.show-card,.show-card a,.destination a'))
+    if (!entries.length) return
+    for (const [index,entry] of entries.entries()) {
+      entry.addEventListener('click',event=>{
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+        const filter=Array.from(filters).some(f=>'#'+f.dataset.filter===location.hash)?location.hash:''
+        const mark={index,to:entry.pathname,filter,top:entry.getBoundingClientRect().top}
+        try { sessionStorage.setItem(key+path,JSON.stringify(mark)) } catch {}
+      })
+    }
+    const mark=JSON.parse(sessionStorage.getItem(key+path))
+    if (!mark || mark.filter!==location.hash ||
+        (from!==mark.to && performance.getEntriesByType('navigation')[0]?.type!=='back_forward')) return
+    const target=entries[mark.index]
+    if (target?.pathname!==mark.to) return
+    window.addEventListener('pageshow',()=>{
+      if (!target.offsetWidth) return
+      const top=Math.max(72,Math.min(mark.top,innerHeight-80))
+      window.scrollBy({top:target.getBoundingClientRect().top-top,behavior:'instant'})
+      target.focus({preventScroll:true})
+    },{once:true})
+  }
+  if (location.pathname?.startsWith('/showcase/')) {
+    try { catalogueNavigation() } catch { /* Storage can be disabled in webviews. */ }
+  }
+
+  // These short guides do not have the indexed manual sidebar. Use a native
+  // picker so the list of headings never pushes the article off a phone.
+  const article=document.querySelector('main.page-main,main.guide')
+  if (article && ['/license/','/docs/quickstart/','/docs/self-host/','/skills/'].includes(location.pathname)) {
+    const headings=Array.from(article.querySelectorAll('h2,.skill-row h3'))
+    const picker=document.createElement('select')
+    picker.className='chapter-picker'
+    function chapters() {
+      const title=tr('跳转到章节','Jump to section')
+      picker.setAttribute('aria-label',title)
+      picker.replaceChildren(new Option(title,''),...headings.map((el,i)=>new Option(el.textContent.trim(),String(i))))
+    }
+    picker.onchange=()=>{
+      if (!picker.value) return
+      const heading=headings[Number(picker.value)]
+      heading.tabIndex=-1
+      heading.focus({preventScroll:true})
+      heading.scrollIntoView({block:'start'})
+      picker.value=''
+    }
+    if (headings.length>1) {
+      chapters()
+      article.querySelector('.intro,.page-hero').after(picker)
+      window.addEventListener('terra-language-change',chapters)
+    }
   }
 
   // Keep the cover independent of the GPU and gateway until explicitly opened.
@@ -108,17 +227,21 @@
     button.dataset.copy=''
     group.append(pre,button)
   }
+  for (const button of all('[data-copy-download]')) button.hidden=false
   document.addEventListener('click',async event=>{
-    const button=event.target.closest('[data-copy],[data-copy-link]')
+    const button=event.target.closest('[data-copy],[data-copy-link],[data-copy-download]')
     if (!button) return
-    const url=button.hasAttribute('data-copy-link')
-    const code=url?document.querySelector('#open-combination'):button.closest('.snippet').querySelector('code')
+    const asset=button.hasAttribute('data-copy-download')
+    const url=asset || button.hasAttribute('data-copy-link')
+    const code=asset?button.closest('.package').querySelector('a[download]'):
+      url?document.querySelector('#open-combination'):button.closest('.snippet').querySelector('code')
+    const label=()=>asset?tr('复制下载链接','Copy download link'):url?tr('复制公开链接','Copy public link'):tr('复制','Copy')
     try {
       await navigator.clipboard.writeText(url?code.href:code.textContent)
       button.textContent=tr('已复制','Copied')
     } catch {
       if (url) {
-        window.prompt(tr('复制公开链接','Copy public link'),code.href)
+        window.prompt(label(),code.href)
         return
       }
       const range=document.createRange()
@@ -128,7 +251,7 @@
       selection.addRange(range)
       button.textContent=tr('请手动复制','Copy selection')
     }
-    setTimeout(()=>{button.textContent=url?tr('复制公开链接','Copy public link'):tr('复制','Copy')},2000)
+    setTimeout(()=>{button.textContent=label()},2000)
   })
 
   async function catalog(box) {

@@ -23,16 +23,10 @@
       <svg class="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg>
     </button>
   </header>
-  <nav>
-    <button id="home" class="glass"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4m10 6h-4m-6 10v-4M2 12h4"/><circle cx="12" cy="12" r="1"/></svg><span data-en="Hebei view">全省视角</span></button>
-    <div class="tools glass">
-      <button id="north" title="正北 / North up"><svg viewBox="0 0 28 28"><path fill="currentColor" stroke="none" d="M14 2 7 15l7-3 7 3Z"/><path fill="#92d6b970" stroke="none" d="M14 26 7 15l7-3 7 3Z"/></svg></button>
-      <button id="in" aria-label="放大 / Zoom in">+</button>
-      <button id="out" aria-label="缩小 / Zoom out">−</button>
-      <button id="tilt" title="切换俯视和倾斜 / Toggle tilt">3D</button>
-      <button id="source" aria-haspopup="dialog" aria-label="数据与技术实现 / Data and methods" title="数据与技术实现 / Data and methods"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg></button>
-    </div>
+  <nav class="glass">
+    <button id="source" aria-haspopup="dialog" aria-label="数据与技术实现 / Data and methods" title="数据与技术实现 / Data and methods"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg></button>
   </nav>
+  <!-- camera:places -->
   <section id="near" class="glass">
     <button id="toggle" aria-expanded="false" aria-controls="visible">
       <svg viewBox="0 0 24 24"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></svg>
@@ -41,9 +35,11 @@
     <div id="visible" hidden></div>
   </section>
   <aside id="detail" class="glass" hidden aria-live="polite">
-    <button id="close" aria-label="关闭 / Close">×</button>
-    <small id="area"></small><h2 id="name"></h2>
-    <p id="story"></p><div id="snapshot"></div>
+    <div class="heading">
+      <div><small id="area"></small><h2 id="name"></h2></div>
+      <button id="close" aria-label="关闭 / Close">×</button>
+    </div>
+    <div id="description"><p id="story"></p><div id="snapshot"></div></div>
     <button id="fly" data-en="Fly here ↗">飞到这里 ↗</button>
   </aside>
   <div id="status" role="status"><span data-en="Loading terrain…">正在加载地形…</span></div>

@@ -28,7 +28,7 @@
         latitudeDegrees:y+advance/north,heightMeters:h}}
   }
 
-  function mount({canvas,overlay,credit,signal,city,insets,pose,choose,ready,fail,quality,viewChange}) {
+  function mount({canvas,overlay,credit,signal,city,insets,pose,choose,dismiss,ready,fail,quality}) {
     const life=new AbortController(),events=['statechange','surfacechange','camerachange','cameramotion']
     const missing=scene=>!!scene.limitationReasons?.some(r=>r==='image-failure' || r==='imagery-source-data')
     let viewer,frame,flight,deadline,started=false,auto=true,pins=[],visible=new Set()
@@ -76,8 +76,10 @@
         const {button,coordinate}=pin
         const projection=viewer.project(coordinate)
         const {x,y}=projection
-        const x0=x-pin.width/2,x1=x+pin.width/2,y0=y-pin.height-15,y1=y+6
-        if (!projection.visible || x0<left || x1>width-right || y0<top || y1>height-bottom ||
+        // Shift long labels at the edge, keeping the dot on the ground point.
+        const x0=Math.max(left,Math.min(width-right-pin.width,x-pin.width/2))
+        const x1=x0+pin.width,y0=y-pin.height-15,y1=y+6
+        if (!projection.visible || x<x0+6 || x>x1-6 || x1>width-right || y0<top || y1>height-bottom ||
           occupied.some(r=>x1+5>r.x0 && x0-5<r.x1 && y1+4>r.y0 && y0-4<r.y1)) continue
         // During interaction only project. Test the settled surface for a
         // nearer ridge once per camera/model revision, never in a polling loop.
@@ -86,6 +88,7 @@
           if (hit?.heightMeters>coordinate[2]+55) continue
         }
         occupied.push({x0,y0,x1,y1})
+        button.style.setProperty('--stem',Math.round(x-x0)+'px')
         button.style.transform='translate('+Math.round(x0)+'px,'+Math.round(y0)+'px)'
         visible.add(pin.id)
       }
@@ -118,7 +121,6 @@
         if(next===stamp) return
         stamp=next
         drawPins(moving)
-        viewChange(view)
       } catch(error) {dispose(error)}
     }
     function stop() {
@@ -157,9 +159,17 @@
         if(current===flight) {flight=null;dirty()}
       }
     }
-    function refresh() {
+    function refresh(keepView=false) {
       if(!viewer) return
-      if(auto && JSON.stringify(size())!==layout) move(camera=>camera.setView(goal()),true)
+      if(auto && JSON.stringify(size())!==layout) {
+        const {width,height,left,right,top,bottom}=size()
+        const fits=keepView && pins.length && pins.every(pin=>{
+          const {x,y,visible}=viewer.project(pin.coordinate)
+          return visible && x-pin.width/2>=left && x+pin.width/2<=width-right &&
+            y-pin.height-15>=top && y+6<=height-bottom
+        })
+        if(!fits) move(camera=>camera.setView(goal()),true)
+      }
       dirty()
     }
     function dispose(error) {
@@ -179,11 +189,16 @@
     }
     const options={signal:life.signal}
     signal.addEventListener('abort',()=>dispose(signal.reason),options)
-    canvas.addEventListener('pointerdown',e=>{dragStart=[e.clientX,e.clientY]},options)
+    canvas.addEventListener('pointerdown',e=>{dragStart=e.isPrimary?[e.clientX,e.clientY]:null},options)
+    canvas.addEventListener('pointercancel',()=>{dragStart=null},options)
+    canvas.addEventListener('pointermove',e=>{
+      if(dragStart && Math.hypot(e.clientX-dragStart[0],e.clientY-dragStart[1])>5) dragStart=null
+    },options)
     canvas.addEventListener('click',e=>{
       if(!viewer || !dragStart || Math.hypot(e.clientX-dragStart[0],e.clientY-dragStart[1])>4) return
       const hit=viewer.pickPoi({x:e.offsetX,y:e.offsetY})
       if(hit && visible.has(hit.featureId)) choose(hit.featureId)
+      else dismiss()
     },options)
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden) {
@@ -199,7 +214,7 @@
       }
     },options)
     timeout()
-    ShowcaseGlobe.create({canvas,credit,initialView:goal(),signal:life.signal,
+    ShowcaseGlobe.create({canvas,credit,adjustCamera:move,initialView:goal(),signal:life.signal,
       maxDpr:1.5,terrainPixelError:1.5,imageryPixelError:2,
       onStart:()=>{auto=false;stop();dirty()},onResize:()=>{measure();refresh()}
     }).then(instance=>{
@@ -209,9 +224,7 @@
       if(document.hidden) viewer.pause()
       dirty()
     }).catch(dispose)
-    return {travel,refresh,zoom:n=>move(camera=>camera.zoomBy(n)),north:()=>move(camera=>camera.northUp()),
-      tilt:()=>move(camera=>camera.getView().tiltDegrees>1?camera.topDown():camera.setTilt(40)),
-      retry:()=>{if(viewer && missing(viewer.getStatus().scene)) viewer.retryFailed()}}
+    return {travel,refresh,retry:()=>{if(viewer && missing(viewer.getStatus().scene)) viewer.retryFailed()}}
   }
   if(typeof module!=='undefined') module.exports={fit}
   else window.HebeiMap={mount}

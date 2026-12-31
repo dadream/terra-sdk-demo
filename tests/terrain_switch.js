@@ -56,7 +56,7 @@ async function open(query = '', state = {other:42}, config = {}) {
     querySelector:key => key.startsWith('meta') ? {content:'bing-aerial,esri-world-imagery'} : node(key)}
   const write = (element, value) => { element.textContent = value }
   const camera = {getView:() => view, setView:value => { view = structuredClone(value) }, stopWalking:noop}
-  const viewer = {camera, imagery:{setSource:source => { imagery = source }},
+  const viewer = {camera, debug:{setRendering:noop}, imagery:{setSource:source => { imagery = source }},
     queryTerrain:async () => ({available:true, heightMeters:801}), destroy() { destroyed = true }}
   const sdk = {
     common:{redactSensitiveText:String}, imagery:{resolveImageryProfile:id => ({id,
@@ -112,10 +112,11 @@ async function open(query = '', state = {other:42}, config = {}) {
       const previous = events[type]
       events[type] = event => { previous?.(event); fn(event) }
     },
-    dispatchEvent(event) { events[event.type]?.(event) }, matchMedia:() => ({matches:false}),
+    dispatchEvent(event) { events[event.type]?.(event) },
+    matchMedia:() => config.screen || {matches:false,addEventListener:noop},
     TerraSiteI18n:{t:String}, TerraDemoImagery:config.imageryStream || noop,
     TerraLightweightScenarios:{faultControl:request => ({request})},
-    TerraViewerStatus:{observe:noop, setText:write, preserveText:() => ({write, destroy:noop})}}
+    TerraViewerStatus:{observe:noop, setText:write, preserveText:() => ({write, destroy:noop, release:noop, setPaused:noop})}}
   if (config.localize) new Script(script('../site')).runInNewContext({window,document,CustomEvent})
   app.runInNewContext({window, document, location, history, URL, URLSearchParams, AbortController,
     AbortSignal, TerraGrid, TerraPreview, BroadcastChannel, fetch, setTimeout, clearTimeout,
@@ -519,4 +520,28 @@ test('loopback private jobs and public HTTP source changes stay on the current h
   assert.equal(china.urls[0].url,'/terra/v1/datasets/'+data.srtm+'/manifest')
   assert.equal(china.requests[0].path,'/terra/v1/imagery/aerial/bing-aerial')
   assert.deepEqual(china.camera.getView(),home.camera.getView())
+})
+
+test('touch workspace, environment and diagnostics share the same space and preserve settings',async()=>{
+  const screen={matches:true,addEventListener(type,fn){this[type]=fn}}
+  const {node,radios}=await open('',undefined,{dual:true,screen})
+  const active=()=>['workspace-content','environment-panel','debug-panel'].filter(key=>!node(key).hidden)
+  const selected=radios.filter(item=>item.checked).map(item=>item.value)
+  assert.deepEqual(active(),[])
+  node('workspace-toggle').click()
+  assert.deepEqual(active(),['workspace-content'])
+  node('environment-toggle').click()
+  assert.deepEqual(active(),['environment-panel'])
+  node('developer-toggle').click()
+  assert.deepEqual(active(),['debug-panel'])
+  node('workspace-toggle').click()
+  assert.deepEqual(active(),['workspace-content'])
+  assert.deepEqual(radios.filter(item=>item.checked).map(item=>item.value),selected)
+  screen.matches=false
+  screen.change()
+  node('environment-toggle').click()
+  assert.deepEqual(active(),['workspace-content','environment-panel'])
+  screen.matches=true
+  screen.change()
+  assert.deepEqual(active(),['environment-panel'])
 })

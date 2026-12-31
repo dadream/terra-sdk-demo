@@ -25,6 +25,7 @@
     retry.onclick = () => location.reload()
     $('status').replaceChildren(message,retry)
     $('status').hidden = false
+    $('tools').hidden = true
     $('random').disabled = true
     document.documentElement.dataset.scene = 'failed'
   }
@@ -43,7 +44,13 @@
   function recommend() {
     const pool = data.places.filter(p=>p!==selected && !recent.includes(p))
     next = pool[Math.floor(Math.random()*pool.length)]
-    $('destination').textContent = path(next).join(' · ')
+    destination()
+  }
+  function destination() {
+    const parts=path(next)
+    // The province is already in the header. Keep city and county together.
+    if(canvas.clientWidth<380 && parts.length>2) parts.shift()
+    $('destination').textContent = parts.join(' · ')
   }
   function describe(p) {
     const siblings = data.places.filter(other=>other.pgb===p.pgb && other!==p)
@@ -82,6 +89,7 @@
     $('snapshot').textContent = tr('区划数据日期 · ','Data as of ')+data.source.snapshotTime.slice(0,10)
     $('fly').hidden = arrived
     $('detail').hidden = false
+    $('description').scrollTop = 0
     schedule()
   }
   function cancel() {
@@ -151,11 +159,19 @@
     counties = range < (counties ? 630000 : 520000)
     const candidates = PlaceIndex.candidates(data,view,width/height,counties)
     if (focus && !candidates.includes(focus)) candidates.push(focus)
-    const reserved = ['header','#home','.tools','#detail','footer','#toggle']
-      .map(s=>document.querySelector(s)).filter(el=>el.offsetWidth).map(el=>el.getBoundingClientRect())
+    const stage=canvas.getBoundingClientRect()
+    const rect=el=>{
+      const r=el.getBoundingClientRect()
+      return {left:r.left-stage.left,right:r.right-stage.left,top:r.top-stage.top,bottom:r.bottom-stage.top}
+    }
+    const reserved = ['header','nav','#tools','#detail','footer','#toggle']
+      .map(s=>document.querySelector(s)).filter(el=>el.offsetWidth).map(rect)
     if (!$('visible').hidden) {
-      const {bottom,left} = $('near').getBoundingClientRect()
-      reserved.push({bottom,left,right:left+250,top:bottom-height*.38-53})
+      // Reserve the full list height to avoid a feedback loop between the
+      // number of visible rows and the space available for map labels.
+      const {bottom,left,right}=rect($('near'))
+      const maxHeight=parseFloat(getComputedStyle($('visible')).maxHeight)
+      reserved.push({bottom,left,right,top:bottom-maxHeight-$('toggle').offsetHeight-2})
     }
     const projected = []
     for (const point of candidates) {
@@ -166,7 +182,7 @@
         + Math.hypot(x-width/2,y-height/2)/Math.max(width,height) - (pins.has(point) ? .12 : 0)
       projected.push({point,x,y,score})
     }
-    const rows = [], limit = width<700 ? 6 : counties ? 14 : 11
+    const rows = [], limit = width<380 ? 4 : width<700 || height<520 ? 6 : counties ? 14 : 11
     for (const {point,x,y} of projected.sort((a,b)=>a.score-b.score)) {
       const city = point.level===3
       // Keep the marker on the projected coordinate, even if text switches sides.
@@ -201,8 +217,6 @@
       pins.delete(point)
     }
     renderList(rows)
-    $('north').firstElementChild.style.transform = 'rotate('+(-view.headingDegrees)+'deg)'
-    $('tilt').textContent = view.tiltDegrees>1 ? '2D':'3D'
     const scale = TerraViewerStatus.scale(view,6371000,c=>viewer.project(c))
     $('scale').hidden = !scale
     if (scale) {
@@ -230,18 +244,20 @@
     if (!scene.coverage.current && !document.documentElement.dataset.scene) return
     $('status').hidden = true
     document.documentElement.dataset.scene = scene.status
+    $('tools').hidden = false
     $('random').disabled = !!flight
     renderMap(viewer.camera.getView())
   }
 
   try {
-    const response = await fetch('./hebei.json'+rev,{signal})
-    data = await response.json()
+    data = await ShowcaseGlobe.loadData('./hebei.json'+rev,signal)
+    if (signal.aborted) return
     if (data.sourceCRS!=='EPSG:4490') throw Error('Unexpected place coordinates')
     for (const point of data.places) points.set(point.gb,point)
     recommend()
     viewer = await ShowcaseGlobe.create({
-      canvas,initialView:home(),credit:$('credit'),signal,onStart:cancel,onResize:schedule
+      adjustCamera:action=>{cancel();viewer.interaction.cancel();action(viewer.camera);schedule()},
+      canvas,initialView:home(),credit:$('credit'),signal,onStart:cancel,onResize:()=>{destination();schedule()}
     })
     if (signal.aborted) return
     for (const [event,listener] of Object.entries(events)) viewer.on(event,listener)
@@ -250,20 +266,26 @@
     $('fly').onclick = ()=>fly(selected)
     $('close').onclick = closeDetail
     $('toggle').onclick = ()=>toggleList($('visible').hidden)
+    let press
+    document.addEventListener('pointerdown',e=>{
+      press=e.target===canvas && e.isPrimary && e.button===0?e:null
+    },{signal})
+    document.addEventListener('pointercancel',()=>{press=null},{signal})
+    document.addEventListener('pointermove',e=>{
+      if (press && Math.hypot(e.clientX-press.clientX,e.clientY-press.clientY)>5) press=null
+    },{signal})
+    document.addEventListener('click',e=>{
+      if (press && e.target===canvas && Math.hypot(e.clientX-press.clientX,e.clientY-press.clientY)<=5) {
+        if (selected) closeDetail()
+        if (!$('visible').hidden) toggleList(false)
+      }
+      press=null
+    },{signal})
     $('home').onclick = ()=>{
       cancel()
       closeDetail()
       toggleList(false)
       viewer.camera.setView(home())
-    }
-    $('in').onclick = ()=>{cancel(); viewer.camera.zoomBy(.62);schedule()}
-    $('out').onclick = ()=>{cancel(); viewer.camera.zoomBy(1.6);schedule()}
-    $('north').onclick = ()=>{cancel(); viewer.camera.northUp();schedule()}
-    $('tilt').onclick = ()=>{
-      cancel()
-      if (viewer.camera.getView().tiltDegrees>1) viewer.camera.topDown()
-      else viewer.camera.setTilt(50)
-      schedule()
     }
     window.addEventListener('keydown',e=>{
       if (e.key==='Escape' && !$('info').open) {cancel();closeDetail();toggleList(false)}

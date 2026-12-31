@@ -27,7 +27,7 @@
   }
   function display(i) {
     if (!geometry) return
-    const {x,y,mark,bottom}=geometry
+    const {x,y,mark,top,bottom}=geometry
     index=Math.min(end,Math.max(start,i))
     const sample=data.samples[index]
     const {s,h,k,delta}=sample
@@ -38,7 +38,9 @@
     slider.setAttribute('aria-valuenow',index)
     slider.setAttribute('aria-valuetext',[km(s),'GLO-90 '+num(h),'SRTM '+num(k),'Δ '+signed(delta)].join(', '))
     mark.replaceChildren()
-    node('path',{d:'M'+x(index)+' 20V'+bottom,stroke:'var(--red)','stroke-dasharray':'3 3'},mark)
+    $('prev').disabled=index===start
+    $('next').disabled=index===end
+    node('path',{d:'M'+x(index)+' '+top+'V'+bottom,stroke:'var(--red)','stroke-dasharray':'3 3'},mark)
     for (const key of mode==='both'?['h','k']:['delta']) {
       if (sample[key]!=null) node('circle',{cx:x(index),cy:y(sample[key]),r:4.7,class:'marker',
         fill:colors[key]??(delta>=0?colors.h:colors.k)},mark)
@@ -49,7 +51,8 @@
     const w=chart.clientWidth,h=chart.clientHeight
     if (!w || !h) return
     const {samples}=data
-    const left=w<580?39:52,right=w-(w<580?18:38),top=23,bottom=h-22
+    const small=h<95
+    const left=small?8:w<580?39:52,right=w-(small?8:w<580?18:38),top=small?6:23,bottom=h-(small?6:22)
     const from=samples[start].s,dist=samples[end].s-from
     const x=i=>left+(right-left)*(samples[i].s-from)/dist
     const values=samples.slice(start,end+1).flatMap(p=>mode==='both'?[p.h,p.k]:[p.delta]).filter(Number.isFinite)
@@ -62,19 +65,19 @@
     function text(px,py,str,anchor='middle',cls='') {
       node('text',{x:px,y:py,'text-anchor':anchor,class:cls}).textContent=str
     }
-    for(let t=0;t<=ticks;t++) {
+    for(let t=0;!small && t<=ticks;t++) {
       const v=low+(high-low)*t/ticks
       node('path',{d:'M'+left+' '+y(v)+'H'+right,class:'grid'})
       text(left-6,y(v)+4,Number(v.toFixed(2))+(t===ticks?' m':''),'end')
     }
     node('path',{d:'M'+left+' '+y(0)+'H'+right,class:'base'})
     const count=Math.max(2,Math.min(10,Math.floor((right-left)/80)))
-    for(let t=0;t<=count;t++) {
+    for(let t=0;!small && t<=count;t++) {
       const s=from+dist*t/count
       text(left+(right-left)*t/count,bottom+17,t===count?km(s):Number((s/1000).toFixed(2)),t===count?'end':'middle')
     }
     for(const p of data.points) {
-      if (p.sample<start || p.sample>end) continue
+      if (small || p.sample<start || p.sample>end) continue
       const px=x(p.sample)
       node('path',{d:'M'+px+' 20V'+bottom,class:'anchor'})
       text(px,13,label(p),p.sample===start?'start':p.sample===end?'end':'middle','toponym')
@@ -98,7 +101,7 @@
           fill:v<0?colors.k:colors.h,opacity:.82,'data-sample':i})
       }
     }
-    geometry={left,right,x,y,bottom,mark:node('g',{})}
+    geometry={left,right,x,y,top,bottom,mark:node('g',{})}
     slider.setAttribute('aria-valuemin',start)
     slider.setAttribute('aria-valuemax',end)
     display(index)
@@ -139,6 +142,8 @@
     return i
   }
   function controls() {
+    $('prev').onclick=()=>locate(Math.max(start,index-1))
+    $('next').onclick=()=>locate(Math.min(end,index+1))
     for (const button of document.querySelectorAll('[data-range]')) button.onclick=()=>extent(button.dataset.range)
     for (const button of document.querySelectorAll('[data-view]')) button.onclick=()=>{
       mode=button.dataset.view
@@ -147,11 +152,7 @@
       draw()
     }
     $('extreme').onclick=()=>locate(stats.peak)
-    $('reset').onclick=()=>extent('all')
-    $('tilt').onclick=()=>map?.tilt()
-    $('plus').onclick=()=>map?.zoom(.65)
-    $('minus').onclick=()=>map?.zoom(1.55)
-    $('north').onclick=()=>map?.north()
+    $('reset').onclick=()=>map?.reset()
     $('retry').onclick=()=>map?.retry()
     slider.onpointermove=e=>{
       if (geometry && e.pointerType!=='touch') {
@@ -179,10 +180,15 @@
     observer.observe(chart)
   }
   function insets() {
-    const rect=$('summary').getBoundingClientRect(),narrow=$('summary').clientHeight<65
-    return {top:Math.max(document.querySelector('nav').getBoundingClientRect().bottom,
-      document.querySelector('h1').getBoundingClientRect().bottom)+6,left:narrow?10:rect.right+16,
-      bottom:narrow?74:44,right:narrow?53:82,panel:rect}
+    const scene=$('scene').getBoundingClientRect(), rect=$('summary').getBoundingClientRect()
+    const panel={top:rect.top-scene.top,bottom:rect.bottom-scene.top,left:rect.left-scene.left,right:rect.right-scene.left}
+    const narrow=rect.height<65
+    const tools=$('tools').getBoundingClientRect()
+    const row=tools.width>150
+    const top=Math.max(document.querySelector('header').getBoundingClientRect().bottom,
+      row?tools.bottom:0)-scene.top+6
+    const right=narrow ? row?10:Math.max(60,tools.width+14) : 82
+    return {top,left:narrow?10:panel.right+16,bottom:narrow?76:44,right,panel}
   }
   function failure() {
     if (signal.aborted) return
@@ -206,21 +212,15 @@
   },{once:true})
   addEventListener('pageshow',e=>{ if (e.persisted) location.reload() })
   try {
-    const response=await fetch('./profiles.json'+rev,{signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])})
-    if(!response.ok) throw Error()
-    data=DemComparison.load(await response.json())
-    signal.throwIfAborted()
+    data=DemComparison.load(await ShowcaseGlobe.loadData('./profiles.json'+rev,signal,12000))
+    if (signal.aborted) return
     $('scale').textContent=tr('地形间距','Terrain spacing')+' · GLO-90 '+num(data.glo90.spacing)+' / SRTM '+num(data.srtm.spacing)
     $('revisions').textContent=['glo90','srtm'].map((key,i)=>(i?'SRTM':'GLO-90')+' · '+data[key].dataset+' · '+num(data[key].spacing)).join('\n')
     controls()
     map=await PassesMap.create({canvas:$('globe'),overlay:$('overlay'),credit:$('credit'),signal,data,label,insets,
       onPlace:id=>locate(data.points.find(p=>p.id===id).sample),onError:failure,
-      onImageryFailure:failed=>{ $('quality').hidden=!failed },
-      onView:({headingDegrees,tiltDegrees})=>{
-        $('north').firstElementChild.style.transform='rotate('+(-headingDegrees)+'deg)'
-        $('tilt').textContent=tiltDegrees>1?'2D':'3D'
-      }})
-    signal.throwIfAborted()
+      onImageryFailure:failed=>{ $('quality').hidden=!failed }})
+    if (signal.aborted) return
     $('status').hidden=true
     $('tools').hidden=false
     if (range==='hill' && locked===stats.peak) map.frame('mountain')

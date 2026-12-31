@@ -32,7 +32,7 @@ function observe(watch,outage) {
       for (const s of ['#stops [aria-pressed=true]', '#focus-turn[aria-pressed=true]', '.map-pin[aria-pressed=true]'])
         if (document.querySelector(s)) selected.push(s)
       return {
-        surfaces:backgrounds(['#panel','#profile','#tools','#info','#radius','#places','.map-pin:not([aria-pressed=true])']),
+        surfaces:backgrounds(['#panel','#profile','.camera-angle','.camera-scale','#info','#radius','#places','.map-pin:not([aria-pressed=true])']),
         active:backgrounds(selected),scheme:style('#places').colorScheme,
         track:style('#track').stroke,profile:style('#plot .elevation-line').stroke
       }
@@ -55,7 +55,9 @@ function observe(watch,outage) {
         selected:$('places')?.value,name:$('place-name')?.textContent,expanded:!!$('places')?.offsetWidth,
         guide:!!$('story')?.offsetWidth,stops:$('stops')?.childElementCount,focus:$('focus-turn')?.getAttribute('aria-pressed'),
         sectionBand:!!document.querySelector('#plot .section-band'),
-        width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth}
+        chart:!!$('chart').offsetWidth,nearest:!!$('to-trail').offsetWidth,
+        width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth ||
+          document.documentElement.scrollHeight>innerHeight}
     },
     choose(id,value) {
       const select = $(id)
@@ -207,16 +209,31 @@ module.exports = async ({call,evaluate,deadline}) => {
     await choose('radius','2')
     await call('Emulation.setDeviceMetricsOverride',{width:390,height:820,deviceScaleFactor:1,mobile:false})
     const narrow = await wait('narrow',s=>s.width===390 && settled(s) && !s.expanded)
-    assert.ok(!narrow.overflow,'Horizontal overflow on narrow viewport')
+    assert.ok(!narrow.overflow && !narrow.chart && narrow.nearest,'Expected a compact trail summary')
     await shot('narrow')
     await click('#toggle-guide')
     await wait('narrow guide',s=>s.guide && !s.overflow)
     await shot('narrow-guide')
     await click('#toggle-places')
     const final = await wait('narrow places',s=>s.expanded && s.count===initial.count && settled(s))
-    assert.ok(!final.overflow,'Horizontal overflow with places open')
+    assert.ok(!final.overflow && !final.chart,'Places must replace the profile on a narrow screen')
     await shot('narrow-places')
     await checkPalette()
+    await click('#toggle-profile')
+    const profile=await wait('compact profile',s=>s.chart && !s.expanded && !s.guide && settled(s))
+    assert.equal(profile.selected,expanded.xue)
+    await call('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:1,mobile:false})
+    const landscape=await wait('side profile',s=>s.width===844 && s.chart && settled(s))
+    assert.ok(landscape.nearest && !landscape.overflow)
+    assert.equal(landscape.readout,final.readout)
+    assert.ok(await evaluate('document.getElementById("profile").getBoundingClientRect().right<=document.getElementById("scene").getBoundingClientRect().left'))
+    await click('#toggle-guide')
+    await wait('side guide',s=>s.guide && !s.chart && !s.expanded && settled(s))
+    await click('#stops button[data-id="'+expanded.xue+'"]')
+    const chosen=await wait('return to trail',s=>s.nearest && !s.guide && !s.expanded && !s.chart && settled(s))
+    assert.equal(chosen.selected,expanded.xue)
+    await click('#to-trail')
+    await wait('nearest chainage',s=>s.nearest && s.readout===final.readout && !s.overflow && settled(s))
     console.log(JSON.stringify({counts,final}))
     complete = true
   } finally {

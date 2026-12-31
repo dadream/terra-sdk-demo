@@ -9,7 +9,6 @@
   const grade=v=>(v>0?'+':'')+v.toFixed(1)+'%'
   const pressed=(el,active)=>el.setAttribute('aria-pressed',String(active))
   const life=new AbortController(),{signal}=life
-  const small=matchMedia('(max-width:800px)')
   const chart=$('chart')
   const plot=$('plot')
   let trail,map,observer,resize,deadline,focus=null,position=0,range=null,station=null
@@ -18,21 +17,35 @@
   const total=()=>trail.sections.reduce((sum,leg)=>sum+leg.distanceKm,0)
   const windowAt=s=>climbs.measure(s-span/2)
   const middle=r=>(r.startS+r.endS)/2
+  const strip=RoadPanel.create({signal,pause:()=>map?.pause(),close:()=>panel(false),
+    change:()=>{if (trail) read()}})
+  const small=strip.compact
   function panel(open) {
+    if (open) {
+      map?.pause()
+      strip.collapse()
+    }
     $('panel').hidden=!open
     $('guide').setAttribute('aria-expanded',open)
     map?.refresh()
   }
   function insets() {
-    const left=small.matches||$('panel').hidden?14:$('panel').offsetLeft+$('panel').offsetWidth+10
-    return {left,right:small.matches?51:75,top:small.matches?116:innerWidth<1100?115:96,bottom:42}
+    const box=$('panel')
+    const bottomSheet=small.matches && $('scene').clientWidth<600
+    const left=bottomSheet||box.hidden?14:box.offsetLeft+box.offsetWidth+10
+    const nav=document.querySelector('nav'),tools=$('tools')
+    const right=tools.hidden?(small.matches?64:82):$('scene').clientWidth-tools.offsetLeft+10
+    return {left,right,top:nav.offsetTop+nav.offsetHeight+22,
+      bottom:bottomSheet&&!box.hidden?$('scene').clientHeight-box.offsetTop+6:42}
   }
   panel(!small.matches)
-  $('close').onclick=()=>panel(false)
+  $('close').onclick=()=>{panel(false);$('guide').focus({preventScroll:true})}
   $('guide').onclick=()=>panel($('panel').hidden)
   $('source').onclick=()=>{ map?.pause(); $('info').showModal() }
-  small.addEventListener('change',()=>panel(!small.matches),{signal})
-  addEventListener('keydown',e=>{ if (e.key==='Escape' && !$('info').open) panel(false) },{signal})
+  addEventListener('keydown',e=>{ if (e.key==='Escape' && !$('info').open) {
+    if (!$('panel').hidden) $('close').click()
+    else strip.collapse()
+  }},{signal})
   addEventListener('pagehide',()=>{
     life.abort()
     observer?.disconnect()
@@ -51,7 +64,8 @@
   }
   function draw() {
     const w=chart.clientWidth,h=chart.clientHeight
-    if (w<120 || h<56 || !trail) return
+    if (!trail) return
+    if (w<120 || h<56) {read();return}
     const left=w<500?39:46,right=w-35,top=13,bottom=h-22
     const rows=gradient?climbs.rows.map(p=>({s:middle(p),h:p.grade})):trail.profile.samples
     const heights=rows.map(p=>p.h)
@@ -97,11 +111,14 @@
     const s=Math.min(hover??position,trail.analysisLength),point=trail.at(s),part=ride?windowAt(s):null
     const text=gradient?km(part.startS)+' – '+km(part.endS)+'　'+grade(part.grade):
       km(s)+'　'+meters(point.h)+(ride?'　'+grade(part.grade):'')
-    $('readout').textContent=playMode==='blocked'?tr('等待地形，点击继续','Terrain pending. Resume to retry.'):text
+    const summary=ride?km(s)+' · '+grade(part.grade):km(s)+' · '+meters(point.h)
+    $('readout').textContent=playMode==='blocked'?tr('等待地形，点继续','Waiting for terrain'):
+      small.matches&&!strip.open?summary:text
+    strip.progress(s,trail.analysisLength)
     chart.setAttribute('aria-valuenow',Math.round(s))
     chart.setAttribute('aria-valuetext',text)
     map?.move(s)
-    if (!x) return
+    if (!x || !strip.open) return
     const line=$('line')
     line.hidden=false
     line.style.left=x(gradient?middle(part):s)+'px'
@@ -115,7 +132,7 @@
       if (e.pointerType!=='touch' && playMode!=='playing') { hover=where(e); read() }
     },{signal})
     chart.addEventListener('pointerleave',()=>{hover=null;read()},{signal})
-    chart.addEventListener('click',e=>select(where(e)),{signal})
+    chart.addEventListener('click',e=>{if (inverse) select(where(e))},{signal})
     chart.addEventListener('keydown',e=>{
       const step=ride?50:500
       const s=hover??position
@@ -217,6 +234,12 @@
     $('continuous').onclick=()=>{ if(c) select(middle(c)) }
     if (!first) select(middle(climbs.best[0]))
   }
+  function stepClimb(delta) {
+    const best=climbs.best
+    const current=best.findIndex(r=>Math.abs(range.startS-r.startS)<.01)
+    const index=current===-1?(delta>0?0:best.length-1):(current+delta+best.length)%best.length
+    select(middle(best[index]))
+  }
   function playState(mode) {
     if (ride) return
     playMode=mode
@@ -241,6 +264,8 @@
     }
     if (ride) {
       windows([500,1000,2000].includes(+query.get('window'))?+query.get('window'):span,true)
+      $('previous-climb').onclick=()=>stepClimb(-1)
+      $('next-climb').onclick=()=>stepClimb(1)
       for (const b of document.querySelectorAll('[data-window]')) b.onclick=()=>windows(+b.dataset.window)
       for (const b of $('series').children) b.onclick=()=>{
         gradient=b.id==='gradient'
@@ -259,6 +284,8 @@
       }
       $('play').onclick=()=>{
         if (!map) return
+        if (playMode==='playing') return map.pause()
+        strip.collapse()
         const end=range?.endS??trail.length
         if (position>=end-2 || playMode==='done') position=range?.startS??0
         station=hover=null
@@ -269,7 +296,8 @@
       }
     }
     const reset=()=>{map?.stop();overview(false)}
-    $('overview').onclick=$('reset').onclick=reset
+    $('overview').onclick=reset
+    $('reset').onclick=()=>map?.focus(focus,false)
     controls()
     overview(false)
     if (!ride && ['0','1'].includes(query.get('leg')))
@@ -295,11 +323,8 @@
     console.error(error)
   }
   try {
-    const response=await fetch('./route.json'+rev,{mode:'same-origin',redirect:'error',
-      signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])})
-    if (!response.ok) throw Error('Road HTTP '+response.status)
-    const data=await response.json()
-    signal.throwIfAborted()
+    const data=await ShowcaseGlobe.loadData('./route.json'+rev,signal)
+    if (signal.aborted) return
     trail=RoadModel.load(data,id)
     const n=trail.profile.samples.length,spacing=meters(Math.max(...trail.profile.samples.map(p=>p.spacing)))
     $('sampling').textContent=data.date+' · '+tr('规划 ','Planned ')+total().toFixed(2)+' km · '+
@@ -308,11 +333,9 @@
     setup()
     map=await RoadMap.create({trail,signal,canvas:$('globe'),overlay:$('overlay'),credit:$('credit'),
       insets,select,label,playState,progress:s=>{position=s; read()},failed:failure,
-      viewState:view=>{
-        $('north').firstElementChild.style.transform='rotate('+(-view.headingDegrees)+'deg)'
-        $('tilt').textContent=view.tiltDegrees>1?'2D':'3D'
-      },quality:failed=>{ $('quality').hidden=!failed }})
-    signal.throwIfAborted()
+      blank:()=>{if (small.matches) panel(false)},
+      quality:failed=>{ $('quality').hidden=!failed }})
+    if (signal.aborted) return
     $('status').hidden=true
     $('tools').hidden=false
     if (!ride) $('play').disabled=false
@@ -321,10 +344,6 @@
       map.retry()
       deadline=setTimeout(()=>{ $('retry').disabled=false },4000)
     }
-    $('north').onclick=()=>map.north()
-    $('plus').onclick=()=>map.zoom(.65)
-    $('minus').onclick=()=>map.zoom(1.55)
-    $('tilt').onclick=()=>map.tilt()
     map.mark(range,station)
     map.move(position)
     if (focus) map.focus(focus)

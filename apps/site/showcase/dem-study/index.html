@@ -12,14 +12,14 @@
   <link rel="stylesheet" href="/showcase/shared/panels.css?rev=REVISION">
 </head>
 <body data-glo90="TERRAIN">
-<main>
+<main class="section-map">
   <section id="scene" aria-label="角山至老龙头 / Mount Jiao to Laolongtou">
     <canvas id="globe" tabindex="0" aria-label="山海关三维地形 / Shanhai Pass terrain"></canvas>
     <div id="overlay"></div>
     <header>
       <div class="brand">
         <a href="/showcase/"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span data-en="Showcase">应用案例</span></a>
-        <h1><span data-en="Two profiles, one peak">同一座山的两份剖面</span><b aria-hidden="true">角山</b></h1>
+        <h1><span data-en="Two profiles, one peak">同一座山的两份剖面</span><span class="short" data-en="DEM profiles">双 DEM 剖面</span><b aria-hidden="true">角山</b></h1>
         <small data-en="SHANHAI PASS · HEBEI">河北 · 山海关</small>
       </div>
       <nav aria-label="剖面区间 / Extent">
@@ -39,13 +39,7 @@
     </aside>
     <div id="status" role="status" data-en="Loading terrain…">正在加载三维地形…</div>
     <div id="quality" hidden role="status"><span data-en="Some imagery is unavailable">部分影像未加载</span><button id="retry" data-en="Retry">重试</button></div>
-    <div id="tools" hidden>
-      <button id="north" aria-label="正北向上 / North up"><svg viewBox="0 0 32 32"><path d="m16 2 7 15-7-2-7 2Z" fill="var(--red)"/><path d="m16 30 7-13-7-2-7 2Z" fill="var(--mint)"/></svg></button>
-      <button id="plus" aria-label="放大 / Zoom in">+</button>
-      <button id="minus" aria-label="缩小 / Zoom out">−</button>
-      <button id="tilt" aria-label="俯视与斜视 / Toggle tilt">2D</button>
-      <button id="reset" aria-label="全景复位 / Reset"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
-    </div>
+    <!-- camera:dem-study -->
     <footer>
       <span id="legend" data-en="Transect">地形测线</span>
       <span data-en="Places · Tianditu">地名 · 天地图</span><div id="credit"></div>
@@ -53,13 +47,18 @@
   </section>
   <section id="profile" aria-label="高程对比 / Elevation profiles">
     <div class="bar">
+      <button id="expand" aria-controls="chart" aria-expanded="false">
+        <span data-en="Analyze">展开分析</span><span data-en="Map">收起分析</span>
+      </button>
       <h2 data-en="Elevation">地形高程</h2>
       <span id="location">—</span>
       <div class="values"><span>GLO-90 <b id="glo">—</b></span><span>SRTM <b id="srtm">—</b></span><span><i data-en="Δ">差值</i> <b id="delta">—</b></span></div>
       <span id="hint" data-en="Point to read · Click to locate">悬停读数 · 点击定位</span>
       <div id="ranges" role="group" aria-label="图表 / Plot">
+        <button id="prev" aria-label="上一个样点 / Previous sample">‹</button>
         <button data-view="both" aria-pressed="true" data-en="Profiles">双曲线</button>
         <button data-view="delta" aria-pressed="false" data-en="Difference">差值图</button>
+        <button id="next" aria-label="下一个样点 / Next sample">›</button>
       </div>
     </div>
     <div id="chart">
@@ -92,6 +91,7 @@
 <script src="../taishan/stroke.js?rev=REVISION"></script>
 <script src="../passes/map.js?rev=REVISION"></script>
 <script src="./model.js?rev=REVISION"></script>
+<script src="../shared/section-panel.js?rev=REVISION"></script>
 <script src="./study.js?rev=REVISION"></script>
 </body>
 </html>

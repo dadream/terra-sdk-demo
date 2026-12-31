@@ -7,7 +7,29 @@ const {runInNewContext} = require('node:vm')
 const {create,fromGPX} = require('../apps/site/showcase/taishan/route')
 const fixture = require('./fixtures/taishan.json')
 const trails = require('../apps/site/showcase/taishan/trails.json')
-const {coverageGate,returnRange} = require('../apps/site/showcase/taishan/trails')
+const {coverageGate,load,redGateView,returnRange} = require('../apps/site/showcase/taishan/trails')
+
+test('the Red Gate skyline frames the GPX trail with room for summit, route switcher and credits',()=>{
+  const {trail} = load(trails)[0]
+  // Canvas sizes include the compact row, open chart and landscape split.
+  for (const [width,height,offset=-29] of [[1360,628,75],[844,334],[390,788],[360,584],
+    [320,512],[320,352],[314,320],[320,840],[515,390]]) {
+    const view = redGateView(trail,width,height,offset)
+    const {target,rangeMeters,headingDegrees,tiltDegrees} = view
+    assert.ok(tiltDegrees>80 && tiltDegrees<90 && headingDegrees<0 && headingDegrees>-25)
+    const yaw = headingDegrees*Math.PI/180, tilt = tiltDegrees*Math.PI/180
+    const points = trails.routes[0].points.map(([x,y,z])=>{
+      const east = (x-target.longitudeDegrees)*89900, north = (y-target.latitudeDegrees)*111195
+      const along = east*Math.sin(yaw)+north*Math.cos(yaw), up = z-target.heightMeters
+      const depth = rangeMeters+along*Math.sin(tilt)-up*Math.cos(tilt)
+      const scale = height/(2*Math.tan(Math.PI/12)*depth)
+      return [width/2+scale*(east*Math.cos(yaw)-north*Math.sin(yaw)),
+        height/2-scale*(along*Math.cos(tilt)+up*Math.sin(tilt))]
+    })
+    assert.ok(points.every(([x,y])=>x>20 && x<width-58 && y>40 && y<height-40),width+'x'+height)
+    if (width<560) assert.ok(points.at(-1)[1]>=149)
+  }
+})
 
 test('replay pulls back from a distant summit but goes directly from a nearby camera',()=>{
   const start = [117.1224,36.2087,228]
@@ -243,7 +265,6 @@ test('the four GPX profiles preserve every original height and use spherical mil
 })
 
 test('only the two walks passing Kaishan use the Eighteen Bends comparison',()=>{
-  const {load} = require('../apps/site/showcase/taishan/trails')
   const walks = load(trails)
   for (const {id,data,trail} of walks) {
     const section = data.sections[0]

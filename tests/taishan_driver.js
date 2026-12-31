@@ -35,6 +35,7 @@ function observe(watch,outage) {
   }})
   window.trailTest = {
     recover(){ network.outage=null },
+    project(point) { return viewer.project(point) },
     read() {
       const {requests,manifest,descriptor,imagery,blocked} = network
       if (network.invalid) throw Error('Unexpected showcase request or request limit')
@@ -93,6 +94,20 @@ module.exports = async ({call,evaluate,deadline}) => {
   async function press(point) {
     await mouse('mousePressed',...point,true)
     await mouse('mouseReleased',...point,false)
+  }
+  async function verifyRedGate() {
+    const state = await wait(s=>s.route==='hongmen' && s.mode==='idle' && s.current &&
+      s.pins.includes('hongmen') && s.pins.includes('yuhuangding'))
+    assert.ok(state.tilt>80 && state.tilt<90 && state.heading<0 && state.heading>-25)
+    const summit = require('../apps/site/showcase/taishan/trails.json').routes[0].points.at(-1)
+    assert.ok(await evaluate(`(()=>{
+      const pin=document.querySelector('.pin[data-id=yuhuangding]')
+      const r=pin.getBoundingClientRect(), canvas=document.getElementById('globe').getBoundingClientRect()
+      const x=r.left+r.width/2, y=r.top+r.height/2
+      const endpoint=trailTest.project(${JSON.stringify(summit)})
+      return endpoint.visible && pin.contains(document.elementFromPoint(x,y)) &&
+        Math.abs(x-canvas.left-endpoint.x)<1 && endpoint.y+canvas.top-y>=23
+    })()`),'Summit label should be tappable above the actual GPX endpoint')
   }
   async function verifySights(count) {
     const result = await evaluate(`(()=>{
@@ -157,6 +172,7 @@ module.exports = async ({call,evaluate,deadline}) => {
     assert.equal(initial.source,'bing-aerial')
     assert.ok(initial.manifest && initial.descriptor && initial.imagery)
     assert.ok(initial.level>=10 && !initial.notice && initial.pins.includes('zhongtianmen'))
+    await verifyRedGate()
     assert.ok(await evaluate(`(() => {
       const buttons = [...document.querySelectorAll('#routes button')]
       const boxes = buttons.map(el=>el.getBoundingClientRect())
@@ -165,6 +181,10 @@ module.exports = async ({call,evaluate,deadline}) => {
     })()`),'Expected four reachable controls in a vertical column on the right')
     console.log(initial)
     await shot('start')
+    await press(await position('#close'))
+    assert.ok(await evaluate('!document.querySelector("#panel").offsetHeight && !!document.querySelector("#toggle").offsetHeight'))
+    await press(await position('#toggle'))
+    assert.ok(await evaluate('!!document.querySelector("#panel").offsetHeight'))
     await wait(s=>s.sights.length>0)
     await verifySights(54)
     if (process.env.TAISHAN_FULL_PLAYBACK) {
@@ -240,8 +260,20 @@ module.exports = async ({call,evaluate,deadline}) => {
     assert.ok(await evaluate('document.getElementById("info").open'))
     await evaluate('document.getElementById("info").close()')
     await call('Emulation.setDeviceMetricsOverride',{width:390,height:820,deviceScaleFactor:1,mobile:false})
-    await click('#routes [data-route=hongmen]')
-    await wait(s=>s.route==='hongmen' && s.current)
+    await press(await position('#switch-route'))
+    await press(await position('#routes [data-route=hongmen]'))
+    await verifyRedGate()
+    await press(await position('#tilt'))
+    await wait(s=>s.current && s.tilt===0)
+    await press(await position('#home'))
+    await verifyRedGate()
+    await press(await position('.pin[data-id=yuhuangding]'))
+    await wait(s=>s.current && s.mode==='idle' && s.detail==='玉皇顶' && s.readout.includes('7.11 km'))
+    await press(await position('#home'))
+    await verifyRedGate()
+    assert.ok(await evaluate('!document.querySelector("#chart").offsetHeight'))
+    await press(await position('#toggle-profile'))
+    await wait(()=>evaluate('!!document.querySelector("#clusters [aria-haspopup]") && document.querySelector("#chart").offsetHeight>50'))
     await verifySights(54)
     await shot('narrow')
     const size = await evaluate('Number(document.querySelector("#clusters [aria-haspopup]").textContent)+1')
@@ -251,6 +283,7 @@ module.exports = async ({call,evaluate,deadline}) => {
     await wait(s=>s.detail==='关帝庙')
     assert.equal(await evaluate('document.querySelector("#clusters [aria-pressed=true]").textContent'),'关帝庙')
     await press(await position('#close'))
+    await press(await position('#toggle'))
     await press(await position('#directory'))
     await evaluate('document.getElementById("zone").value="hongmen";document.getElementById("zone").dispatchEvent(new Event("change"))')
     assert.equal(await evaluate('document.querySelectorAll("#sights button").length'),25)
@@ -260,9 +293,11 @@ module.exports = async ({call,evaluate,deadline}) => {
     await wait(s=>s.mode==='idle' && s.current && s.detail==='经石峪' && s.readout.includes('最近点') && s.sights.includes('经石峪'))
     assert.ok(await evaluate('document.querySelector("#detail .story-copy").textContent.includes("金刚经")'))
     await shot('narrow-landmark')
+    await evaluate('document.querySelector("#detail .steps button:last-child").scrollIntoView({block:"end"})')
     await press(await position('#detail .steps button:last-child'))
     await wait(s=>s.mode==='idle' && s.current && s.detail==='沿线位置' && !s.readout.includes('最近点'))
-    await click('#bends')
+    await press(await position('#toggle-profile'))
+    await press(await position('#bends'))
     await wait(s=>s.mode==='idle' && s.current && s.tilt>44)
     await shot('narrow-detail')
     await press(await position('#close'))

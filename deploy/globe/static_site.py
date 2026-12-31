@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 
 # Only generated public site entries may move. Rollback material stays outside the mount.
-ORDER = ('product.css', 'styles.css', 'product.js', 'datasets.js', 'site.js', 'manual.js', 'assets', 'showcase',
+ORDER = ('product.css', 'styles.css', 'product.js', 'datasets.js', 'site.js', 'manual.js', 'assets', 'contact', 'showcase',
          'docs', 'products', 'license', 'services', 'skills', 'demo', 'downloads', 'index.html')
 
 

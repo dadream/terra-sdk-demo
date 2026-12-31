@@ -85,6 +85,9 @@
   function opacity() {
     photo.style.opacity=mix.valueAsNumber/100
     $('percent').value=mix.value+'%'
+    const message=mix.valueAsNumber===0?tr('仅看地形 · 仍对齐','Terrain only · Still aligned'):
+      tr('照片已对齐 · 镜头锁定','Photo aligned · View locked')
+    if ($('alignment').textContent!==message) $('alignment').textContent=message
   }
   function syncCompare() {
     const enabled=state.stationId==='gaoersi' && !state.overview
@@ -93,11 +96,28 @@
     $('compare').title=!enabled?tr('请先回到高尔寺山观景台','Return to the Gaoersi lookout'):
       active?tr('退出对比，恢复取景','Exit comparison and restore view'):tr('叠加高尔寺山照片','Overlay the Gaoersi photograph')
     $('compare').setAttribute('aria-pressed',active)
+    $('compare').lastElementChild.textContent=active?tr('退出对比','Exit'):tr('实景对比','Compare photo')
+    $('compare').setAttribute('aria-label',active?tr('退出对比，恢复取景','Exit comparison and restore view'):tr('实景对比','Compare photo'))
     $('scene').dataset.photo=active
     photo.hidden=$('blend').hidden=!active || loadingPhoto || !photo.naturalWidth
     $('tools').hidden=!map || active
+    $('plus').hidden=$('minus').hidden=!state.overview
+    $('left').hidden=$('right').hidden=state.overview
+    $('reset').setAttribute('aria-label',state.overview?tr('恢复俯瞰视线','Reset overview'):tr('恢复群峰全景','Reset panorama'))
     $('lenses').hidden=!map || active || state.overview
+    for (const b of document.querySelectorAll('[data-eye]')) b.disabled=active
+    $('guide').textContent=active?tr('高尔寺山实景 · 按山脊近似对齐','Gaoersi photo · Approximate ridge alignment'):
+      state.overview?tr('沿剖面移动，查看地形样点','Inspect the profile to locate samples'):
+      tr('拖动环视 · 点选山峰对准目标','Drag to look around · Select a peak')
     if (!enabled || (!loadingPhoto && !photoFailed)) $('photo-status').hidden=true
+  }
+  function setCompare(compare) {
+    // Only a change in eye height affects the sight lines and profile.
+    if (state.eye!==60) return select({compare})
+    state.compare=compare
+    syncCompare()
+    share()
+    map?.set(state)
   }
   async function loadPhoto() {
     loadingPhoto=true
@@ -113,7 +133,7 @@
       loadingPhoto=false
       if (signal.aborted) return
       photoFailed=true
-      if (state.compare) select({compare:false})
+      if (state.compare) setCompare(false)
       else syncCompare()
       if (state.overview || state.stationId!=='gaoersi') return
       status.textContent=tr('实景照片未加载，请重试','Photo unavailable. Try again.')
@@ -126,9 +146,9 @@
     return true
   }
   async function compare() {
-    if (state.compare) return select({compare:false})
+    if (state.compare) return setCompare(false)
     if (!map || loadingPhoto || state.overview || state.stationId!=='gaoersi') return
-    if (await loadPhoto() && map && state.stationId==='gaoersi' && !state.overview) select({compare:true})
+    if (await loadPhoto() && map && state.stationId==='gaoersi' && !state.overview) setCompare(true)
   }
   function select(changes) {
     Object.assign(state,changes)
@@ -144,10 +164,7 @@
     syncCompare()
     for (const b of $('stations').children)
       b.setAttribute('aria-pressed',b.dataset.station===state.stationId)
-    for (const b of document.querySelectorAll('[data-eye]')) {
-      b.setAttribute('aria-pressed',Number(b.dataset.eye)===eye)
-      b.disabled=state.compare
-    }
+    for (const b of document.querySelectorAll('[data-eye]')) b.setAttribute('aria-pressed',Number(b.dataset.eye)===eye)
     for (const b of $('peaks').children) {
       const chosen=state.peakId===b.dataset.peak
       b.setAttribute('aria-pressed',chosen)
@@ -160,9 +177,8 @@
       b.title=label(sight.peak)+' · '+sight.peak.altitude+' m · '+decision(sight.blocked)
     }
     $('mode').lastElementChild.textContent=state.overview?tr('回到观景台','Eye view'):tr('俯瞰视线','Overview')
-    $('guide').textContent=state.compare?tr('高尔寺山实景 · 按山脊近似对齐','Gaoersi photo · Approximate ridge alignment'):
-      state.overview?tr('沿剖面移动，查看地形样点','Inspect the profile to locate samples'):
-      tr('拖动环视 · 点选山峰对准目标','Drag to look around · Select a peak')
+    $('mode').setAttribute('aria-label',$('mode').lastElementChild.textContent)
+    $('mode').setAttribute('aria-pressed',state.overview)
     $('path').textContent=label(path.station)+' → '+label(path.peak)
     $('angle').textContent=tr('俯仰 ','Pitch ')+signed(path.elevation)+'° · '+tr('高差 ','Rise ')+signed(path.rise)+' m'
     $('result').textContent=decision(path.blocked)
@@ -184,7 +200,7 @@
     }
     document.addEventListener('keydown',e=>{
       if (e.key==='Escape' && state.compare && !$('info').open) {
-        select({compare:false})
+        setCompare(false)
         $('compare').focus()
       }
     },{signal})
@@ -217,6 +233,8 @@
     $('critical').onclick=()=>inspect(path.critical)
     $('left').onclick=()=>map?.rotate(-5)
     $('right').onclick=()=>map?.rotate(5)
+    $('plus').onclick=()=>map?.zoom(ShowcaseGlobe.zoomIn)
+    $('minus').onclick=()=>map?.zoom(ShowcaseGlobe.zoomOut)
     $('reset').onclick=()=>state.overview?map.reset():select({lens:'group',aim:false})
     $('retry').onclick=()=>map?.retry()
     function scrub(e) {
@@ -254,9 +272,15 @@
     $('altitude').textContent=tr('视点 ','Eye ')+Math.round(altitude)+' m'
   }
   function insets() {
-    const small=innerWidth<=760
-    const top=state.compare?(small?166:132):(small?108:85)
-    return {left:small?8:18,right:small?8:state.compare?18:68,top,bottom:state.overview?38:96}
+    // Use the remaining map, not the full window, when analysis is docked.
+    const scene=$('scene'),width=scene.clientWidth,height=scene.clientHeight
+    const small=width<=880 || height<=450
+    // Keep one layout for both layers of the calibrated view. The slider
+    // replaces the camera controls without moving a single label or leader.
+    const aligned=state.compare || (state.stationId==='gaoersi' && !state.overview && state.lens==='group' && !state.aim)
+    const top=aligned?(small?129:156):(small?115:85)
+    const right=(width>900?70:60)+(state.overview && height<430?54:0)
+    return {left:small?8:18,right,top,bottom:small?89:104,toolsTop:height-232}
   }
   function sources() {
     const container=$('sources')
@@ -283,6 +307,10 @@
     $('status').hidden=false
     $('status').textContent=data?tr('三维地图暂不可用，仍可查看视线剖面。','Map unavailable. Explore sight lines below.'):
       tr('视线数据未能加载。','Could not load the sight lines.')
+    if (error?.name==='TimeoutError' || /timed?\s*out/i.test(error?.message))
+      $('status').textContent=tr('加载超时，请检查网络后重试。','Loading timed out. Check your connection.')
+    else if (/WebGL context is unavailable/i.test(error?.message))
+      $('status').textContent=tr('无法启动 WebGL，请尝试用系统浏览器打开。','WebGL unavailable. Try opening in your system browser.')
     const retry=document.createElement('button')
     retry.textContent=tr('重试','Retry')
     retry.onclick=()=>location.reload()
@@ -296,10 +324,8 @@
   },{once:true})
   addEventListener('pageshow',e=>{ if (e.persisted) location.reload() })
   try {
-    const response=await fetch('./gongga.json'+rev,{signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])})
-    if (!response.ok) throw Error('Skyline HTTP '+response.status)
-    data=SkylineModel.load(await response.json())
-    signal.throwIfAborted()
+    data=SkylineModel.load(await ShowcaseGlobe.loadData('./gongga.json'+rev,signal,12000))
+    if (signal.aborted) return
     const query=ShowcaseScene.initial
     panel(query.get('panel')==='1')
     if (/^(?:\d{1,2}|100)$/.test(query.get('mix'))) mix.value=query.get('mix')
@@ -332,7 +358,7 @@
         if (bad) $('quality').firstElementChild.textContent=notice==='coarse'?
           tr('局部影像分辨率较低','Lower detail in some areas'):tr('部分影像未加载','Some imagery is unavailable')
       }})
-    signal.throwIfAborted()
+    if (signal.aborted) return
     $('status').hidden=true
     $('mode').disabled=false
     $('ridge').disabled=state.overview

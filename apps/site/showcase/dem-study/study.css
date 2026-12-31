@@ -1,5 +1,6 @@
-main {grid-template-rows:minmax(0,1fr) clamp(240px,36dvh,410px);min-height:552px}
+main {grid-template-rows:minmax(0,1fr) clamp(215px,29dvh,360px)}
 h1,:lang(en) h1 {font-size:clamp(22px,2vw,34px);letter-spacing:.04em}
+h1 .short {display:none}
 nav {left:54%}
 #summary {position:absolute;z-index:2;left:var(--pad);top:125px;max-height:calc(100% - 165px);
   width:clamp(222px,20vw,275px);background:var(--surface);border:var(--rule);box-shadow:var(--shadow);
@@ -31,7 +32,7 @@ nav {left:54%}
 #slider:focus-visible {outline-offset:0}
 #revisions {white-space:pre-line;overflow-wrap:anywhere}
 #chart {touch-action:pan-y}
-@media(max-width:1110px){
+@media(max-width:1420px){
   #hint {display:none}
   #ranges {margin-left:auto}
   #summary {top:110px;max-height:calc(100% - 146px);padding:13px}
@@ -47,29 +48,74 @@ nav {left:54%}
   #summary strong {font-size:26px}
   #extreme {margin-top:3px;padding:6px}
 }
-@media(max-width:760px),(max-height:560px){
-  main {grid-template-rows:minmax(0,1fr) clamp(222px,36dvh,330px)}
-  nav,:lang(en) nav {left:0;top:60px;right:0;transform:none}
-  nav button {width:33.333%}
-  h1 {font-size:20px}
-  :lang(en) h1 {font-size:18px}
-  #profile {padding:0 9px 6px}
-  #profile .meta {font-size:10px;justify-content:center}
-  #scale,#summary div,#summary strong,#legend {display:none}
-  #summary {bottom:34px;padding:0;width:auto;background:none;box-shadow:none;border:0}
-  #summary #extreme {margin:0;width:auto;font-size:11px;gap:4px;padding:6px 8px}
-  .bar {display:grid;grid-template-columns:1fr auto;gap:3px 4px;padding:6px 0 2px}
-  .values {grid-row:2;grid-column:1/-1;justify-content:space-between;border:none;padding:0;font-size:11px;gap:3px}
-  .values b {font-size:12px;margin-left:1px}
+#ranges button,nav button,#source,#extreme {min-height:44px}
+#source {min-width:44px;justify-content:center}
+@media(max-width:1160px) {
+  .bar h2 {display:none}
+}
+@media(min-width:901px) and (max-width:1050px) {
+  .bar,.values {gap:6px}
+  #profile {padding-inline:10px}
+  .values span:not(:last-child)::before {display:none}
+  #ranges [data-view] {padding-inline:6px}
+}
+@media(min-width:901px) and (min-height:621px) {
+  main:not(.analysing) #profile {flex-direction:row;align-items:center;gap:16px}
+  main:not(.analysing) #chart {height:54px}
+  main:not(.analysing) :is(#ranges,#hint,.meta,.bar h2,.values span:not(:last-child)) {display:none}
+}
+@media(max-width:900px),(max-height:620px) {
+  :root {--pad:10px}
+  header .brand {display:flex;align-items:center;gap:8px}
+  .brand small,h1 b,header a span,.bar h2,#hint,#scale,#summary div,#summary strong,#note,#legend,#source span {display:none}
+  header a {justify-content:center;background:var(--surface);border:var(--rule);border-radius:12px}
+  header svg {width:21px;height:21px}
+  .actions {margin:0}
+  #summary {bottom:27px;padding:0;width:auto;background:none;box-shadow:none;border:0}
+  #summary #extreme {margin:0;width:auto;font-size:12px;gap:5px;padding:5px 9px;border-radius:10px;background:#30382b}
+  #summary #extreme b {font-size:14px}
+  #profile nav {position:static;transform:none;box-shadow:none;border:0;border-top:var(--hair);border-radius:0;padding:3px 0}
+  nav button {flex:1;width:auto;font-size:13px;padding:0 2px}
+  #profile .meta {font-size:11px;justify-content:center}
+  .bar {display:grid;grid-template-columns:1fr auto;gap:4px;min-height:0;padding:5px 0 2px}
   #location {font-size:13px}
-  #ranges {grid-row:1;grid-column:2}
-  #ranges button {padding:4px 9px}
-  #tools {bottom:auto;top:114px}
-  #tools button {height:31px}
+  #expand {grid-row:1;grid-column:2}
+  .values {grid-row:2;grid-column:1/-1;justify-content:space-between;border:none;padding:0;gap:3px;font-size:12px}
+  .values b {font-size:13px;margin-left:1px}
+  .values span:not(:last-child)::before {display:none}
+  #ranges {grid-column:1/-1;margin:0;padding:1px;justify-content:space-between}
+  #ranges [data-view] {flex:1;padding:0 3px}
+  main:not(.analysing) :is(#ranges,#profile nav,#profile .meta,.values span:not(:last-child)) {display:none}
+  main:not(.analysing) .bar {grid-template-columns:auto 1fr auto;gap:6px}
+  main:not(.analysing) .values {grid-row:1;grid-column:2;justify-self:center}
+  main:not(.analysing) #expand {grid-column:3}
+  main.analysing #chart {min-height:90px}
+  #profile .bar {flex-shrink:0}
   #status {left:50%;top:55%}
   #plot .toponym {font-size:10px}
+  #quality {right:64px;bottom:80px}
 }
-@media(max-width:380px) {
-  .values span:not(:last-child)::before {display:none}
-  #ranges button {padding:4px 6px}
+@media (min-width:560px) and (max-height:520px) {
+  main.section-map:not(.analysing) {--strip:62px}
+  main:not(.analysing) #profile {flex-direction:row;gap:16px;align-items:center;padding-bottom:0}
+  main:not(.analysing) #chart {height:50px}
+}
+@media (max-width:360px),(min-width:560px) and (max-height:520px) {
+  main.analysing .values span {display:flex;flex-direction:column}
+  .section-map .brand h1 {font-size:16px;text-wrap:balance}
+  .section-map:not(.analysing) .values i {display:none}
+  .section-map:not(.analysing) .values span::before {content:'Δ ';color:var(--mint)}
+}
+@media (max-width:359px) and (min-height:521px) {
+  .section-map {--strip:96px}
+  #summary #extreme {font-size:12px;padding:3px 7px}
+  #summary #extreme b {display:none}
+}
+@media (min-width:560px) and (max-width:700px) and (max-height:520px) {
+  .analysing h1 span:first-child {display:none}
+  .analysing h1 .short {display:block}
+  .analysing .brand h1 {font-size:14px;line-height:1.15;text-align:center}
+  .analysing .brand {min-width:0}
+  .analysing .brand a {flex:none}
+  .analysing #summary #extreme b {display:none}
 }

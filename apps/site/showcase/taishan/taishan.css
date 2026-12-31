@@ -14,8 +14,8 @@ button:focus-visible,a:focus-visible {outline:2px solid var(--gold);outline-offs
 button:disabled {opacity:.6;cursor:default}
 :where(button:enabled,a):hover {color:var(--gold)}
 button svg,a svg,.bar svg {width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
-main {height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) clamp(206px,27vh,290px)}
-#scene {position:relative;overflow:hidden;background:radial-gradient(ellipse at 60% 65%,#254c3d,#091e1b)}
+main.road-view {--profile-height:clamp(206px,27vh,290px)}
+#scene {position:relative;overflow:hidden;container-type:size;background:radial-gradient(ellipse at 60% 65%,#254c3d,#091e1b)}
 #scene::after,canvas,#pins,#stroke {position:absolute;inset:0;height:100%;width:100%}
 #scene::after {content:"";background:linear-gradient(115deg,#031915b0,transparent 41%),linear-gradient(0deg,#02131099,transparent 13%,transparent 78%,#0216128c);pointer-events:none}
 canvas {touch-action:none;cursor:grab}
@@ -32,13 +32,18 @@ canvas:active {cursor:grabbing}
 .pin.flip {padding:0 12px 0 10px}
 .pin[aria-pressed=true],.pin:hover {background:var(--active);color:var(--on-gold);border-color:var(--gold);z-index:2}
 .pin[aria-pressed=true]::before {background:var(--active);box-shadow:0 0 0 5px #f6cb8445}
-.pin[data-id=yuhuangding]:not([aria-pressed=true],:hover) {background:#903d29;border-color:#ffbd8766;letter-spacing:.06em}
+.pin[data-id=yuhuangding]:not([aria-pressed=true],:hover) {background:#903d29;border-color:#ffbd8766}
+.pin[data-id=yuhuangding]:lang(zh) {letter-spacing:.06em}
+.pin.raised {z-index:1}
+.pin.raised::before {left:calc(50% - 6px);top:calc(7px + var(--lift));background:#903d29;border-color:#ffca84}
+.pin.raised span {position:absolute;left:calc(50% - 1px);top:100%;width:2px;height:calc(var(--lift) - 18px);
+  background:#ffca84;box-shadow:0 1px 2px #3f231a;pointer-events:none}
 .pin[data-id=yuhuangding]::after,.pin[data-id=zhongtianmen]::after,.pin[data-id=nantianmen]::after {
   content:"";order:-1;background:currentColor;width:16px;height:14px;
   clip-path:polygon(0 29%,23% 20%,50% 0,77% 20%,100% 29%,88% 40%,75% 40%,100% 56%,85% 61%,85% 96%,60% 96%,60% 72%,50% 65%,40% 72%,40% 96%,15% 96%,15% 61%,0 56%,25% 40%,12% 40%)
 }
 #cursor {background:var(--red);width:13px;height:13px;border:2px solid var(--base);border-radius:50%;box-shadow:0 0 0 5px #ffad444d,0 1px 5px #132429}
-header,nav,aside,footer,#toggle,#status,#rail,#choices,#notice {position:absolute;z-index:2}
+header,nav,aside,footer,#status,#rail,#choices,#notice {position:absolute;z-index:2}
 header {left:var(--pad);top:var(--pad);text-shadow:0 1px 9px #00160c}
 header a,nav,nav button,nav a,.title,footer,.bar,.bar h2 {display:flex;align-items:center;gap:8px}
 header a {font-size:13px;width:fit-content}
@@ -51,15 +56,15 @@ h1 {font:700 clamp(34px,3.3vw,57px)/1.1 var(--serif);letter-spacing:.07em}
 h2 {font-size:16px}
 /* A single control palette from the route switch to the elevation tools. */
 .glass,#status {border:var(--rule);border-radius:11px;background:var(--surface);box-shadow:var(--shadow)}
-nav .glass,#toggle,#directory,#routes button,#tools button,#bends,#look,#source {
+nav .glass,#toggle,#directory,#routes button,#bends,#look,#source {
   color:var(--body);transition:background-color .14s,color .14s,box-shadow .14s}
 nav .glass:where(:hover:not(:disabled)),#toggle:hover,#directory:hover,#routes button:hover,
-#tools button:hover,#bends:hover,#look:hover,#source:hover {
+#bends:hover,#look:hover,#source:hover {
   background:var(--hover);color:var(--ink);box-shadow:inset 0 0 0 1px #f8d29955}
 #routes button[aria-pressed=true],nav #play:is([data-state=playing],[data-state=paused]),
 #bends[aria-pressed=true],#toggle[aria-expanded=true],body:has(#atlas[open]) #directory,
 body:has(#info[open] #methods:not([hidden])) #help,body:has(#info[open] #sources:not([hidden])) #source,
-nav .glass:active,#tools button:active,#look:active,#directory:active,#home:active {
+nav .glass:active,#look:active,#directory:active {
   background:var(--active);color:var(--on-gold);box-shadow:inset 0 0 0 1px #ffe4a977}
 nav {right:var(--pad);top:var(--pad);gap:8px}
 nav button,nav a,#toggle {padding:0 14px;height:42px;font-weight:570;font-size:13px;white-space:nowrap}
@@ -76,17 +81,17 @@ nav button,nav a,#toggle {padding:0 14px;height:42px;font-weight:570;font-size:1
 #routes small {display:block;opacity:.8;font:480 11px/1.45 system-ui;padding-top:1px}
 #directory {display:flex;align-items:center;justify-content:center;gap:5px;height:38px;font-size:13px;font-weight:600}
 #directory b {font-variant-numeric:tabular-nums}
-#tools {display:grid;grid-template-columns:1fr 1fr}
-#tools button {height:40px;display:grid;place-items:center;font:22px/1 system-ui;border-radius:8px;outline-offset:-3px}
-#north svg {color:var(--red);width:28px;height:28px}
-#tools button:nth-child(even) {border-left:var(--hair)}
-#tools button:nth-child(n+3) {border-top:var(--hair)}
-#tools #tilt {font:650 13px system-ui}
-#toggle,#close {display:none}
+.route-actions,#panel .panel-head {display:none}
+#panel.reading.inspecting .panel-head {display:flex}
+#panel.reading.inspecting .panel-head>span {visibility:hidden}
+nav button,nav a,#directory,#routes button,#stops button,#bends,#source,#look {min-height:44px}
+nav button,nav a {min-width:44px;justify-content:center}
+#panel .steps button,#panel .steps a {min-height:44px;display:flex;align-items:center}
+
 
 /* A pocket trail guide on the left, separate from the map controls. */
-aside,#toggle {left:var(--pad);top:calc(var(--pad) + clamp(86px,7vw,114px))}
-aside {width:292px;max-height:calc(100% - var(--pad) - clamp(86px,7vw,114px) - 40px);
+aside {left:var(--pad);top:calc(var(--pad) + clamp(108px,8vw,128px))}
+aside {width:292px;max-height:calc(100% - var(--pad) - clamp(108px,8vw,128px) - 40px);
   overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#618779 transparent;
   padding:0 18px 13px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow);border:var(--rule);
   border-radius:15px}
@@ -104,7 +109,7 @@ aside {width:292px;max-height:calc(100% - var(--pad) - clamp(86px,7vw,114px) - 4
 #intro,#detail p {font-size:13px;color:var(--body);line-height:1.7}
 #intro {padding:0 0 12px;border-bottom:var(--hair);margin-bottom:7px}
 #stops {background:linear-gradient(#507168,#507168) 10px center/1px 85% no-repeat}
-#stops button {display:flex;align-items:center;gap:12px;width:100%;height:clamp(29px,3.9vh,39px);
+#stops button {display:flex;align-items:center;gap:12px;width:100%;min-height:44px;
   padding:0 3px 0 5px;text-align:left;border-radius:5px;font-size:13px;font-weight:550}
 #stops small {margin-left:auto;color:var(--muted);font-size:12px;font-weight:430;white-space:nowrap}
 #stops button::before {content:"";width:7px;height:7px;border-radius:50%;border:2px solid var(--muted);flex:none;background:var(--surface)}
@@ -138,12 +143,23 @@ footer {bottom:9px;left:var(--pad);right:var(--pad);justify-content:flex-end;fon
 /* Keep the camera's entire viewport clear. The desktop card sits in its
    own row, sharing the left guide's inset without covering the route. */
 @media (min-width:801px) and (min-height:601px) {
+  #panel.dismissed {display:none}
+  #scene:has(#panel.dismissed) .route-actions {display:block;position:absolute;z-index:2;left:var(--pad);
+    top:calc(var(--pad) + clamp(108px,8vw,128px))}
+  #switch-route {display:none}
+  #toggle {display:block;padding:0 14px;height:44px;font-size:14px}
+  #panel .panel-head,#panel.reading.inspecting .panel-head {
+    display:flex;justify-content:flex-end;height:0;overflow:visible;border:0;top:27px
+  }
+  #panel .panel-head>span {display:none}
+  #panel .panel-head #close {margin-right:-12px;background:var(--surface);border:var(--hair)}
+  .route-heading {padding-right:52px}
   #scene::after {background:linear-gradient(115deg,#031915b0,transparent 41%),
     linear-gradient(0deg,#0b211e,transparent 13%,transparent 78%,#0216128c)}
   #profile {margin:0 var(--pad) clamp(10px,1.5vh,18px);padding-inline:18px;
     border:var(--rule);border-radius:15px;box-shadow:var(--shadow)}
 }
-.bar {min-height:50px;gap:14px}
+.bar {min-height:54px;gap:14px}
 .bar h2 {font:700 20px/1.35 var(--serif);letter-spacing:.045em;white-space:nowrap}
 .bar .ridge {width:42px;height:28px;stroke:none}
 .bar small {color:var(--muted);font:550 11px/1.3 system-ui;letter-spacing:.06em;align-self:baseline;margin-top:7px}
@@ -153,7 +169,7 @@ footer {bottom:9px;left:var(--pad);right:var(--pad);justify-content:flex-end;fon
   font-weight:550;white-space:nowrap;font-size:13px}
 #bends {margin-left:auto}
 #bends::after {content:" ↗";font-weight:400}
-#readout {border-left:var(--hair);padding-left:18px;min-width:0;font-size:14px;color:var(--body);
+#readout {flex:1;border-left:var(--hair);padding-left:18px;min-width:0;font-size:14px;color:var(--body);
   font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The labels share the horizontal axis of the plot. One pass lays out
    the distance bins, then the moving cursor only changes the current one. */
@@ -225,7 +241,6 @@ pre {overflow:auto;background:#021618;color:var(--mint);padding:14px;border-radi
   .summary {margin:9px 0 6px}
   .summary b {font-size:21px}
   #intro {font-size:12px;padding-bottom:8px}
-  #stops button {height:29px}
 }
 @media (min-width:801px) and (max-height:756px) {
   .bar {min-height:44px;gap:10px}
@@ -239,7 +254,6 @@ pre {overflow:auto;background:#021618;color:var(--mint);padding:14px;border-radi
   .summary b {font-size:18px;white-space:nowrap}
   .summary small {font-size:11px;white-space:nowrap}
   #intro {margin-bottom:4px}
-  #stops button {height:26px}
   #panel {padding-bottom:6px}
   #panel.inspecting .route-heading {display:none}
   :lang(en) .summary div {display:block}
@@ -252,108 +266,114 @@ pre {overflow:auto;background:#021618;color:var(--mint);padding:14px;border-radi
 }
 @media (max-width:1220px) {
   .roman,nav #panorama span {display:none}
-  :lang(en) nav #home span {display:none}
 }
 @media (min-width:801px) and (max-width:985px) {
   #panel {width:252px}
   .summary div {display:block}
   #summit {width:132px}
 }
+
+@media(min-width:801px) and (max-height:680px) {
+  #rail {gap:4px;top:66px}
+  #routes button {padding-block:0}
+  #routes small {display:none}
+}
+@container (max-height:425px) {
+  #rail {right:80px}
+}
 @media (max-width:800px),(max-height:600px) {
-  :root {--pad:14px;--rail:82px}
-  :root:lang(en) {--rail:94px}
-  #panel:not(.open),#layers,#scale,nav #help span,nav #panorama span,.roman {display:none}
-  #toggle,#close {display:block}
-  #panel {top:102px;max-height:calc(100% - 140px);z-index:4;width:min(292px,100% - 2 * var(--pad) - var(--rail) - 8px)}
-  #toggle {top:100px}
-  #close {position:absolute;right:7px;top:5px;z-index:1;border-radius:50%;background:var(--surface)}
+  #panel:not(.open),#layers,#scale,nav #help span,.roman,.seal,#panorama span,
+  .bar h2,#bends::after,#source span,#rail:not(.choosing) #routes {display:none}
+  header {display:flex;align-items:center;left:4px;gap:2px}
+  h1 {font-size:21px;letter-spacing:.04em}
+  .title {margin:0}
+  nav {top:8px;gap:6px}
+  nav button,#play,#toggle,#switch-route {height:44px;padding:0 10px;gap:5px;font-size:13px}
+  #help {width:44px;padding:0}
+  #rail {display:contents}
+  .route-actions {display:flex;position:absolute;top:60px;left:var(--pad);z-index:2;gap:6px}
+  .running .route-actions {display:none}
+  #switch-route {display:flex;align-items:center}
+  #current-route {color:var(--gold);font-weight:650}
+  #switch-route[aria-expanded=true],#switch-route:active {background:var(--hover)}
+  #routes {position:absolute;left:var(--pad);top:109px;min-width:166px;z-index:4;
+    max-height:calc(100% - 140px);overflow:auto;overscroll-behavior:contain}
+  #routes button {display:flex;align-items:center;gap:5px;padding:0 8px}
+  #routes small {margin-left:auto}
+  #panel,#panel.inspecting {z-index:4;width:min(380px,100% - 74px);top:auto;bottom:29px;
+    max-height:min(35dvh,100% - 144px);padding:0 12px 8px}
+  #panel .panel-head {display:flex;color:var(--mint);font-size:13px}
+  #panel.open:not(.inspecting) {display:flex;flex-direction:column}
+  #panel>* {flex:none}
+  #panel .route-heading {display:none}
+  #panel .summary,#panel #intro {order:1}
+  #panel .panel-head>span {flex:1}
+  #panel .panel-head #close {background:var(--raised)}
+  #panel .panel-head #close:hover {background:var(--hover)}
+  #directory,#panorama {display:flex;align-items:center;justify-content:center;min-width:44px;
+    min-height:44px;padding:0 6px;font-size:13px;color:var(--gold);border:0;box-shadow:none}
+  #directory svg {display:none}
+  #panorama:hover,#directory:hover {background:var(--hover)}
   #panel:not(.inspecting) #detail,#panel.inspecting #stops,#panel.inspecting .route-heading {display:none}
-  #panel.inspecting {top:auto;bottom:34px;width:min(395px,100% - 2 * var(--pad));padding:9px 13px}
-  #panel:not(.inspecting) .summary {display:flex}
-  #stops button {min-height:34px}
-  #detail {border:0;margin:0;padding:0}
-  #detail h2 {font-size:16px;margin:0}
-  #detail p {font-size:12px;line-height:1.55}
+  .route-heading {padding:8px 12px;margin:0 -12px}
+  #route-title {font-size:18px}
+  #summit {width:105px}
+  #intro,#detail p {font-size:13px;line-height:1.55}
+  #intro {margin:8px 0;padding:0 0 6px}
+  #detail {border:0;margin:0;padding:6px 0}
+  #detail h2 {font-size:17px;margin:0}
   #detail .pair {margin:4px 0 6px;gap:12px}
   #detail .pair div {flex:none}
   #detail .pair b {display:inline;margin-left:6px;font-size:15px}
-  #detail:has(#look) p:nth-of-type(2),#detail:has(#look) p:nth-of-type(4) {display:none}
-  #look {width:auto;position:absolute;right:12px;bottom:10px;font-size:12px;padding:8px 10px}
-  :lang(en) #look {position:static;margin-top:5px;padding:5px 8px}
-  nav {gap:5px}
-  nav button,nav a,#play,#toggle {height:36px;padding:0 9px;gap:5px;font-size:13px}
-  #rail {top:60px;gap:8px}
-  #directory {font-size:12px;gap:4px;height:33px}
-  #directory svg {width:14px;height:14px}
-  #tools button {height:36px}
-  #routes {padding:3px}
-  #routes button {font-size:12px;padding:4px 1px}
-  #routes button::before {width:6px;height:6px;margin-right:4px}
-  #routes small {font-size:10px}
-  #notice {font-size:11px;padding:4px 7px}
+  .steps {flex-wrap:wrap;gap:2px 8px;margin-top:4px}
+  #look {width:100%;margin-top:6px;padding:0 8px}
+  #notice {font-size:12px;padding:5px 7px}
   #status,#choices {left:50%;width:max-content}
-  .bar {gap:6px 10px;flex-wrap:wrap;padding:8px 0}
-  .bar h2 {font-size:17px;gap:5px}
-  .bar small {font-size:10px;margin-top:6px}
-  .bar .ridge {width:32px;height:22px}
-  #scenic {margin-bottom:7px}
-  #clusters [data-sight] {font-size:11px}
+  #status button,#choices button {min-height:44px;min-width:44px}
+  footer {font-size:10px;gap:5px;bottom:5px;flex-wrap:wrap}
+  #source {padding:0;justify-content:center;min-width:44px}
+  #source i {font-size:14px;width:20px;height:20px;line-height:18px}
+  #bends {font-size:13px;padding:0 8px}
+  .profile-open.road-view .bar {flex-wrap:wrap;gap:3px 6px}
+  .profile-open.road-view #readout {order:4;flex:0 0 100%;font-size:12px;min-height:18px}
+  #scenic {margin-bottom:3px}
+  #clusters [data-sight] {font-size:12px}
+  #clusters button,#clusters [aria-haspopup],#along {min-height:44px}
+  #clusters [aria-haspopup] {min-width:44px}
   #along::before,#clusters [data-sight]::before {margin-right:4px}
-  #readout {order:4;width:100%;font-size:12px;min-height:18px;padding-left:0;border:none}
-  #source {font-size:11px}
-  #bends {padding:4px 8px;font-size:12px}
-  #chart text {font-size:10px}
-  .title {margin-top:19px;gap:9px}
-  .marker span {font-size:10px}
-  :lang(en) #routes button {font-size:11px}
-  :lang(en) #routes button::before,:lang(en) .bar h2 small {display:none}
-}
-@media (max-width:560px) {
-  #source span,nav #home svg,#bends::after {display:none}
-  #source {padding:6px}
+  #chart text,.marker span {font-size:10px}
   .foothills {width:43%;height:18%}
-  header a {font-size:12px}
-  header {top:20px}
-  #toggle {top:105px}
-  h1 {font-size:29px}
-  .seal {font-size:10px}
+  :lang(en) #routes button::before {display:none}
+  :lang(en) #detail .pair div {flex:1;min-width:0}
 }
-@media (max-width:370px) {
-  nav button,nav a,#play {padding:0 7px}
-  #play svg,header a svg {display:none}
-  .bar .ridge {display:none}
-  #bends {font-size:11px;padding:4px}
-  #look {position:static;margin-top:5px;padding:5px 8px}
-  #detail .pair div+div {padding-left:7px}
+@container (max-width:380px) or ((max-width:620px) and (max-height:350px)) {
+  .title h1 {font-size:18px}
+  nav {gap:4px}
+  nav #play {padding:0 9px}
+  #play svg {display:none}
+  :lang(en) #switch-route span:last-child {font-size:0}
+  :lang(en) #switch-route span:last-child::after {content:"⌄";font-size:16px;color:var(--mint)}
+  #detail .pair div+div {padding-left:6px}
+  #detail .pair div {flex:1;min-width:0}
 }
-@media(max-height:690px) {
-  #rail {gap:8px}
-  #routes button {height:32px;padding-block:0}
-  #routes small {display:none}
-  #directory {height:33px}
-  #tools button {height:36px}
+@container (min-width:600px) and (max-height:540px) {
+  #panel,#panel.inspecting {bottom:26px;width:36%;max-height:calc(100% - 138px)}
 }
-@media(max-height:570px) {
-  #rail {grid-template-columns:repeat(2,var(--rail))}
-  #routes {grid-column:2;grid-row:1/3}
-  #tools {grid-column:1;grid-row:2}
+@container (max-height:250px) {
+  .route-actions {top:55px}
+  #panel,#panel.inspecting {max-height:calc(100% - 90px)}
 }
-@media(max-height:570px) and (max-width:560px) {
-  #rail {left:var(--pad);justify-content:space-between}
-  #directory {margin-top:88px}
-  #tools button {height:28px}
+@media(max-width:559px) and (max-height:520px) {
+  #scenic {display:none}
+  .profile-open .bar {min-height:68px}
 }
-@media(max-height:480px) {
-  main {grid-template-rows:minmax(205px,1fr) 168px}
-  .bar {padding:4px 0;min-height:38px;gap:4px 8px}
-  .bar small {display:none}
-  #readout {order:initial;width:auto;flex:1;min-height:0}
-  #along,#clusters button {height:25px}
-  #tools {display:none}
-  #routes button {height:26px}
-  #panel,#panel.inspecting {top:8px;bottom:auto;max-height:calc(100% - 16px)}
+@media(max-height:520px) and (min-width:560px) and (max-width:760px) {
+  #profile #toggle-profile,#profile #bends {padding-inline:5px;font-size:12px}
+  .profile-open.road-view .bar {gap:3px}
 }
-
+@media(max-width:1000px) and (min-width:801px) and (min-height:601px) {
+  .bar h2 small,.bar .ridge,#source span {display:none}
+}
 /* Muted map labels keep route stops visually dominant. */
 .nature {--spot:var(--mint)}
 .temple {--spot:var(--red)}
@@ -371,11 +391,17 @@ pre {overflow:auto;background:#021618;color:var(--mint);padding:14px;border-radi
 .sight[aria-pressed=true]::before {box-shadow:0 0 0 5px #f6cb8469}
 #atlas {width:min(550px,94vw);max-height:90dvh;padding:22px;
   border-radius:15px}
-#atlas h2 {font:700 25px/1.3 var(--serif)}
+#atlas h2 {font:700 22px/1.3 var(--serif)}
+.atlas-head {display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:-12px;
+  z-index:1;background:var(--surface);padding-block:4px}
+.atlas-head button {min-height:44px;min-width:44px;background:var(--raised);border-radius:9px}
+#find,#zone,#all-sights,.directory-options label {min-height:44px}
+#atlas {overscroll-behavior:contain;overflow:auto}
+
 #atlas form button:hover {color:var(--red)}
 #atlas #all-sights {width:auto;font-size:13px;color:var(--gold)}
 #atlas .filters,.directory-options {display:flex;align-items:center;gap:10px;margin:16px 0 12px}
-#atlas input,#atlas select {font:inherit;color:var(--ink);accent-color:var(--gold)}
+#atlas input,#atlas select {font:inherit;font-size:16px;color:var(--ink);accent-color:var(--gold)}
 #find,#zone {padding:8px 10px;background:var(--base);border:var(--rule);border-radius:7px}
 #find {min-width:0;flex:1}
 #zone {max-width:46%}
@@ -398,7 +424,7 @@ pre {overflow:auto;background:#021618;color:var(--mint);padding:14px;border-radi
 /* A shared sight card for the route guide and hands-free playback. */
 #panel.reading.inspecting .route-heading,#panel.reading.inspecting #stops {display:none}
 #panel.reading #detail {margin:0;border:0;padding:0}
-#panel.reading #close {display:block;position:absolute;right:6px;top:5px;z-index:1;border-radius:50%;background:var(--base)}
+
 .story-head {position:relative;isolation:isolate;overflow:hidden;padding:13px 14px 10px;
   margin:0 -14px;border-bottom:var(--hair);background:var(--raised)}
 .story-head svg {position:absolute;z-index:-1;right:0;bottom:0;width:130px}
@@ -426,22 +452,22 @@ pre {overflow:auto;background:#021618;color:var(--mint);padding:14px;border-radi
   #tour:not([hidden]) ~ #notice {bottom:auto;top:calc(var(--pad) + 54px)}
 }
 @media (max-width:800px),(max-height:600px) {
-  #panel.reading.inspecting {padding:0 14px 10px}
   :root[data-scene=failed] #panel.reading.open {z-index:5}
-  #panel.open ~ #tour {display:none}
-  #tour {bottom:34px;left:var(--pad);width:min(395px,100% - 2 * var(--pad));padding-bottom:9px}
-  #detail .story-head,.story-head {margin-inline:-14px;padding:8px 14px 7px}
-  #detail .story-head h2,#tour h2 {font-size:18px}
-  #detail .story-copy,#tour .story-copy {font-size:13px;line-height:1.6;margin:7px 0}
+  #panel.open ~ #tour,#rail.choosing ~ #tour,#scene:not(.running) #tour {display:none}
+  #tour {top:60px;left:var(--pad);bottom:auto;right:auto;display:flex;align-items:center;gap:6px;
+    width:max-content;max-width:calc(100% - 74px);padding:0 0 0 10px;overflow:hidden}
+  #tour .story {min-width:0}
+  #tour .story-head {background:none;border:none;padding:0;margin:0}
+  #tour :is(svg,small,.story-copy,.steps span) {display:none}
+  #tour .story-head h2,:lang(en) #tour .story-head h2 {font-size:14px;margin:0;max-width:none;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #tour .steps {margin:0;padding:0;border:0;flex:none}
+  #tour .steps button {font-size:13px;min-height:44px}
+  #tour>button {position:static;flex:none;width:44px;height:44px;border-radius:9px;font-size:22px}
+  #detail .story-head {margin-inline:-12px;padding:8px 12px}
+  #detail .story-head h2 {font-size:17px}
+  #detail .story-copy {font-size:14px;line-height:1.6;margin:7px 0}
   #detail .story + .pair {padding-top:5px}
-  #detail .story ~ .steps,#tour .steps {margin-top:6px;font-size:12px}
-  #tour .steps {padding-top:6px}
-  .story-head svg {width:112px}
-}
-@media (max-width:800px) and (min-height:481px) {
-  #panel.reading.inspecting {max-height:max(120px,100% - 232px)}
-}
-@media(max-height:520px) {
-  #tour {left:var(--pad);top:8px;bottom:auto;max-height:calc(100% - 16px);width:min(310px,48vw);overflow:auto}
-  .story-head svg {display:none}
+  #detail .story ~ .steps {margin-top:6px;font-size:13px}
+  .story-head svg {width:100px}
 }

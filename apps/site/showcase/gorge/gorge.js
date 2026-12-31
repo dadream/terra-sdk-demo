@@ -8,7 +8,7 @@
   const lifetime = new AbortController()
   const {signal} = lifetime
   const events = ['statechange','camerachange','cameramotion']
-  let viewer,flight,pending,ready,feedbackTimer,deadline
+  let viewer,flight,pending,ready,feedbackTimer,deadline,pausedByZoom=false
 
   // Heights frame the terrain, not surveyed elevations. The diagonal axis and
   // southeast shoulder were checked against the GLO-90 terrain around Q1460797.
@@ -34,27 +34,45 @@
   let selected = fromHash()
   function describe() {
     $('story').textContent = shots[selected].story
-    for (const button of buttons) button.setAttribute('aria-pressed',String(button.dataset.view===selected))
+    for (const button of buttons) {
+      const active=button.dataset.view===selected
+      button.setAttribute('aria-pressed',String(active))
+      if (active) $('view-name').textContent=button.textContent
+    }
   }
-  function motionLabel() {
+  function presets(show) {
+    $('views').setAttribute('aria-expanded',String(show))
+  }
+  function motionState() {
     const motion = viewer.camera.getMotionState()
-    const state = motion?.mode!=='orbiting' ? 'idle' : motion.paused ? 'paused' : 'playing'
+    const state = pausedByZoom ? 'paused' : motion?.mode!=='orbiting' ? 'idle' : motion.paused ? 'paused' : 'playing'
     if ($('orbit').dataset.state===state) return
     $('orbit').dataset.state = state
-    $('motion').textContent = state==='playing' ? tr('暂停','Pause') :
-      state==='paused' ? tr('继续','Resume') : tr('环绕','Orbit')
   }
   function stop() {
+    pausedByZoom=false
     const previous = flight
     flight = null
     previous?.cancel()
     viewer.camera.stopMotion()
-    motionLabel()
+    motionState()
+  }
+  function zoom(factor) {
+    if (!ready) return
+    // zoomBy interrupts the SDK orbit. Resume from the adjusted view, never
+    // from a stale orbit whose saved range would undo the zoom.
+    const resume=pausedByZoom || viewer.camera.getMotionState()?.mode==='orbiting'
+    stop()
+    viewer.interaction.cancel()
+    viewer.camera.zoomBy(factor)
+    pausedByZoom=resume
+    motionState()
+    schedule()
   }
   function controls(enabled) {
     ready = enabled
     for (const button of [...buttons,$('home'),$('orbit')]) button.disabled = !enabled
-    $('compass').hidden = !enabled
+    $('tools').hidden = !enabled
   }
   function release() {
     if (signal.aborted) return
@@ -95,9 +113,8 @@
       $('status').hidden = true
     }
     document.documentElement.dataset.scene = scene.status
-    motionLabel()
+    motionState()
     const view = viewer.camera.getView()
-    $('needle').style.transform = 'rotate('+(-view.headingDegrees)+'deg)'
     const scale = TerraViewerStatus.scale(view,6371000,c=>viewer.project(c))
     $('scale').hidden = !scale
     if (scale) {
@@ -108,6 +125,7 @@
 
   async function choose(id,instant=false) {
     if (!ready) return
+    presets(false)
     stop()
     viewer.interaction.cancel()
     selected = id
@@ -140,6 +158,7 @@
   }
   function orbit() {
     if (!ready) return
+    presets(false)
     const camera = viewer.camera
     const motion = camera.getMotionState()
     try {
@@ -151,7 +170,7 @@
         viewer.interaction.cancel()
         startOrbit(camera)
       }
-      motionLabel()
+      motionState()
     } catch (cause) {
       fail(tr('无法开始环绕','Could not orbit the scene'),cause)
     }
@@ -161,7 +180,7 @@
     if (flight) stop()
     else if (viewer.camera.getMotionState()?.mode==='orbiting') {
       viewer.camera.pauseMotion()
-      motionLabel()
+      motionState()
     }
   }
 
@@ -190,11 +209,20 @@
   window.addEventListener('pageshow',event=>{if (event.persisted) location.reload()})
   window.addEventListener('terra-language-change',()=>location.reload())
   window.addEventListener('keydown',event=>{
-    if (event.key==='Escape' && ready && !$('info').open && !$('copy').open) stop()
+    if (event.key!=='Escape' || !ready || $('info').open || $('copy').open) return
+    if ($('views').getAttribute('aria-expanded')==='true') {
+      presets(false)
+      $('views').focus()
+    } else stop()
   },{signal})
   window.addEventListener('hashchange',()=>choose(fromHash()),{signal})
   for (const button of buttons) button.addEventListener('click',()=>choose(button.dataset.view),{signal})
   $('home').addEventListener('click',()=>choose('overview',true),{signal})
+  $('views').onclick=()=>presets($('views').getAttribute('aria-expanded')!=='true')
+  $('plus').onclick=()=>zoom(ShowcaseGlobe.zoomIn)
+  $('minus').onclick=()=>zoom(ShowcaseGlobe.zoomOut)
+  $('reset').onclick=()=>choose(selected,true)
+  canvas.addEventListener('pointerdown',()=>presets(false),{signal})
   $('orbit').addEventListener('click',orbit,{signal})
 
   function waitForCoverage() {
@@ -215,6 +243,7 @@
   try {
     waitForCoverage()
     viewer = await ShowcaseGlobe.create({
+      adjustCamera:action=>{stop();viewer.interaction.cancel();action(viewer.camera);schedule()},
       canvas,initialView:frame(selected),credit:$('credit'),signal,
       onStart:()=>{if (viewer) stop()},onResize:schedule
     })

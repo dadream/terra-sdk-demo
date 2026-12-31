@@ -52,7 +52,7 @@ const TerraPreview = (() => {
     dialog.addEventListener('close', () => { if (!dialog.open) dispose() })
     for (const [id,run] of Object.entries({
       reset:cam => active.initial ? cam.setView(active.initial) : cam.reset(),
-      'view-in':cam => cam.zoomBy(.78), 'view-out':cam => cam.zoomBy(1.28),
+      'view-in':cam => cam.zoomBy(1/1.4), 'view-out':cam => cam.zoomBy(1.4),
       tilt:cam => cam.setTilt(45), top:cam => cam.topDown()
     })) {
       $(id).onclick = () => {

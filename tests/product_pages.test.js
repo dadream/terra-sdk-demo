@@ -34,11 +34,12 @@ test('home points to six versioned case covers and separates a grid example from
   assert.doesNotMatch(home,/<iframe|terra_browser_bundle/)
 })
 
-test('navigation has seven main choices with native submenus and a separate download link',()=>{
+test('navigation includes contact alongside native submenus and a separate download link',()=>{
   const site=render(true)
   const header=site[''].match(/<header[\s\S]*?<\/header>/)[0]
   const roots=header.replaceAll(/<details[\s\S]*?<\/details>/g,'<group>')
-  assert.equal(roots.match(/<group>|<a class="nav-/g).length,7)
+  assert.equal(roots.match(/<group>|<a class="nav-/g).length,8)
+  assert.ok(roots.includes('href="/contact/"'))
   assert.ok(roots.includes('class="nav-download" href="/downloads/"'))
   assert.match(roots,/hidden aria-controls="nav-links" aria-expanded="false"/)
   for (const url of ['/products/sdk/','/demo/globe/','/demo/planar/','/demo/terrain/#jobs','/docs/api/','/skills/']) {
@@ -46,6 +47,26 @@ test('navigation has seven main choices with native submenus and a separate down
   }
   assert.match(site['products/builder/'],/href="\/products\/builder\/" aria-current="page"/)
   assert.match(site['downloads/'],/在线版.*SDK v1\.2\.3/)
+})
+
+test('contact works without scripts and every case links only its public identifier',()=>{
+  for (const production of [true,false]) {
+    const site=render(production)
+    const contact=site['contact/']
+    assert.match(contact,/href="\/contact\/" aria-current="page"/)
+    assert.match(contact,/href="mailto:mebanche@qq\.com">mebanche@qq\.com<\/a>/)
+    assert.ok(contact.includes('/contact/contact.js?rev=abcdef123456'))
+    assert.ok(contact.includes('/contact/contact.css?rev=abcdef123456'))
+    assert.equal(contact.match(/data-topic="/g).length,4)
+    assert.doesNotMatch(contact,/<form|<iframe/)
+    assert.match(site['docs/self-host/'],/href="\/contact\/\?topic=integration"/)
+    for (const page of ['','showcase/']) {
+      assert.match(site[page],/project-invite[^]*?href="\/contact\/"/)
+      assert.match(site[page],/<footer>[^]*?href="\/contact\/"/)
+    }
+    if (!production) for(const {id} of cases)
+      assert.ok(site['showcase/'+id+'/'].includes('href="/contact/?case='+id+'"'))
+  }
 })
 
 test('offline and unconfigured builds offer working local paths instead of inactive maps',()=>{

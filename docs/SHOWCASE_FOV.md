@@ -24,12 +24,14 @@ camera.setView({
     longitudeDegrees: station.center[0], latitudeDegrees: station.center[1],
     heightMeters: station.sdkHeight + eye
   },
-  headingDegrees: 130.35, pitchDegrees: 1.04
+  headingDegrees: 130.73, pitchDegrees: 2.99
 })
 const horizontal = 20.26 * Math.PI / 180
 const vertical = 2 * Math.atan(Math.tan(horizontal / 2) * canvas.height / canvas.width)
 camera.setVerticalFovRadians(vertical)
 ```
+
+高尔寺山「群峰」和实景对比共用上述方位、视场和标签留白。超宽窗口会同步下调两者的俯仰。离地 60 米时直接开关照片只调整照片可见性和控件，保留峰名、引线、山脊线与相机。下文的性能数据是调整前的历史记录。
 
 ## 运行约束
 
@@ -38,6 +40,14 @@ camera.setVerticalFovRadians(vertical)
 - 退出固定眼位或重置相机时恢复创建时的垂直角。眼位不使用 `zoomBy()`。保存镜头时需分别保存位姿与视场角。
 - 切换镜头复用同一 Viewer、Worker 和画布。SDK 更新投影、拾取射线与地形细化阈值。已显示帧在下次提交前仍按原投影拾取。峰顶标记、山脊线共用 `viewer.project()` 的画布坐标。
 - [共享地球初始化](../apps/site/showcase/shared/globe.js)保留创建参数。旧 SDK 缺少读写接口时，通过增加画布高度并居中裁切取景，投影坐标扣除裁切偏移。窄视场容易触发帧缓冲区上限。
+
+## 原地转向与换镜头
+
+使用 0.4.1 的固定眼位时，点击转向或切换镜头会重新选择视锥内的地形。此时 `terrainSelection.presentedViewRevision` 可能短暂回到 `-1`，全球基础网格缺少当地山峰的细节。看到山体短暂消失，正是这个中间画面造成的。
+
+[观景台脚本](../apps/site/showcase/skyline/map.js)在创建 Viewer 期间仅对本页地图的 WebGL 请求补充 `preserveDrawingBuffer: true`，其余参数和 WebGL 2 到 WebGL 1 的回退由 SDK 决定。创建成功或失败都会恢复画布原来的方法。这样浏览器合成上一帧之后，点按时仍能从当前绘制缓冲复制完整画面。连续点按共享一张同尺寸画布。页面等待 `scene.coverage.current` 恢复时暂停更新角度盘和投影标注，随后一起换成新视角。
+
+浏览器需要保留帧内容，可能增加显存和合成开销。额外的过渡画布按每像素 4 字节估算，1360 × 860 约 4.46 MiB，585 × 1266 约 2.83 MiB，仅在切换期间持有。页面不逐帧读取像素。切换仍需等待新视角地形，最后一次点按 3 秒后释放过渡画布，超时或无法复制时直接展示 SDK 画面。切机位、切到俯瞰、拖动、调整窗口、隐藏页面、地图失败或销毁时也会释放。旧版裁切模式沿用原有显示流程。
 
 ## 群峰画质与成本
 

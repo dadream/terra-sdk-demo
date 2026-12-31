@@ -47,7 +47,7 @@ function observe(watch) {
       return {errors,network,queries,peak,moving,pending,source:info?.imageryId,
         scene:document.documentElement.dataset.scene,...document.body?.dataset,
         settled:s?.ready && s?.coverage.current && s.camera.mode==='idle',
-        play:$('play')?.dataset.state,motion:s?.camera?.mode,
+        play:$('play')?.dataset.state,motion:s?.camera?.mode,progress:$('road-progress')?.value,
         notice:$('message')?.textContent,stats:$('progress')?.textContent,
         position:$('segment')?.value,segments:$('segment')?.length,
         slider:$('slider')?.getAttribute('aria-valuenow'),readout:$('elevation')?.textContent,
@@ -126,6 +126,14 @@ module.exports=async ({call,evaluate,deadline})=>{
     await wait('Playing',s=>s.play==='playing' && s.motion==='route-playing')
     await click('play')
     await wait('Paused',s=>s.play==='paused')
+    await click('play')
+    const moving=await wait('Progress',s=>s.play==='playing' && s.progress>.03)
+    await click('plus')
+    const manual=await wait('Manual pause',s=>s.play==='paused' && s.motion==='idle')
+    assert.ok(manual.progress>=moving.progress)
+    await click('play')
+    const resume=await wait('Resume at interrupted distance',s=>s.play==='playing' && s.motion==='route-playing')
+    assert.ok(resume.progress>=manual.progress)
     await click('reset')
     await click('next')
     const second=await wait('Second excerpt',s=>s.terrain==='ready' && s.position==='1')
@@ -137,6 +145,9 @@ module.exports=async ({call,evaluate,deadline})=>{
     await shot('narrow')
     await load(gpx,true)
     await wait('Drop',s=>s.position==='0' && s.terrain==='ready' && s.queries===91)
+    assert.ok(await evaluate('!document.querySelector("#chart").offsetHeight'))
+    await click('toggle-profile')
+    assert.ok(await evaluate('document.querySelector("#chart").offsetHeight>50'))
     await evaluate('document.querySelector("#slider").focus()')
     for (const key of ['Home','ArrowRight'])
       await call('Input.dispatchKeyEvent',{type:'keyDown',key,code:key,windowsVirtualKeyCode:key==='Home'?36:39})
@@ -150,6 +161,7 @@ module.exports=async ({call,evaluate,deadline})=>{
     assert.equal(rejected.position,'1')
     await click('clear')
     const empty=await wait('Clear',s=>s.track==='empty')
+    assert.ok(await evaluate('!document.querySelector("#profile").offsetHeight && !!document.querySelector("#try-sample").offsetHeight'))
     assert.equal(empty.segments,0)
     assert.equal(empty.drawn,false)
     assert.equal(empty.moving,0)

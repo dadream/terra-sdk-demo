@@ -19,8 +19,8 @@
     <div id="overlay"></div>
     <header>
       <div class="brand">
-        <a href="/showcase/"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span data-en="Showcase">应用案例</span></a>
-        <h1><span data-en="Gongga Peak Lookout">雪山观景台</span><b aria-hidden="true">贡嘎</b></h1>
+        <a href="/showcase/" aria-label="返回应用案例 / Back to showcase"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span data-en="Showcase">应用案例</span></a>
+        <h1><span data-en="Gongga Peak Lookout">雪山观景台</span><b aria-hidden="true">贡嘎</b><strong data-en="Gongga">贡嘎</strong></h1>
         <small data-en="GONGGA · SICHUAN">四川 · 甘孜</small>
       </div>
       <nav id="stations" aria-label="观景位置 / Viewpoint"></nav>
@@ -28,6 +28,7 @@
         <div class="compare-control">
           <button id="compare" aria-pressed="false" aria-controls="photo blend" aria-label="实景对比 / Compare photo" disabled><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M12 2v20M2 16l5-6 5 6m0-2 3-3 7 7"/><circle cx="17" cy="8" r="1"/></svg><span data-en="Compare photo">实景对比</span></button>
           <div id="blend" role="group" aria-labelledby="compare" hidden>
+            <span id="alignment" aria-live="polite"></span>
             <button id="terrain-only" data-en="Terrain">地形</button>
             <input id="mix" type="range" min="0" max="100" step="1" value="75" aria-label="实景照片占比 / Photo opacity">
             <button id="photo-only"><span data-en="Photo">实景</span> <output id="percent" for="mix">75%</output></button>
@@ -60,11 +61,7 @@
     </button>
     <div id="status" role="status" data-en="Loading terrain…">正在加载三维地形…</div>
     <div id="quality" hidden role="status"><span data-en="Some imagery is unavailable">部分影像未加载</span><button id="retry" data-en="Retry">重试</button></div>
-    <div id="tools" hidden>
-      <button id="left" aria-label="向左转 / Turn left">‹</button>
-      <button id="right" aria-label="向右转 / Turn right">›</button>
-      <button id="reset" aria-label="恢复群峰全景 / Reset panorama"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 0v8m0 8v8M0 12h8m8 0h8"/></svg></button>
-    </div>
+    <!-- camera:skyline -->
     <footer><span id="guide" data-en="Drag to look around · Select a peak">拖动环视 · 点选山峰对准目标</span>
       <span id="refining" data-en="Refining terrain and imagery…">地形与影像细化中…</span>
       <span data-en="Terrain · GLO-90">高程 · GLO-90</span><div id="credit"></div></footer>
@@ -118,9 +115,10 @@
   </div>
   <!-- sdk:skyline -->
   <h3 data-en="Two views of Gongga">从两处观景台辨认贡嘎</h3>
-  <p data-en="Compare six peaks from Gaoersi and three closer summits from Yaha Pass. Choose Panorama, Peaks or Detail to change framing. Select a label to face a summit. Reset to return to the group. The dial shows the camera heading clockwise from true north.">高尔寺山可远望六峰，雅哈垭口适合近看三峰。切换远眺、群峰与特写，或点峰名转向目标。用右侧准星恢复群峰构图。角度盘显示镜头相对于正北的顺时针方向。</p>
+  <p data-en="Gaoersi overlooks six peaks and Yaha Pass offers a closer view of three. Use the arrows to turn, choose Panorama, Peaks or Detail to change framing, or select a peak to face it. Reset returns to the group. The dial shows the heading clockwise from true north.">高尔寺山可远望六峰，雅哈垭口适合近看三峰。用左右箭头转向，切换远眺、群峰与特写，或点峰名转向目标。点复位按钮恢复群峰构图。角度盘显示镜头相对于正北的顺时针方向。</p>
+  <p data-en="Overview shows the sight line on the map. Use the controls to face north, change tilt, orbit, zoom and reset the view.">「俯瞰视线」在地图上显示观景台到山峰的连线。用右侧按钮可朝北、调倾角、环绕、缩放和复位。</p>
   <h3 data-en="Photo comparison">实景对比</h3>
-  <p data-en="Gaoersi opens with the photo at 75% opacity and the view locked 60 m above the model surface. Adjust the slider or select Terrain and Photo to switch between layers. The photo is aligned approximately using the skyline. Clouds, lens distortion and terrain detail can shift individual peaks. Press Escape or select Compare photo again to return.">高尔寺山默认开启「实景对比」，照片占比 75%，镜头固定在离模型地面 60 米的视点。拖动滑杆调整照片占比，或点击「地形」「实景」切换两端。照片按山脊近似对齐，云层、镜头畸变和地形精度都可能造成局部差异。按 Esc 或再次点击「实景对比」退出。</p>
+  <p data-en="Gaoersi opens with the photo at 75% opacity and the view locked 60 m above the model surface. Adjust the slider or select Terrain and Photo to switch between layers. The photo is aligned approximately using the skyline. Clouds, lens distortion and terrain detail can shift individual peaks. Even at 0% the view stays aligned. Select Exit or press Escape to restore the controls.">高尔寺山默认开启「实景对比」，照片占比 75%，镜头固定在离模型地面 60 米的视点。拖动滑杆调整照片占比，或点击「地形」「实景」切换两端。照片按山脊近似对齐，云层、镜头畸变和地形精度都可能造成局部差异。照片占比为零时仍保持对齐。点击「退出对比」或按 Esc 恢复取景。</p>
   <p data-en="Use the chevron at the lower right to hide or restore the peak list and sight line.">点击画面右下方的折叠按钮，可收起或恢复目标山峰和视线剖面。</p>
   <h3 data-en="Elevation and terrain">峰顶海拔与模型地形</h3>
   <p data-en="Labels show published elevations. The anchors, ridgeline and profiles use terrain samples, which may smooth sharp peaks. The ridgeline estimates the skyline from the current station and eye height.">标签显示资料海拔，引线落在模型地表。山脊轮廓按当前机位与模拟视高估算，地形采样会平滑山尖，轮廓与影像可能略有偏差。</p>

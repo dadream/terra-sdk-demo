@@ -8,10 +8,11 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'">
   <title data-en="Cycling climbs | Terra">骑行爬坡挑战 | Terra</title>
   <link rel="stylesheet" href="/showcase/shared/road.css?rev=REVISION">
+  <link rel="stylesheet" href="/showcase/shared/road-panel.css?rev=REVISION">
   <link rel="stylesheet" href="/showcase/shared/panels.css?rev=REVISION">
 </head>
 <body data-glo90="TERRAIN" data-case="cycling">
-<main>
+<main class="road-view road-stops">
   <section id="scene" aria-label="三维地形 / Terrain">
     <canvas id="globe" tabindex="0" aria-label="妙峰山 / Mount Miaofeng"></canvas>
     <div id="overlay">
@@ -31,13 +32,15 @@
         <button data-window="500">500 m</button><button data-window="1000">1 km</button><button data-window="2000">2 km</button>
       </nav>
       <div class="actions">
-        <button id="guide" aria-controls="panel" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1m-1 6h1m-1 6h1"/></svg><span data-en="Climbs">坡段</span></button>
+        <button id="guide" aria-label="坡段 / Climbs" aria-controls="panel" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1m-1 6h1m-1 6h1"/></svg><span data-en="Climbs">坡段</span></button>
         <button id="source" aria-haspopup="dialog" aria-label="数据说明 / Sources"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M11 11h1v6m-1 0h2m-1-10v.5"/></svg><span data-en="Sources">数据说明</span></button>
       </div>
     </header>
     <aside id="panel">
-      <button id="close" aria-label="收起 / Close">×</button>
-      <div id="eyebrow" data-en="TERRAIN GRADE">地形坡度估算</div>
+      <div class="panel-head">
+        <div id="eyebrow" data-en="TERRAIN GRADE">地形坡度估算</div>
+        <button id="close" aria-label="收起 / Close">×</button>
+      </div>
       <h2 id="chapter"></h2>
       <p id="summary"></p>
       <div class="metrics"><div><small data-en="Mean grade">平均坡度</small><strong id="grade"></strong></div>
@@ -49,13 +52,7 @@
       <h3><span data-en="Waypoints">沿途地标</span><small data-en="km from start">距起点 km</small></h3>
       <div id="stops"></div>
     </aside>
-    <div id="tools" hidden>
-      <button id="north" aria-label="正北朝上 / North up"><svg viewBox="0 0 32 32"><path d="m16 2 7 15-7-2-7 2Z" fill="var(--red)"/><path d="m16 30 7-13-7-2-7 2Z" fill="var(--mint)"/></svg></button>
-      <button id="plus" aria-label="放大 / Zoom in">+</button>
-      <button id="minus" aria-label="缩小 / Zoom out">−</button>
-      <button id="tilt" aria-label="俯视与斜视 / Toggle tilt">2D</button>
-      <button id="reset" aria-label="复位 / Reset"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
-    </div>
+    <!-- camera:cycling -->
     <div id="status" role="status" data-en="Loading terrain…">正在加载三维地形…</div>
     <div id="quality" role="status" hidden><span data-en="Some imagery is unavailable">部分影像未加载</span><button id="retry" data-en="Retry">重试</button></div>
     <footer><span data-en="Planned road · Terrain estimate only">驾车规划线 · 仅作地形估算</span>
@@ -63,12 +60,18 @@
     </footer>
   </section>
   <section id="profile">
+    <progress id="road-progress" aria-label="当前里程 / Distance along route" max="1" value="0"></progress>
     <div class="bar">
+      <button id="toggle-profile" aria-controls="chart" aria-expanded="false">剖面</button>
       <svg viewBox="0 0 42 27" aria-hidden="true"><circle cx="30" cy="9" r="6" fill="var(--gold)"/><path fill="#40786a" d="M1 25 13 4l8 13 3-5 8 9 9 4Z"/><path d="M2 24 13 5l6 10 3-1 5 5 13 4" stroke="var(--mint)" fill="none" stroke-width="2"/></svg>
       <h2 data-en="Climb profile">爬坡分析</h2>
       <output id="readout"></output>
-      <small id="hint" data-en="Click to compare a window">点击图表，比较同距离坡段</small>
-      <div id="series"><button id="gradient" aria-pressed="true" data-en="Grade">坡度</button><button id="height" aria-pressed="false" data-en="Elevation">高程</button></div>
+      <small id="hint" class="profile-only" data-en="Click to compare a window">点击图表，比较同距离坡段</small>
+      <div id="rank-step">
+        <button id="previous-climb" aria-label="上一坡 / Previous climb">‹</button>
+        <button id="next-climb" aria-label="下一坡 / Next climb">›</button>
+      </div>
+      <div id="series" class="profile-only"><button id="gradient" aria-pressed="true" data-en="Grade">坡度</button><button id="height" aria-pressed="false" data-en="Elevation">高程</button></div>
     </div>
     <div id="chart" role="slider" tabindex="0" aria-orientation="horizontal" aria-label="里程，方向键浏览，回车定位 / Distance, arrows to explore, Enter to locate">
       <svg id="plot" width="100%" height="100%" aria-hidden="true"></svg>
@@ -95,6 +98,7 @@
 <script src="/demo/imagery_stream.js?rev=REVISION"></script>
 <script src="/demo/globe.js?rev=REVISION"></script>
 <script src="/showcase/shared/globe.js?rev=REVISION"></script>
+<script src="/showcase/shared/road-panel.js?rev=REVISION"></script>
 <script src="../taishan/stroke.js?rev=REVISION"></script>
 <script src="../taishan/trails.js?rev=REVISION"></script>
 <script src="/showcase/shared/road-model.js?rev=REVISION"></script>
