@@ -8,16 +8,19 @@ const fs=require('node:fs')
 const {assets}=require('../scripts/showcase')
 
 function observe(){
-  const state=window.posterTest={errors:[],draws:[]}
-  // The document CSP intentionally disallows fetching blob URLs.
-  const createURL=URL.createObjectURL,revokeURL=URL.revokeObjectURL,files=new Map()
-  URL.createObjectURL=blob=>{
-    const url=createURL(blob)
-    if (blob.type==='image/jpeg') files.set(url,blob)
-    return url
+  const state=window.posterTest={errors:[],draws:[],objectURLs:0}
+  // Compare previews to the original encoded bytes without fetching a URL.
+  const encode=HTMLCanvasElement.prototype.toBlob,createURL=URL.createObjectURL
+  HTMLCanvasElement.prototype.toBlob=function(callback,type,quality){
+    return encode.call(this,blob=>{
+      if(type==='image/jpeg') state.encoded=blob
+      callback(blob)
+    },type,quality)
   }
-  URL.revokeObjectURL=url=>{files.delete(url);revokeURL(url)}
-  state.outstanding=()=>files.size
+  URL.createObjectURL=blob=>{
+    if (blob.type==='image/jpeg') state.objectURLs++
+    return createURL(blob)
+  }
   addEventListener('error',e=>{if (e.message) state.errors.push(e.message)})
   addEventListener('unhandledrejection',e=>state.errors.push(String(e.reason)))
   Object.defineProperty(window,'TerraWebSdk',{configurable:true,set(sdk){
@@ -50,9 +53,16 @@ function observe(){
   state.jpeg=async()=>{
     const img=document.querySelector('#poster-preview')
     await img.decode()
-    const blob=files.get(img.src)
+    const blob=state.encoded
     const reader=new FileReader()
     const url=await new Promise(resolve=>{reader.onload=()=>resolve(reader.result);reader.readAsDataURL(blob)})
+    if (img.src!==url || !img.src.startsWith('data:image/jpeg;base64,') || state.objectURLs)
+      throw Error('Expected the exact JPEG bytes as an inline image')
+    const save=document.getElementById('poster-save')
+    if (save.tagName==='A' && (save.href!==img.src || !save.download.endsWith('.jpg')))
+      throw Error('Download must use the preview JPEG')
+    if (!document.querySelector('.poster-meta span').textContent.endsWith(Math.ceil(blob.size/1024)+' KB'))
+      throw Error('Poster file size does not match the encoded bytes')
     return {data:url.split(',')[1],size:[img.naturalWidth,img.naturalHeight]}
   }
 }
@@ -65,8 +75,12 @@ module.exports=async({call,evaluate,deadline})=>{
   const output=process.env.SHOWCASE_SHOTS
   const detailed=process.env.POSTER_ALL==='1'
   const actions=process.env.POSTER_ACTIONS==='1'
+  const wechat=process.env.POSTER_WECHAT==='1'
   const mobile=width<1100
   await call('Page.enable')
+  if (wechat) await call('Emulation.setUserAgentOverride',{
+    userAgent:'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/122.0 Mobile Safari/537.36 MicroMessenger/8.0'
+  })
   await call('Page.addScriptToEvaluateOnNewDocument',{source:'('+observe+')()'})
   await call('Emulation.setDeviceMetricsOverride',{width,height,mobile,deviceScaleFactor:mobile?2:1})
   await call('Emulation.setTouchEmulationEnabled',{enabled:mobile})
@@ -117,7 +131,7 @@ module.exports=async({call,evaluate,deadline})=>{
         await tap('[data-mode=terrain]')
         await tap('[data-mode=texture]')
         await tap('#poster-close')
-        assert.equal(await evaluate('posterTest.outstanding()'),0)
+        assert.equal(await evaluate('posterTest.objectURLs'),0)
         assert.deepEqual(await evaluate('posterTest.draws'),[])
         await evaluate('document.querySelector("#globe,#terra-canvas").removeAttribute("aria-busy")')
         if(route || id==='gorge') {
@@ -128,7 +142,8 @@ module.exports=async({call,evaluate,deadline})=>{
       }
       await tap('#make-poster')
       await until('document.querySelector("#poster-editor[open]")',2000)
-      const done='document.querySelector("#poster-save[href]") && document.querySelector("#poster-preview").complete'
+      const save=mobile?'button#poster-save:enabled:not([href]):not([download])':'a#poster-save[download][href^="data:image/jpeg;base64,"]'
+      const done='document.querySelector('+JSON.stringify(save)+') && document.querySelector("#poster-preview:not([hidden])")?.complete'
       await until(done+' || !!document.querySelector("#poster-retry:not([hidden])")',67000)
       assert.ok(await evaluate('!!('+done+')'),'snapshot failed')
       const initial=await evaluate('posterTest.details()')
@@ -151,6 +166,17 @@ module.exports=async({call,evaluate,deadline})=>{
           await until(done,10000)
           const {data,size}=await evaluate('posterTest.jpeg()')
           assert.deepEqual(size,sizes[i])
+          if (mobile && i===(detailed?4:0)) {
+            await evaluate('document.querySelector("#poster-save").scrollIntoView({block:"nearest"})')
+            await tap('#poster-save')
+            await until('document.querySelector("#poster-editor.enlarged #poster-preview")',1500)
+            assert.ok(await evaluate('document.querySelector("#poster-close").classList.contains("back")'))
+            assert.ok(await evaluate('document.querySelector("#poster-preview").src.startsWith("data:image/jpeg;base64,")'))
+            await screen(id+'-'+mode+'-hold')
+            await tap('#poster-close')
+            assert.ok(await evaluate('!!document.querySelector("#poster-editor[open]:not(.enlarged)")'))
+            assert.ok((await evaluate('posterTest.jpeg()')).data===data)
+          }
           if (output) fs.writeFileSync(output+'/'+id+'-'+mode+'-'+i+'.jpg',Buffer.from(data,'base64'))
         }
       }
@@ -160,7 +186,7 @@ module.exports=async({call,evaluate,deadline})=>{
       assert.deepEqual(after.view,initial.view)
       assert.equal(after.imageryId,initial.imageryId)
       assert.deepEqual(after.errors,[])
-      assert.equal(await evaluate('posterTest.outstanding()'),0)
+      assert.equal(await evaluate('posterTest.objectURLs'),0)
       assert.ok(after.draws.every(d=>d.current))
       if(id!=='none') assert.ok(after.draws.some(d=>d.mode==='height' && d.settled))
       assert.equal(await evaluate('posterTest.viewer.getState().renderer.mode'),id==='none'?'terrain':'texture')

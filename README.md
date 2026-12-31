@@ -16,11 +16,11 @@
 
 ## 直接使用网站发行包
 
-从 [Web Releases](https://github.com/dadream/terra-sdk-demo/releases) 下载同一版本的站点包、`manifest.json` 和 `SHA256SUMS`，在空目录中校验并解压。以下以 Web 0.4.0 为例。
+从 [Web Releases](https://github.com/dadream/terra-sdk-demo/releases) 下载同一版本的站点包、`manifest.json` 和 `SHA256SUMS`，在空目录中校验并解压。以下以 Web 0.4.1 为例。
 
 ```bash
 sha256sum --check --strict SHA256SUMS
-tar -xzf terra-sdk-demo-0.4.0-site.tar.gz
+tar -xzf terra-sdk-demo-0.4.1-site.tar.gz
 python3 -m http.server 18768 --bind 127.0.0.1 --directory site
 ```
 

@@ -34,6 +34,7 @@
 #poster-editor button[aria-pressed=true],#poster-editor #poster-save {
   border-color:var(--p-gold);background:var(--p-gold);color:#152d27}
 #poster-editor #poster-close {width:44px;height:44px;background:transparent;border-color:transparent;font-size:28px;font-weight:400}
+#poster-editor #poster-close.back {width:auto;padding-inline:12px;font-size:15px;font-weight:600;border-color:var(--p-line)}
 #poster-editor #poster-close:hover {background:var(--p-surface);color:var(--p-gold)}
 #poster-editor .poster-stage {grid-area:stage;min-height:0;min-width:0;padding:20px;display:grid;
   place-items:center;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);
@@ -64,6 +65,7 @@
   color:inherit;border:1px solid var(--p-line);border-radius:9px;font:500 16px system-ui}
 #poster-editor #poster-labels {margin:0;accent-color:var(--p-gold);height:18px;width:18px}
 #poster-editor .poster-meta {font-size:14px;color:#a4c6bb}
+#poster-editor .poster-meta span {text-align:right;font-variant-numeric:tabular-nums}
 #poster-editor .poster-meta strong {color:#e7ecd7}
 #poster-editor .poster-foot {border-top:1px solid var(--p-line);padding-top:16px}
 #poster-editor #poster-save {min-width:108px;flex:none;padding-inline:13px}

@@ -34,6 +34,8 @@ window.TerraPoster=(()=>{
   }
 
   function open({viewer,canvas,signal,terrain,globeURL}) {
+    // Every device uses the same inline JPEG. Only the save gesture differs.
+    const pressSave=matchMedia('(pointer: coarse)').matches
     const id=globeURL?null:location.pathname.match(/^\/showcase\/([a-z-]+)\//)?.[1]
     const route=document.getElementById('current-route')?.textContent
     const title=!id?tr('三维地球','3D Earth'):id==='gorge'?tr('虎跳峡','Tiger Leaping Gorge'):
@@ -69,22 +71,26 @@ window.TerraPoster=(()=>{
         <div id="poster-styles" role="group" aria-label="${tr('选择模板','Choose template')}"></div>
         <div class="poster-meta"><strong></strong><span></span></div>
         <div class="poster-foot">
-          <small>${tr('浏览器本地生成 · 点图放大，长按保存','Made locally · Tap to enlarge, hold to save')}</small>
-          <a id="poster-save" download aria-disabled="true">${tr('保存图片','Save image')}</a>
+          ${pressSave?`
+            <small>${tr('长按图片，选择保存到相册','Press and hold the image, then choose Save.')}</small>
+            <button type="button" id="poster-save" disabled>${tr('放大保存','View to save')}</button>`:`
+            <small>${tr('浏览器本地生成 · 点图放大','Made locally · Click to enlarge')}</small>
+            <a id="poster-save" download aria-disabled="true">${tr('保存图片','Save image')}</a>`}
         </div>
       </div>`
     document.body.append(dialog)
     const find=selector=>dialog.querySelector(selector)
     const preview=find('#poster-preview'),save=find('#poster-save'),input=find('#poster-title')
     const styles=find('#poster-styles'),waiting=find('.poster-wait'),retry=find('#poster-retry')
+    const size=find('.poster-meta span')
     const labels=find('#poster-labels')
     const textureButton=find('[data-mode=texture]'),terrainButton=find('[data-mode=terrain]')
     input.value=title
     input.placeholder=title
     textureButton.disabled=!available
     find('#poster-no-image').hidden=available
-    let job,snapshot,style=canvas.height>canvas.width*1.4?3:0,texture=available,url,version=0,editTimer,closed=false
-    let compose,designs,capture,matrix
+    let job,snapshot,style=canvas.height>canvas.width*1.4?3:0,texture=available,version=0,editTimer,closed=false
+    let compose,designs,capture,matrix,reader
     const show=(message,error=false)=>{
       waiting.hidden=!message
       waiting.firstElementChild.textContent=message
@@ -94,8 +100,14 @@ window.TerraPoster=(()=>{
     function disable() {
       clearTimeout(editTimer)
       version++
-      save.removeAttribute('href')
-      save.setAttribute('aria-disabled','true')
+      reader?.abort()
+      reader=null
+      if (pressSave) save.disabled=true
+      else {
+        save.removeAttribute('href')
+        save.setAttribute('aria-disabled','true')
+      }
+      if (designs) size.textContent=designs[style][3]+' × '+designs[style][4]
     }
     function discard() {
       disable()
@@ -104,8 +116,6 @@ window.TerraPoster=(()=>{
       snapshot=null
       preview.hidden=true
       preview.removeAttribute('src')
-      if (url) URL.revokeObjectURL(url)
-      url=null
     }
     function close() {
       if (closed) return
@@ -116,43 +126,73 @@ window.TerraPoster=(()=>{
       dialog.remove()
     }
     signal.addEventListener('abort',close,{once:true})
-    find('#poster-close').onclick=close
+    const heading=find('#poster-heading'),exit=find('#poster-close')
+    function zoom() {
+      if (pressSave && save.disabled) return
+      const enlarged=dialog.classList.toggle('enlarged')
+      find('.poster-stage').scrollTop=0
+      if (!pressSave) return
+      heading.textContent=enlarged?tr('长按图片保存到手机','Hold the image to save'):tr('制作海报','Make a poster')
+      exit.classList.toggle('back',enlarged)
+      exit.textContent=enlarged?tr('返回编辑','Back'):'×'
+      exit.setAttribute('aria-label',enlarged?tr('返回编辑','Back to editor'):tr('关闭','Close'))
+      if (enlarged) preview.focus({preventScroll:true})
+    }
+    if (pressSave) save.onclick=zoom
+    const back=()=>pressSave && dialog.classList.contains('enlarged')?zoom():close()
+    exit.onclick=back
     dialog.addEventListener('close',close)
-    dialog.addEventListener('cancel',e=>{e.preventDefault();close()})
+    dialog.addEventListener('cancel',e=>{e.preventDefault();back()})
     dialog.addEventListener('keydown',e=>e.stopPropagation())
-    const zoom=()=>dialog.classList.toggle('enlarged')
     preview.onclick=zoom
     preview.onkeydown=e=>{if(e.key==='Enter' || e.key===' '){e.preventDefault();zoom()}}
     dialog.showModal()
 
-    function render() {
+    async function render() {
       disable()
       if (!snapshot) return
       const current=version
       try {
         const result=compose({...snapshot,terrain,title:input.value.trim() || title,style,english:english(),id})
-        result.toBlob(blob=>{
+        let blob
+        try {
+          blob=await new Promise(resolve=>result.toBlob(resolve,'image/jpeg',.96))
+        } finally {
           result.width=result.height=0
-          if (current!==version) return
-          if (!blob) return fail()
-          const next=URL.createObjectURL(blob)
-          preview.src=next
-          preview.hidden=false
-          save.href=next
+        }
+        if (current!==version) return
+        if (!blob?.size) return fail()
+        // Encode once, then expose those same bytes to native image menus.
+        // A temporary object URL can render but fail to save in a WebView.
+        const file=reader=new FileReader()
+        const src=await new Promise((resolve,reject)=>{
+          file.onload=()=>resolve(file.result)
+          file.onerror=file.onabort=reject
+          file.readAsDataURL(blob)
+        })
+        if (current!==version) return
+        reader=null
+        preview.src=src
+        await preview.decode()
+        if (current!==version) return
+        if (pressSave) save.disabled=false
+        else {
+          save.href=src
           save.download='Terra-'+(id||'globe')+'-'+(texture?'view':'terrain')+'-'+(style+1)+'.jpg'
           save.removeAttribute('aria-disabled')
-          if (url) URL.revokeObjectURL(url)
-          url=next
-          show('')
-        },'image/jpeg',.96)
-      } catch { fail() }
+        }
+        preview.hidden=false
+        size.textContent+=' · '+Math.ceil(blob.size/1024)+' KB'
+        show('')
+      } catch {
+        if (current===version) fail()
+      }
     }
     function choose(index) {
       style=index
       for (const el of styles.children) el.setAttribute('aria-pressed',String(+el.value===style))
-      const [zh,en,,width,height]=designs[index]
+      const [zh,en]=designs[index]
       find('.poster-meta strong').textContent=tr(zh,en)
-      find('.poster-meta span').textContent=width+' × '+height
       render()
     }
     function fail(error) {
