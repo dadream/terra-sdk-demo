@@ -160,7 +160,7 @@
     elements.mode.textContent = offline ? text('demo.grid') : isGlobe ? text('demo.globe') : 'PS 1k'
     liveReadouts.write(elements.cameraHeightLabel, text(isGlobe ? 'demo.cameraHeight' : 'demo.cameraRange'))
     const resetLabel = text(beijing ? 'demo.beijing.reset' : isGlobe ? 'demo.layers.reset' : 'demo.reset')
-    elements.reset.textContent = compact.matches && !beijing ? text('demo.reset') : resetLabel
+    elements.reset.querySelector('.desktop-face').textContent = compact.matches && !beijing ? text('demo.reset') : resetLabel
     elements.reset.title = resetLabel
     elements.reset.setAttribute('aria-label', resetLabel)
     if (!state.viewer) {
@@ -688,8 +688,6 @@
     command('pan-right', (viewer) => viewer.camera.panBy({ xPixels: 64, yPixels: 0 }))
     command('pan-up', (viewer) => viewer.camera.panBy({ xPixels: 0, yPixels: -64 }))
     command('pan-down', (viewer) => viewer.camera.panBy({ xPixels: 0, yPixels: 64 }))
-    command('zoom-out', (viewer) => viewer.camera.zoomBy(1.4))
-    command('zoom-in', (viewer) => viewer.camera.zoomBy(1 / 1.4))
     command('top-down', (viewer) => {
       const view = viewer.camera.getView()
       if (Math.abs(view.tiltDegrees || 0) < 1) viewer.camera.setTilt(45)
@@ -883,7 +881,7 @@
     const view = current.view || {}, eyeMode = view.schema === 'terra.eye-view.v1'
     elements.shareCamera.disabled = eyeMode
     viewerStatus.updateWalkControls(elements.scenarioControls, state.viewer.camera, view)
-    for (const id of ['zoom-in', 'zoom-out', 'top-down', 'tilt-45', 'observe-sun'])
+    for (const id of ['top-down', 'tilt-45', 'observe-sun'])
       document.getElementById(id).disabled = eyeMode
     updateMapStatus(current, view)
     renderFlight(current.cameraMotion)
@@ -1211,7 +1209,7 @@
       imagery,
       attributionContainer: elements.attribution,
       viewport: viewport(),
-      interaction: { inertiaEnabled: true }
+      interaction: { inertiaEnabled: true, twoFingerMode:'dominant' }
     }
     const camera = !layers?.privateView && TerraGlobe.readCamera(window.location.hash, mode)
     if (camera) options.initialView = camera
@@ -1251,6 +1249,13 @@
     // explicit shared view after that fit, before the first user interaction.
     if (camera && !isGlobe) viewer.camera.setView(camera)
     wireCameraShare()
+    if (!embedded && typeof ShowcaseCamera!=='undefined') {
+      ShowcaseCamera.attach(viewer,action=>{
+        stopManualFlight()
+        viewer.interaction.cancel()
+        action(viewer.camera)
+      },state.lifetime.signal)
+    }
     if (isGlobe && !embedded && !layers?.privateView) {
       const terrain=layers?.name || preview?.terrain || (parameters.get('terrain') === '1' ? '1' : null)
       window.TerraPoster?.attach({

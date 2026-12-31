@@ -457,7 +457,7 @@ window.SkylineMap=(()=>{
         if (!ready) {
           ready=true
           clearTimeout(deadline)
-          resolve({set,reset,rotate,zoom,refresh,retry,move,setOutline})
+          resolve({set,reset,rotate,refresh,retry,move,setOutline})
         }
       } catch (error) { dispose(error) }
     }
@@ -511,6 +511,7 @@ window.SkylineMap=(()=>{
       peakId=options.peakId??peakId
       eye=options.eye??eye
       overview=options.overview??overview
+      setInput()
       lens=options.lens??lens
       aim=options.aim??aim
       outline=options.outline??outline
@@ -524,16 +525,16 @@ window.SkylineMap=(()=>{
       } else frame(animate)
       if (leaving) manualView=null
     }
+    const compact=window.matchMedia?.(ShowcaseCamera.compactQuery)
+    function setInput() {
+      viewer?.interaction.setOptions({rotateEnabled:overview || compact?.matches===false,mode:overview?'move':'look'})
+    }
+    compact?.addEventListener('change',setInput,{signal:life.signal})
     function rotate(degrees,pitchDelta=0) {
       if (comparing) return
       // In eye mode Terra applies these deltas as yaw and pitch at a fixed
       // position. The shared SDK input adapter already handles pointer drags.
       adjust(camera=>camera.orbitBy({headingDegrees:degrees,tiltDegrees:pitchDelta}),false)
-    }
-    function zoom(factor) {
-      // A range only exists in the overhead view. At the lookout the lens
-      // changes the field of view without moving the eye.
-      if (overview) adjust(camera=>camera.zoomBy(factor),false)
     }
     function move(i) {
       if (index===i || !viewer) return
@@ -588,7 +589,7 @@ window.SkylineMap=(()=>{
       if (!delta) return
       e.preventDefault()
       onInteraction?.()
-      rotate(...delta)
+      if (overview || !delta[0] || compact?.matches===false) rotate(...delta)
     },{signal:life.signal})
     document.addEventListener('visibilitychange',()=>{
       if (document.hidden) {
@@ -617,6 +618,7 @@ window.SkylineMap=(()=>{
       }).then(instance=>{
         if (life.signal.aborted) return
         viewer=instance
+        setInput()
         nativeFov=typeof viewer.camera.setVerticalFovRadians==='function' &&
           typeof viewer.camera.getVerticalFovRadians==='function'
         if (!nativeFov) lensTanHalf=tanHalf

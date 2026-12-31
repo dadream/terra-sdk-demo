@@ -89,6 +89,12 @@ nav button,nav a {min-width:44px;justify-content:center}
 #panel .steps button,#panel .steps a {min-height:44px;display:flex;align-items:center}
 
 
+/* Keep the rightmost strip for the compass and the view handle. */
+@media(min-width:801px) and (min-height:601px) {
+  #scene:has(#tools[data-compact]) #rail {top:calc(var(--pad) + 110px)}
+  #scene #tools.camera-tools[data-compact] .camera-angle {right:calc(var(--rail) + var(--pad) + 4px);bottom:0}
+}
+
 /* A pocket trail guide on the left, separate from the map controls. */
 aside {left:var(--pad);top:calc(var(--pad) + clamp(108px,8vw,128px))}
 aside {width:292px;max-height:calc(100% - var(--pad) - clamp(108px,8vw,128px) - 40px);
@@ -280,6 +286,7 @@ pre {overflow:auto;background:#021618;color:var(--mint);padding:14px;border-radi
 }
 @container (max-height:425px) {
   #rail {right:80px}
+  #scene #tools.camera-tools[data-compact] .camera-angle {right:calc(var(--rail) + 80px)}
 }
 @media (max-width:800px),(max-height:600px) {
   #panel:not(.open),#layers,#scale,nav #help span,.roman,.seal,#panorama span,

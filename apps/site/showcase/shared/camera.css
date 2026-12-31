@@ -1,36 +1,100 @@
-/* Orbit and inclination are grouped separately from zoom and reset. The
-   anchor follows the bottom of the usable map, not the document viewport. */
-#tools.camera-tools {
+/* Wide Showcase pages keep the orientation and scale groups. The demo
+   workbenches instead use their own .navigation-tools bar. */
+#tools.camera-tools[data-desktop][data-locked],#tools.camera-tools [hidden],#tools.camera-tools[hidden],body[data-embed=true] #tools.camera-tools,
+#tools.camera-tools[data-compact] .desktop-face,
+#tools.camera-tools[data-desktop] button[data-action] > svg {display:none!important}
+#tools.camera-tools[data-desktop] .desktop-face {display:flex;align-items:center;flex-direction:column}
+#tools.camera-tools[data-desktop] {
   position:absolute;inset:auto 10px 32px auto;transform:none;z-index:5;
   display:flex;flex-direction:column;gap:8px;align-items:flex-end;
   width:max-content;height:max-content;overflow:visible;pointer-events:none;
   padding:0;border:none;background:none;box-shadow:none;backdrop-filter:none
 }
-#tools.camera-tools [hidden],#tools.camera-tools[hidden] {display:none!important}
-#tools.camera-tools>div {
+#tools.camera-tools[data-desktop]>div {
   display:flex;flex-direction:column;pointer-events:auto;overflow:hidden;
   border:var(--rule);border-radius:14px;color:var(--ink);background:var(--surface);box-shadow:var(--shadow)
 }
-#tools.camera-tools .camera-angle {color:var(--mint)}
-#tools.camera-tools button {
+#tools.camera-tools[data-desktop] .camera-direction {color:var(--mint)}
+#tools.camera-tools[data-desktop] button {
   box-sizing:border-box;display:flex;flex:none;flex-direction:column;gap:0;align-items:center;
   justify-content:center;min-width:44px;width:44px;min-height:44px;height:44px;
   margin:0;padding:0;border:0;border-radius:0;outline-offset:-3px;box-shadow:none;
   touch-action:manipulation;background:none;color:inherit;cursor:pointer;font:500 23px/1 system-ui
 }
-#tools.camera-tools button+button {border-top:var(--rule)}
-#tools.camera-tools svg {display:block;width:20px;height:20px;fill:none;stroke:currentColor;
+#tools.camera-tools[data-desktop] button+button {border-top:var(--rule)}
+#tools.camera-tools[data-desktop] svg {display:block;width:20px;height:20px;fill:none;stroke:currentColor;
   stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round;color:inherit}
-#tools.camera-tools button span {
+#tools.camera-tools[data-desktop] button span:not(.desktop-face) {
   display:block;font:600 12px/1.25 system-ui;font-variant-numeric:tabular-nums;white-space:nowrap
 }
-#tools.camera-tools #left,#tools.camera-tools #right {font-size:30px}
-#tools.camera-tools [aria-pressed=false] svg+svg,#tools.camera-tools [aria-pressed=true] svg:first-child {display:none}
-#tools.camera-tools button:enabled:is(:hover,:focus-visible,:active) {background:var(--hover);color:var(--gold)}
-#tools.camera-tools button[aria-pressed=true] {color:var(--on-gold);background:var(--gold)}
-#tools.camera-tools[data-layout=pair],#tools.camera-tools[data-layout=line] {flex-direction:row}
-#tools.camera-tools:is([data-layout=rows],[data-layout=line])>div {flex-direction:row}
-#tools.camera-tools:is([data-layout=rows],[data-layout=line]) button+button {border:0;border-left:var(--rule)}
+#tools.camera-tools[data-desktop] #left,#tools.camera-tools[data-desktop] #right {font-size:30px}
+#tools.camera-tools[data-desktop] [aria-pressed=false] svg+svg,#tools.camera-tools[data-desktop] [aria-pressed=true] .desktop-face svg:first-child {display:none}
+#tools.camera-tools[data-desktop] button:enabled:is(:hover,:focus-visible,:active) {background:var(--hover);color:var(--gold)}
+#tools.camera-tools[data-desktop] button[aria-pressed=true] {color:var(--on-gold);background:var(--gold)}
+#tools.camera-tools[data-desktop][data-layout=pair],#tools.camera-tools[data-desktop][data-layout=line] {flex-direction:row}
+#tools.camera-tools[data-desktop]:is([data-layout=rows],[data-layout=line])>div {flex-direction:row}
+#tools.camera-tools[data-desktop]:is([data-layout=rows],[data-layout=line]) button+button {border:0;border-left:var(--rule)}
 @media (min-width:901px) and (min-height:621px) {
-  #tools.camera-tools {right:20px}
+  #tools.camera-tools[data-desktop] {right:20px}
 }
+
+/* Only the handle contributes to the scene's layout. The compass is at the
+   right end of a separate row, so hiding other actions cannot move it. */
+#tools.camera-tools[data-compact] {
+  --key:#102c28f5;--mint:#9bdfc0;--gold:#f2c781;--edge:10px;
+  position:absolute;inset:auto var(--edge) 56px auto;z-index:6;transform:none;
+  width:46px;height:46px;display:block;overflow:visible;pointer-events:none;
+  padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none;text-align:center
+}
+#tools .camera-scene {display:flex;gap:5px;position:absolute;right:0;top:var(--scene-y);width:max-content;align-items:center}
+#tools.camera-tools[data-compact] button {
+  box-sizing:border-box;display:flex;flex:none;flex-direction:column;gap:0;align-items:center;
+  justify-content:center;min-width:46px;width:46px;min-height:46px;height:46px;
+  margin:0;padding:0;border:1px solid #82b49c55;border-radius:14px;outline-offset:-3px;pointer-events:auto;
+  color:var(--mint);background:var(--key);box-shadow:0 4px 15px #0003;cursor:pointer;
+  touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;font:600 12px/1.25 system-ui;letter-spacing:normal
+}
+#tools.camera-tools[data-compact] button svg {display:block;width:20px;height:20px;fill:none;stroke:currentColor;
+  stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round;color:inherit;pointer-events:none}
+#tools.camera-tools[data-compact] button span {display:block;font:600 12px/1.25 system-ui;white-space:nowrap}
+#tools.camera-tools[data-compact] #camera-toggle[aria-expanded=false] svg:nth-child(2),
+#tools.camera-tools[data-compact] #camera-toggle[aria-expanded=true] svg:first-child {display:none}
+#tools.camera-tools[data-compact] #camera-toggle[aria-expanded=true] {border-color:#d0a55c;color:var(--gold)}
+#tools.camera-tools[data-compact] #camera-toggle {width:56px;position:absolute;right:0;bottom:0}
+#tools.camera-tools[data-compact] .camera-angle {
+  box-sizing:border-box;position:absolute;right:0;bottom:53px;width:214px;
+  display:grid;gap:5px;padding:8px;pointer-events:auto;
+  background:linear-gradient(148deg,#133831f7,#0b2320f7 58%,#0d2a25f7);border-radius:22px;
+  border:1px solid #8ec7ac66;box-shadow:inset 0 1px #98ddbc1c,0 8px 25px #03141180;
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)
+}
+#tools .camera-pair,#tools .camera-pan {display:flex;align-items:center;justify-content:space-between}
+#tools .camera-pair {background:linear-gradient(to right,#13362f55,#6d978114,#13362f55);border-radius:14px}
+#tools .camera-pan {padding-top:7px;margin-top:2px;border-top:1px solid #7cb69d3b}
+#tools .camera-reading {display:grid;text-align:center;gap:2px;color:#9cbfb0;font:500 12px/1.25 system-ui;
+  font-variant-numeric:tabular-nums;pointer-events:none;user-select:none}
+#tools .camera-reading b {font-size:14px;font-weight:600;color:#e5efe4;white-space:nowrap}
+#tools.camera-tools[data-compact] .camera-angle button {background:linear-gradient(#20483e,#153930);
+  box-shadow:inset 0 1px #92d6b91c,0 2px 4px #061b194d;touch-action:none}
+#tools.camera-tools[data-compact] .camera-angle svg {width:25px;height:25px}
+#tools .accent {stroke:var(--gold);stroke-width:1.5}
+#tools .pivot {fill:var(--gold);stroke:none}
+#tools.camera-tools[data-compact] button:disabled {cursor:default;opacity:.46}
+#tools.camera-tools[data-compact] #north {touch-action:none}
+#tools.camera-tools[data-compact] #north:disabled {opacity:.88;border-style:dashed}
+#tools.camera-tools[data-compact] button:enabled:is(:focus-visible,:active,.pressing) {border-color:#d0a55c;color:var(--gold);background:#434031}
+@media (hover:hover) {#tools.camera-tools[data-compact] button:enabled:hover {border-color:#86c3ac;background:#275847;color:var(--gold)}}
+#tools.camera-tools[data-compact] button.holding:enabled {background:var(--gold);color:#19362d;box-shadow:0 0 0 3px #f2c78142}
+#tools button:is(.holding,:disabled) .accent {stroke:currentColor}
+#tools button:is(.holding,:disabled) .pivot {fill:currentColor}
+#tools .camera-pair:has(.holding) b {color:var(--gold)}
+/* Short map areas use the same pairs beside the handle. */
+#tools.camera-tools[data-compact][data-layout=side] .camera-angle {right:63px;bottom:var(--deck-lift)}
+#tools.camera-tools[data-compact][data-layout=wide] .camera-angle {width:399px;right:63px;bottom:var(--deck-lift);grid-template-columns:1fr 1fr}
+#tools.camera-tools[data-compact][data-layout=wide] .camera-pan {padding:0;margin:0;border:0}
+#tools.camera-tools[data-compact][data-layout=wide] .camera-pan button {min-width:44px;width:44px}
+@media (min-width:901px) and (min-height:621px) {#tools.camera-tools[data-compact] {--edge:20px}}
+#zoom-limit {position:absolute;z-index:15;pointer-events:none;top:21%;left:50%;transform:translateX(-50%);
+  width:max-content;max-width:85%;padding:7px 14px;border-radius:20px;background:var(--surface,#102c28f5);
+  color:var(--gold,#f2c781);border:var(--rule,1px solid #9bdfc04d);font:600 14px system-ui;box-shadow:var(--shadow,0 4px 15px #00181340)}

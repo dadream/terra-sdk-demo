@@ -43,7 +43,7 @@ camera.setVerticalFovRadians(vertical)
 
 ## 原地转向与换镜头
 
-使用 0.4.1 的固定眼位时，点击转向或切换镜头会重新选择视锥内的地形。此时 `terrainSelection.presentedViewRevision` 可能短暂回到 `-1`，全球基础网格缺少当地山峰的细节。看到山体短暂消失，正是这个中间画面造成的。
+使用 0.5.0 的固定眼位时，点击转向或切换镜头会重新选择视锥内的地形。此时 `terrainSelection.presentedViewRevision` 可能短暂回到 `-1`，全球基础网格缺少当地山峰的细节。看到山体短暂消失，正是这个中间画面造成的。
 
 [观景台脚本](../apps/site/showcase/skyline/map.js)在创建 Viewer 期间仅对本页地图的 WebGL 请求补充 `preserveDrawingBuffer: true`，其余参数和 WebGL 2 到 WebGL 1 的回退由 SDK 决定。创建成功或失败都会恢复画布原来的方法。这样浏览器合成上一帧之后，点按时仍能从当前绘制缓冲复制完整画面。连续点按共享一张同尺寸画布。页面等待 `scene.coverage.current` 恢复时暂停更新角度盘和投影标注，随后一起换成新视角。
 

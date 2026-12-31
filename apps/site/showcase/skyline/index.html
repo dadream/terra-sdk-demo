@@ -14,7 +14,7 @@
 <body data-glo90="TERRAIN">
 <main>
   <section id="scene" aria-label="贡嘎群峰 / Gongga lookouts">
-    <canvas id="globe" tabindex="0" aria-label="拖动环视群峰 / Drag to look around the peaks"></canvas>
+    <canvas id="globe" tabindex="0" aria-label="拖动调整视线 / Drag to adjust the view"></canvas>
     <img id="photo" data-src="./gaoersi.jpg?rev=REVISION" alt="高尔寺山远望贡嘎群峰 / Gongga peaks seen from Gaoersi" width="1657" height="1080" draggable="false" hidden>
     <div id="overlay"></div>
     <header>
@@ -62,7 +62,7 @@
     <div id="status" role="status" data-en="Loading terrain…">正在加载三维地形…</div>
     <div id="quality" hidden role="status"><span data-en="Some imagery is unavailable">部分影像未加载</span><button id="retry" data-en="Retry">重试</button></div>
     <!-- camera:skyline -->
-    <footer><span id="guide" data-en="Drag to look around · Select a peak">拖动环视 · 点选山峰对准目标</span>
+    <footer><span id="guide" data-en="Drag vertically to pitch · Select a peak">上下拖动调整俯仰 · 点选山峰对准目标</span>
       <span id="refining" data-en="Refining terrain and imagery…">地形与影像细化中…</span>
       <span data-en="Terrain · GLO-90">高程 · GLO-90</span><div id="credit"></div></footer>
   </section>
@@ -115,8 +115,8 @@
   </div>
   <!-- sdk:skyline -->
   <h3 data-en="Two views of Gongga">从两处观景台辨认贡嘎</h3>
-  <p data-en="Gaoersi overlooks six peaks and Yaha Pass offers a closer view of three. Use the arrows to turn, choose Panorama, Peaks or Detail to change framing, or select a peak to face it. Reset returns to the group. The dial shows the heading clockwise from true north.">高尔寺山可远望六峰，雅哈垭口适合近看三峰。用左右箭头转向，切换远眺、群峰与特写，或点峰名转向目标。点复位按钮恢复群峰构图。角度盘显示镜头相对于正北的顺时针方向。</p>
-  <p data-en="Overview shows the sight line on the map. Use the controls to face north, change tilt, orbit, zoom and reset the view.">「俯瞰视线」在地图上显示观景台到山峰的连线。用右侧按钮可朝北、调倾角、环绕、缩放和复位。</p>
+  <p data-en="On small screens drag vertically or open View to adjust pitch. On desktop drag to look around or use the left and right arrows.">固定观景台在小屏上可上下拖动或打开「视角」调整俯仰。桌面可拖动环视或点左右箭头转向。点选山峰或切换镜头改变取景。</p>
+  <p data-en="In Overview use the ten controls on small screens or the navigation toolbar on desktop.">切到「俯瞰视线」后，小屏可展开十键面板，桌面可用右下角的方向和缩放工具。</p>
   <h3 data-en="Photo comparison">实景对比</h3>
   <p data-en="Gaoersi opens with the photo at 75% opacity and the view locked 60 m above the model surface. Adjust the slider or select Terrain and Photo to switch between layers. The photo is aligned approximately using the skyline. Clouds, lens distortion and terrain detail can shift individual peaks. Even at 0% the view stays aligned. Select Exit or press Escape to restore the controls.">高尔寺山默认开启「实景对比」，照片占比 75%，镜头固定在离模型地面 60 米的视点。拖动滑杆调整照片占比，或点击「地形」「实景」切换两端。照片按山脊近似对齐，云层、镜头畸变和地形精度都可能造成局部差异。照片占比为零时仍保持对齐。点击「退出对比」或按 Esc 恢复取景。</p>
   <p data-en="Use the chevron at the lower right to hide or restore the peak list and sight line.">点击画面右下方的折叠按钮，可收起或恢复目标山峰和视线剖面。</p>

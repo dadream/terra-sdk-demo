@@ -151,6 +151,7 @@ module.exports=async({call,evaluate,deadline})=>{
       await click('#guide')
       await check('!document.querySelector("#chart").offsetHeight && !!document.querySelector("#panel").offsetHeight')
       await click('#close')
+      await click('#camera-toggle')
       await check('document.documentElement.scrollHeight<=innerHeight && [...document.querySelectorAll("#plus,#minus,#reset")].every(button=>{const r=button.getBoundingClientRect();return r.width>=44 && r.height>=44 && button.contains(document.elementFromPoint(r.left+22,r.top+22))})')
       if (id==='cycling') {
         await click('#next-climb')

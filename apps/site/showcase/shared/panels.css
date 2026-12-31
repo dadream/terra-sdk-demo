@@ -23,9 +23,6 @@ body {
 body>main {height:100%;min-height:0}
 main #scene {min-height:0}
 header a[href^="/showcase/"] {min-height:var(--case-hit);min-width:var(--case-hit)}
-#zoom-limit {position:absolute;z-index:15;pointer-events:none;top:21%;left:50%;transform:translateX(-50%);
-  width:max-content;max-width:85%;padding:7px 14px;border-radius:20px;background:var(--surface);
-  color:var(--gold);border:var(--rule);font:600 14px system-ui;box-shadow:var(--shadow)}
 button,a,summary {-webkit-tap-highlight-color:#f6cb843d}
 #case-slow button,#case-debug button,#case-debug summary {min-height:var(--case-hit)}
 #case-slow,#case-debug {

@@ -498,7 +498,9 @@ test('localized source labels and the active summary follow Chinese and English 
   assert.equal(summary.textContent,'Global GLO-90 · Tianditu · 4490')
   home.window.TerraSiteI18n.setLanguage('zh-CN')
   assert.equal(summary.textContent,'全球 GLO-90 · 天地图 · 经纬度')
-  assert.equal(home.node('reset-view').textContent,'重置视角')
+  const reset=home.node('reset-view')
+  assert.equal(reset.querySelector('.desktop-face').textContent,'重置视角')
+  assert.equal(reset.title,'重置视角')
 })
 
 test('loopback private jobs and public HTTP source changes stay on the current host',async () => {

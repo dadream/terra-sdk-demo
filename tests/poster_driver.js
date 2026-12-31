@@ -116,7 +116,7 @@ module.exports=async({call,evaluate,deadline})=>{
     try {
       await call('Page.navigate',{url:base.origin+path})
       await wait(650)
-      await until('window.posterTest?.viewer && !document.querySelector("#make-poster").hidden')
+      await until('window.posterTest?.viewer && document.querySelector("#make-poster").offsetWidth>=44')
       await wait(200)
       const route=['taishan','gpx','sichuan-drive'].includes(id)
       if(actions) {
@@ -135,8 +135,11 @@ module.exports=async({call,evaluate,deadline})=>{
         assert.deepEqual(await evaluate('posterTest.draws'),[])
         await evaluate('document.querySelector("#globe,#terra-canvas").removeAttribute("aria-busy")')
         if(route || id==='gorge') {
+          const compact=await evaluate('!!document.getElementById("camera-toggle").offsetWidth')
+          if(id==='gorge' && compact) await tap('#camera-toggle')
           await tap(route?'#play':'#orbit')
-          await until('posterTest.viewer.getSceneState().camera.mode!=="idle"')
+          if(route || !compact) await until('posterTest.viewer.getSceneState().camera.mode!=="idle"')
+          else await until('posterTest.viewer.getSceneState().camera.mode==="idle"')
           await wait(920)
         }
       }

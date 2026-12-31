@@ -94,6 +94,10 @@ input {width:100%;margin-top:12px;border:var(--rule)}
   #layers {display:none}
   footer {gap:8px}
   #scale {font-size:10px}
+  #tools:has(#camera-toggle[aria-expanded=true]) ~ .postcard #story {display:none}
+}
+@media(max-width:900px) {
+  #tools[data-layout=wide]:has(#camera-toggle[aria-expanded=true]) ~ .postcard #story {display:none}
 }
 @media(max-width:380px) and (min-height:521px) {
   :lang(en) .strip button {font-size:11px}

@@ -32,7 +32,7 @@ async function page({hash='',width=1200,english=false,covered=true,failure,reduc
   const camera = {
     getView:()=>view,setView:goal=>{view=goal},getMotionState:()=>motion,
     zoomBy(factor) { view={...view,rangeMeters:view.rangeMeters*factor}; motion=null },
-    startOrbit(center,options) { motion={mode:'orbiting',center,options} },
+    orbitBy({headingDegrees}) { view={...view,headingDegrees:view.headingDegrees+headingDegrees} },
     pauseMotion() { motion.paused=true },
     resumeMotion() { motion.paused=false },
     stopMotion() { motion=null },
@@ -56,7 +56,8 @@ async function page({hash='',width=1200,english=false,covered=true,failure,reduc
     navigator:{},matchMedia:()=>({matches:reduced}),console:{error() {}},
     setTimeout:(fn,ms)=>{browser.timer=fn;return ms},clearTimeout(){},
     TerraSiteI18n:{language:english?'en':'zh-CN'},TerraViewerStatus:{scale:()=>null},
-    ShowcaseGlobe:{imageryId:'bing-aerial',zoomIn:1/1.4,zoomOut:1.4,create:async options=>{
+    ShowcaseCamera:require('../apps/site/showcase/shared/camera'),
+    ShowcaseGlobe:{imageryId:'bing-aerial',create:async options=>{
       browser.options = options
       view = options.initialView
       if (failure) throw Error(failure)
@@ -88,7 +89,17 @@ test('the gorge starts still and shares only known camera presets',async ()=>{
   assert.ok(narrow.nodes.story.textContent.includes('ridge'))
 })
 
-test('a later preset wins over stale failures and a manual gesture stops orbit and flight',async ()=>{
+test('the shared camera keys rotate the rendered map and preserve the framing',async ()=>{
+  const {browser,camera}=await page({hash:'#valley'})
+  const initial=camera.getView()
+  const step=(key,dt)=>browser.options.adjustCamera(c=>browser.ShowcaseCamera.step(c,key,dt))
+  step('cw')
+  assert.equal(camera.getView().headingDegrees,initial.headingDegrees-5)
+  step('ccw',1/3)
+  assert.deepEqual({...camera.getView()},{...initial})
+})
+
+test('a later preset wins over stale failures and a manual gesture stops the flight',async ()=>{
   const {browser,nodes,camera,flights} = await page()
   const first = nodes.valley.onclick()
   const second = nodes.ridge.onclick()
@@ -98,16 +109,8 @@ test('a later preset wins over stale failures and a manual gesture stops orbit a
   await Promise.all([first,second])
   assert.equal(nodes.ridge['aria-pressed'],'true')
   assert.equal(camera.getView().headingDegrees,126)
-  nodes.orbit.onclick()
-  assert.equal(nodes.orbit.dataset.state,'playing')
-  assert.deepEqual(Array.from(camera.getMotionState().center),[100.158,27.212,3900])
-  assert.equal(camera.getMotionState().options.tiltDegrees,camera.getView().tiltDegrees)
-  nodes.orbit.onclick()
-  assert.equal(nodes.orbit.dataset.state,'paused')
-  nodes.orbit.onclick()
-  assert.equal(nodes.orbit.dataset.state,'playing')
-  browser.options.onStart()
-  assert.equal(nodes.orbit.dataset.state,'idle')
+  browser.options.adjustCamera(c=>browser.ShowcaseCamera.step(c,'in'))
+  assert.ok(!camera.getMotionState())
   nodes.valley.onclick()
   browser.options.onStart()
   assert.ok(flights[2].cancelled)
@@ -116,22 +119,13 @@ test('a later preset wins over stale failures and a manual gesture stops orbit a
   assert.equal(nodes.overview['aria-pressed'],'true')
 })
 
-test('step zoom preserves a pending orbit and resets to the selected preset',async ()=>{
+test('zoom uses the selected preset for reset',async ()=>{
   const {nodes,camera,browser}=await page({hash:'#valley'})
   const initial=camera.getView()
-  nodes.orbit.onclick()
-  nodes.plus.onclick()
-  nodes.plus.onclick()
-  nodes.minus.onclick()
-  assert.equal(nodes.orbit.dataset.state,'paused')
-  assert.ok(!camera.getMotionState())
-  const zoomed=camera.getView()
-  assert.ok(Math.abs(zoomed.rangeMeters-initial.rangeMeters/1.4)<1e-6)
-  nodes.orbit.onclick()
-  assert.equal(nodes.orbit.dataset.state,'playing')
-  assert.equal(camera.getMotionState().options.rangeMeters,zoomed.rangeMeters)
+  for(const action of ['in','in','out'])
+    browser.options.adjustCamera(c=>browser.ShowcaseCamera.step(c,action))
+  assert.ok(Math.abs(camera.getView().rangeMeters-initial.rangeMeters/1.2)<1e-6)
   nodes.reset.onclick()
-  assert.equal(nodes.orbit.dataset.state,'idle')
   assert.equal(browser.location.hash,'#valley')
   assert.deepEqual(camera.getView(),initial)
 })
@@ -147,16 +141,14 @@ test('the gorge waits for imagery, pauses in the background and releases all vie
   events.get('statechange')()
   await Promise.resolve()
   assert.ok(nodes.status.hidden)
-  nodes.orbit.onclick()
   document.hidden=true
   document.onvisibilitychange()
   assert.ok(viewer.paused)
-  assert.equal(nodes.orbit.dataset.state,'paused')
+  assert.ok(!viewer.camera.getMotionState())
   document.hidden=false
   document.onvisibilitychange()
   assert.equal(viewer.paused,false)
-  assert.equal(nodes.orbit.dataset.state,'paused')
-  nodes.orbit.onclick()
+  assert.ok(!viewer.camera.getMotionState())
   browser.onpagehide()
   await Promise.resolve()
   assert.equal(events.size,0)
@@ -176,7 +168,7 @@ test('manifest, timeout and scene errors leave a retry and no active camera',asy
   for (const {browser,nodes,events,document} of [denied,timeout,broken]) {
     assert.equal(document.documentElement.dataset.scene,'failed')
     assert.equal(nodes.retry.hidden,false)
-    assert.ok(nodes.orbit.disabled)
+    assert.ok(nodes.tools.hidden)
     assert.equal(events.size,0)
     assert.ok(browser.options.signal.aborted)
   }

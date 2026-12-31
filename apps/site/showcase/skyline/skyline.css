@@ -253,8 +253,5 @@ h2 {font-size:18px;letter-spacing:.03em;color:var(--ink)}
 @container lookout (max-width:380px) and (max-height:450px) {
   /* On a compact map above the profile the right-hand summit is under
      the vertical turn buttons. Share the station row for this eye view. */
-  #overlay[data-overview=false]~#tools {top:59px;right:8px}
-  #overlay[data-overview=false]~#tools .camera-scale {flex-direction:row}
-  #overlay[data-overview=false]~#tools button+button {border-top:0;border-left:var(--rule)}
   :lang(en) #overlay .map-pin:not([data-station]) {padding-inline:4px;font:500 11px/1 sans-serif;letter-spacing:0}
 }

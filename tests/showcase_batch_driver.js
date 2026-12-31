@@ -149,7 +149,7 @@ module.exports=async ({call,evaluate,deadline})=>{
     await check(photoOff)
     await click('#compare')
     await ready(photoOn+' && document.querySelector("#mix").offsetWidth>0')
-    await check('document.querySelector("#lenses").hidden && document.querySelector("#tools").hidden')
+    await check('document.querySelector("#lenses").hidden && document.querySelector("#tools").hasAttribute("data-locked")')
     await check('document.querySelectorAll("#overlay button.map-pin:not([hidden])").length===6 && '+
       'document.querySelector("#overlay .ridge").getAttribute("d").length>100')
     await checkBlend()

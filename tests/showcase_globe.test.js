@@ -62,11 +62,13 @@ function setup(host='https://demo.invalid') {
 }
 
 test('single tap zoom returns to the original scale over repeated pairs',()=>{
-  const {zoomIn,zoomOut}=setup().browser.ShowcaseGlobe
-  assert.ok(zoomIn>0 && zoomIn<1)
-  assert.equal(zoomOut,1.4)
+  const {step}=require('../apps/site/showcase/shared/camera')
   let range=19851
-  for(let i=0;i<200;i++) range=range*zoomIn*zoomOut
+  const camera={zoomBy(factor){range*=factor}}
+  for(let i=0;i<200;i++) {
+    step(camera,'in')
+    step(camera,'out')
+  }
   assert.ok(Math.abs(range-19851)<1e-8)
 })
 

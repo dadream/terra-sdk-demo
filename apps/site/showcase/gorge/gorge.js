@@ -8,7 +8,7 @@
   const lifetime = new AbortController()
   const {signal} = lifetime
   const events = ['statechange','camerachange','cameramotion']
-  let viewer,flight,pending,ready,feedbackTimer,deadline,pausedByZoom=false
+  let viewer,flight,pending,ready,feedbackTimer,deadline
 
   // Heights frame the terrain, not surveyed elevations. The diagonal axis and
   // southeast shoulder were checked against the GLO-90 terrain around Q1460797.
@@ -43,35 +43,15 @@
   function presets(show) {
     $('views').setAttribute('aria-expanded',String(show))
   }
-  function motionState() {
-    const motion = viewer.camera.getMotionState()
-    const state = pausedByZoom ? 'paused' : motion?.mode!=='orbiting' ? 'idle' : motion.paused ? 'paused' : 'playing'
-    if ($('orbit').dataset.state===state) return
-    $('orbit').dataset.state = state
-  }
   function stop() {
-    pausedByZoom=false
     const previous = flight
     flight = null
     previous?.cancel()
     viewer.camera.stopMotion()
-    motionState()
-  }
-  function zoom(factor) {
-    if (!ready) return
-    // zoomBy interrupts the SDK orbit. Resume from the adjusted view, never
-    // from a stale orbit whose saved range would undo the zoom.
-    const resume=pausedByZoom || viewer.camera.getMotionState()?.mode==='orbiting'
-    stop()
-    viewer.interaction.cancel()
-    viewer.camera.zoomBy(factor)
-    pausedByZoom=resume
-    motionState()
-    schedule()
   }
   function controls(enabled) {
     ready = enabled
-    for (const button of [...buttons,$('home'),$('orbit')]) button.disabled = !enabled
+    for (const button of [...buttons,$('home')]) button.disabled = !enabled
     $('tools').hidden = !enabled
   }
   function release() {
@@ -113,7 +93,6 @@
       $('status').hidden = true
     }
     document.documentElement.dataset.scene = scene.status
-    motionState()
     const view = viewer.camera.getView()
     const scale = TerraViewerStatus.scale(view,6371000,c=>viewer.project(c))
     $('scale').hidden = !scale
@@ -149,43 +128,12 @@
       if (!handle || flight===handle) fail(tr('视角切换失败','Could not change the view'),cause)
     }
   }
-  function startOrbit(camera) {
-    const {target,rangeMeters,tiltDegrees} = camera.getView()
-    const {longitudeDegrees,latitudeDegrees,heightMeters=0} = target
-    camera.startOrbit([longitudeDegrees,latitudeDegrees,heightMeters],{
-      rangeMeters,tiltDegrees,speedDegreesPerSecond:5,direction:'clockwise'
-    })
-  }
-  function orbit() {
-    if (!ready) return
-    presets(false)
-    const camera = viewer.camera
-    const motion = camera.getMotionState()
-    try {
-      if (motion?.mode==='orbiting') {
-        if (motion.paused) camera.resumeMotion()
-        else camera.pauseMotion()
-      } else {
-        stop()
-        viewer.interaction.cancel()
-        startOrbit(camera)
-      }
-      motionState()
-    } catch (cause) {
-      fail(tr('无法开始环绕','Could not orbit the scene'),cause)
-    }
-  }
   function pause() {
-    if (!ready) return
-    if (flight) stop()
-    else if (viewer.camera.getMotionState()?.mode==='orbiting') {
-      viewer.camera.pauseMotion()
-      motionState()
-    }
+    if (ready && flight) stop()
   }
 
   describe()
-  $('example').textContent = startOrbit.toString()+'\nstartOrbit(viewer.camera)'
+  $('example').textContent = 'viewer.camera.orbitBy({headingDegrees: 5})'
   $('help').onclick = ()=>{ pause(); $('info').showModal() }
   $('retry').onclick = ()=>location.reload()
   $('share').onclick = async ()=>{
@@ -219,11 +167,8 @@
   for (const button of buttons) button.addEventListener('click',()=>choose(button.dataset.view),{signal})
   $('home').addEventListener('click',()=>choose('overview',true),{signal})
   $('views').onclick=()=>presets($('views').getAttribute('aria-expanded')!=='true')
-  $('plus').onclick=()=>zoom(ShowcaseGlobe.zoomIn)
-  $('minus').onclick=()=>zoom(ShowcaseGlobe.zoomOut)
   $('reset').onclick=()=>choose(selected,true)
   canvas.addEventListener('pointerdown',()=>presets(false),{signal})
-  $('orbit').addEventListener('click',orbit,{signal})
 
   function waitForCoverage() {
     if (ready || document.hidden) return
@@ -243,7 +188,7 @@
   try {
     waitForCoverage()
     viewer = await ShowcaseGlobe.create({
-      adjustCamera:action=>{stop();viewer.interaction.cancel();action(viewer.camera);schedule()},
+      adjustCamera:action=>{presets(false);stop();viewer.interaction.cancel();action(viewer.camera);schedule()},
       canvas,initialView:frame(selected),credit:$('credit'),signal,
       onStart:()=>{if (viewer) stop()},onResize:schedule
     })

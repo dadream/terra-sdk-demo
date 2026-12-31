@@ -76,37 +76,6 @@ window.ShowcaseGlobe = (() => {
       devicePixelRatio:Math.min(devicePixelRatio,maxDpr)}
   }
 
-  // Keep the individual handlers responsible for pausing a tour, exiting a
-  // preset, etc. Only report a limit when an entire tap left the range fixed.
-  function watchZoom({ownerDocument:doc},viewer,signal) {
-    if (!doc) return
-    let notice,timeout
-    doc.addEventListener('click',event=>{
-      const button=event.target.closest?.('#plus,#minus,#in,#out')
-      if (!button || button.disabled) return
-      const before=viewer.camera.getView().rangeMeters
-      if (!Number.isFinite(before)) return
-      notice?.remove()
-      requestAnimationFrame(()=>{
-        if (signal.aborted || viewer.camera.getView().rangeMeters!==before) return
-        if (!notice) {
-          notice=doc.createElement('output')
-          notice.id='zoom-limit'
-        }
-        const closer=button.matches('#plus,#in')
-        notice.textContent=doc.documentElement.lang==='en'?
-          (closer?'Maximum zoom reached':'Minimum zoom reached'):(closer?'已放大到上限':'已缩小到下限')
-        doc.body.append(notice)
-        clearTimeout(timeout)
-        timeout=setTimeout(()=>notice.remove(),1600)
-      })
-    },{capture:true,signal})
-    signal.addEventListener('abort',()=>{
-      clearTimeout(timeout)
-      notice?.remove()
-    },{once:true})
-  }
-
   async function create({canvas,initialView,credit,signal,onStart,onResize,adjustCamera,
     maxDpr,verticalFovRadians,terrainPixelError,imageryPixelError,atmosphere}) {
     const sdk = window.TerraWebSdk
@@ -153,7 +122,7 @@ window.ShowcaseGlobe = (() => {
       request:o=>sdk.transport.browserRequest({...o,url:local(o.url)}),
       fetchTextures:(url,init)=>fetch(local(url),init),
       configureImageTransport:(transport,platform)=>TerraDemoImagery(transport,platform,origin,options),
-      attributionContainer:credit, interaction:{inertiaEnabled:true}
+      attributionContainer:credit, interaction:{inertiaEnabled:true,twoFingerMode:'dominant'}
     }
     // The worker fetches Wasm on its own deadline. The SDK disposes a
     // failed runtime before rejecting, so a single fresh attempt is safe.
@@ -171,7 +140,8 @@ window.ShowcaseGlobe = (() => {
     try {
       // The page may already have closed while Wasm and the worker loaded.
       checkActive(signal)
-      input = sdk.viewer.bindInteraction(viewer,canvas,{onStart})
+      input = sdk.viewer.bindInteraction(viewer,canvas,{onStart,
+        mode:()=>viewer.camera.getView().fixedPosition?'look':'move'})
       observer = new ResizeObserver(()=>{
         if (signal.aborted) return
         const now = viewport(canvas,maxDpr)
@@ -184,7 +154,6 @@ window.ShowcaseGlobe = (() => {
       observer.observe(canvas)
       if (adjustCamera) ShowcaseCamera.attach(viewer,adjustCamera,signal)
       window.TerraPoster?.attach({viewer,canvas,signal,terrain:'GLO-90',adjustCamera})
-      watchZoom(canvas,viewer,signal)
       window.ShowcaseStartup?.watch(viewer,signal)
       signal.addEventListener('abort',destroy,{once:true})
       return viewer
@@ -195,6 +164,5 @@ window.ShowcaseGlobe = (() => {
   }
 
   // Opposite steps cancel without drifting away from the current target.
-  const zoomOut = 1.4
-  return {create,viewport,imageryId,loadData,zoomIn:1/zoomOut,zoomOut}
+  return {create,viewport,imageryId,loadData}
 })()

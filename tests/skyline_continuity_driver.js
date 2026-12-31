@@ -91,10 +91,12 @@ module.exports=async ({call,evaluate,deadline})=>{
       assert.deepEqual(await evaluate('lookout.annotations()'),before)
       assert.equal(await evaluate('document.querySelector("#photo").hidden'),i%2===0)
     }
-    for (const action of ['#right','#left','[data-lens=wide]','[data-lens=group]','[data-lens=detail]','rapid']) {
-      const selectors=action==='rapid'?['#left','#right','[data-lens=wide]','[data-lens=group]']:[action]
+    const [first,second]=width===390?['#tilt','#tilt-down']:['#right','#left']
+    for (const action of [first,second,'[data-lens=wide]','[data-lens=group]','[data-lens=detail]','rapid']) {
+      const selectors=action==='rapid'?[second,first,'[data-lens=wide]','[data-lens=group]']:[action]
+      if (width===390) await evaluate('if (document.getElementById("camera-angle").hidden) document.getElementById("camera-toggle").click()')
       await evaluate('window.measuring=lookout.change('+JSON.stringify(selectors)+'); true')
-      if (dir && action==='#right') {
+      if (dir && action===first) {
         await wait(80)
         const {data}=await call('Page.captureScreenshot',{format:'jpeg',quality:78,
           clip:{x:0,y:0,width,height,scale:Math.min(1,780/(dpr*Math.max(width,height)))}})

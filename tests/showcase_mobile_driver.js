@@ -57,8 +57,10 @@ module.exports=async ({call,evaluate,deadline})=>{
   const back='header a[href^="/showcase/"]'
   await call('Page.enable')
   const {identifier}=await call('Page.addScriptToEvaluateOnNewDocument',{source:'('+observe+')()'})
+  let touch
   async function size(width,height){
     const mobile=width<1200
+    touch=mobile
     await call('Emulation.setDeviceMetricsOverride',{width,height,mobile,deviceScaleFactor:mobile?2:1,
       screenOrientation:width>height?{type:'landscapePrimary',angle:90}:{type:'portraitPrimary',angle:0}})
     await call('Emulation.setTouchEmulationEnabled',{enabled:mobile,maxTouchPoints:mobile?5:1})
@@ -79,9 +81,14 @@ module.exports=async ({call,evaluate,deadline})=>{
   }
   async function tap(selector){
     const point=await target(selector)
-    await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]})
-    await delay(55)
-    await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+    if (touch) {
+      await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]})
+      await delay(55)
+      await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+    } else {
+      for (const type of ['mousePressed','mouseReleased'])
+        await call('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1})
+    }
     await delay(270)
   }
   async function check(id,mode) {
@@ -97,22 +104,31 @@ module.exports=async ({call,evaluate,deadline})=>{
     const before=await view()
     await tap('#tilt')
     const tilted=await view()
-    const expected=before.tiltDegrees>60 ? 0 : before.tiltDegrees+15
-    assert.ok(Math.abs(tilted.tiltDegrees-expected)<.01,'Tilt '+before.tiltDegrees+' → '+tilted.tiltDegrees)
+    assert.ok(Math.abs(tilted.tiltDegrees-Math.min(89.5,before.tiltDegrees+5))<.01,
+      'Tilt '+before.tiltDegrees+' → '+tilted.tiltDegrees)
     await tap(spin)
-    await until('document.querySelector(".camera-angle [aria-pressed=true] span")?.innerText==="停止"')
-    await delay(350)
-    await tap(spin)
-    await until('document.querySelector(".camera-angle [aria-pressed=false] span")?.innerText==="旋转"')
+    const turned=await view()
+    assert.ok(Math.abs((tilted.headingDegrees-turned.headingDegrees+360)%360-5)<.01,'Clockwise step')
+    await tap('#spin-back')
+    assert.ok(Math.abs((await view()).headingDegrees-tilted.headingDegrees)<.01)
+    const point=await target('#spin-back')
+    await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]})
+    await delay(800)
+    await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+    await delay(230)
     const stopped=await view()
     const turn=(stopped.headingDegrees-tilted.headingDegrees+360)%360
-    assert.ok(turn>0 && turn<60,'Expected clockwise motion, observed '+turn)
-    await delay(200)
+    assert.ok(turn>5 && turn<25,'Hold '+turn)
+    await delay(220)
     assert.equal((await view()).headingDegrees,stopped.headingDegrees)
     await tap('#north')
-    assert.ok(Math.abs((await view()).headingDegrees)<.01,'North up')
+    const north=await view()
+    assert.ok(Math.abs(north.headingDegrees)<.01,'North up')
+    assert.ok(Math.abs(north.rangeMeters/stopped.rangeMeters-1)<1e-6)
+    assert.ok(Math.abs(north.tiltDegrees-stopped.tiltDegrees)<.01)
     await tap(reset)
-    await until('mobileTest.viewer.getStatus().scene.coverage.current')
+    await until('mobileTest.viewer.getStatus().scene.coverage.current && mobileTest.viewer.camera.getMotionState()?.mode!=="flying"')
+    await delay(300)
     const restored=await view()
     assert.ok(Math.abs(restored.tiltDegrees-before.tiltDegrees)<.01,'Reset tilt '+before.tiltDegrees+' → '+restored.tiltDegrees)
     assert.ok(Math.abs(restored.headingDegrees-before.headingDegrees)<.01,'Reset heading')
@@ -150,10 +166,20 @@ module.exports=async ({call,evaluate,deadline})=>{
       if(id==='skyline') {
         await check(id,'aligned')
         await until('document.getElementById("compare").getAttribute("aria-pressed")==="true"')
+        await tap('#camera-toggle')
+        assert.equal(await evaluate('document.querySelectorAll("#camera-angle button:enabled").length'),0)
         await tap('#compare')
         assert.equal(await evaluate('document.getElementById("heading").textContent'),'131°')
+        await tap('#camera-toggle')
+        assert.equal(await evaluate('document.querySelectorAll("#camera-angle button:enabled").length'),2)
+        const eye=await evaluate('mobileTest.viewer.camera.getView()')
+        await tap('#tilt')
+        const pitched=await evaluate('mobileTest.viewer.camera.getView()')
+        assert.ok(Math.abs(eye.headingDegrees-pitched.headingDegrees)<1e-8)
+        assert.deepEqual(eye.position,pitched.position)
+        assert.ok(Math.abs(pitched.pitchDegrees-eye.pitchDegrees-5)<.01)
         await tap('#mode')
-        await until('document.getElementById("plus").offsetWidth>0')
+        await until('document.getElementById("camera-toggle").offsetWidth>0')
         await delay(1200)
       }
       const plus='#plus,#in',minus='#minus,#out'
@@ -162,9 +188,29 @@ module.exports=async ({call,evaluate,deadline})=>{
       for(const [w,h] of [[390,844],[360,640],[844,390],[320,568],[1360,860]]) {
         if(w!==390) await size(w,h)
         await check(id,'map')
-        for(const selector of [plus,minus,reset,'#north','#tilt',spin]) await target(selector)
-        const anchor=await target(reset)
-        assert.ok(anchor.x>w-64 && anchor.y>h*.5,'Expected bottom right reset '+JSON.stringify(anchor))
+        if(w===1360) {
+          assert.equal(await evaluate('document.querySelector("#camera-toggle").offsetWidth'),0)
+          for (const selector of [plus,minus,reset,'#north','#tilt',spin,'#make-poster']) await target(selector)
+          const before=await range()
+          await tap(plus)
+          assert.ok(Math.abs((await range())/before-1/1.4)<.01,'Desktop zoom factor')
+          await tap(minus)
+          assert.ok(Math.abs((await range())/before-1)<.01,'Desktop zoom pair')
+          continue
+        }
+        const anchor=await target('#camera-toggle')
+        assert.ok(anchor.x>w-64 && anchor.y>h*.5,'Expected lower right handle '+JSON.stringify(anchor))
+        await target('#make-poster')
+        const compass=await target('#north')
+        assert.ok(compass.x>w-64 && compass.y<h/2,'North should be on the top right')
+        assert.equal(await evaluate('!!document.querySelector("#plus,#in").offsetWidth'),false)
+        const initialPose=await evaluate('mobileTest.viewer.camera.getView()')
+        await tap('#camera-toggle')
+        assert.deepEqual(await target('#camera-toggle'),anchor)
+        assert.deepEqual(await evaluate('mobileTest.viewer.camera.getView()'),initialPose)
+        assert.deepEqual(await target('#north'),compass)
+        for(const selector of [plus,minus,reset,'#tilt',spin,'#spin-back','#make-poster','#camera-west','#camera-east','#camera-back','#camera-forward']) await target(selector)
+        assert.equal(await evaluate('document.querySelectorAll("#camera-angle button").length'),10)
         if(w===390 || w===844) {
           const initial=await range()
           await tap(plus)
@@ -174,8 +220,18 @@ module.exports=async ({call,evaluate,deadline})=>{
           assert.ok(Math.abs(result/initial-1)<.01,'Zoom pair '+initial+' → '+result)
           if (w===390) await orient(spin,reset)
         }
+        if (await evaluate('!document.querySelector("#camera-angle").hidden')) await tap('#camera-toggle')
+        assert.equal(await evaluate('document.querySelector("#camera-toggle").getAttribute("aria-expanded")'),'false')
       }
       await size(360,640)
+      await target('#camera-toggle')
+      assert.equal(await evaluate('document.querySelector("#camera-angle").hidden'),true)
+      await tap('#camera-toggle')
+      const before=await range()
+      await tap(plus)
+      assert.ok(Math.abs((await range())/before-1/1.2)<.01,'Compact zoom after resizing')
+      await tap(minus)
+      await tap('#camera-toggle')
       if (id==='dem-study' || id==='transect') await profile(id)
       const help=['gorge','taishan','transect','ancient-trails'].includes(id)?'#help':'#source'
       await tap(help)

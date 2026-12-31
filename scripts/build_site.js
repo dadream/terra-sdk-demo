@@ -166,9 +166,9 @@ function copyShowcase(file) {
   write('showcase/'+file,bytes)
   revision.update(bytes)
 }
-if (showcases.size) {
-  revision.update(read('apps/product/camera_controls.js'))
-  for (const file of showcase.shared) copyShowcase('shared/'+file)
+revision.update(read('apps/product/camera_controls.js'))
+for (const file of showcase.shared) {
+  if (showcases.size || file==='camera.css' || file==='camera.js') copyShowcase('shared/'+file)
 }
 for (const id of showcases) {
   for (const file of showcase.assets[id]) copyShowcase(id+'/'+file)
@@ -211,9 +211,11 @@ for (const page of ['docs/quickstart/', 'license/', 'demo/globe/', 'demo/planar/
     html = layout(context,page,page === 'license/' ? ['许可和数据来源','License and data'] :
       ['快速接入','Quick start'],main)
   }
+  if (page.startsWith('demo/')) {
+    html = html.replace('<!-- camera:demo -->', require('../apps/product/camera_controls')(page.split('/')[1]))
+  }
   if (page === 'demo/globe/') {
     html = html.replace('</head>', '  <link rel="stylesheet" href="/demo/poster.css?rev='+suffix+'">\n</head>')
-      .replace('<button id="reset-view"', require('../apps/product/camera_controls').posterButton(true)+'\n      <button id="reset-view"')
       .replace('<script src="/demo/app.js', '<script src="/demo/poster.js?rev='+suffix+'"></script>\n  <script src="/demo/app.js')
   }
   if (info.beijingDataset && page === 'demo/globe/') {

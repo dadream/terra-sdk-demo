@@ -1,8 +1,8 @@
 # Terra SDK 应用案例设计
 
-2026-12-31 · 移动端和桌面端同等优先，统一使用 Web SDK 0.4.1。配置 Globe 后可打开 **14 张交互地图**，包括[雪山观景台](SHOWCASE_SKYLINE.md)。[数据调查](SHOWCASE_DATA_READINESS.md)保留早期查询证据，并标注已取消的 6 项选题。
+2027-01-01 · 移动端和桌面端同等优先，统一使用 Web SDK 0.5.0。配置 Globe 后可打开 **14 张交互地图**，包括[雪山观景台](SHOWCASE_SKYLINE.md)。[数据调查](SHOWCASE_DATA_READINESS.md)保留早期查询证据，并标注已取消的 6 项选题。
 
-界面按可用宽高和安全区布局。自由浏览时使用[统一视角工具](MOBILE_UX.md)。右下角的缩放组提供放大、缩小和复位，方向组提供正北、分段倾角和顺时针旋转或停止。照片对齐时提示固定机位及退出方式。参见[移动端与桌面端的交互规则和验收方法](MOBILE_UX.md)。
+桌面案例保留右下角的方向和缩放两组工具，地球和平面工作台保留导航栏。宽度不超过 900 或高度不超过 620 个 CSS 像素时，统一使用[小屏视角工具](MOBILE_UX.md)。右上角的双向箭头指示正北，点按回正。左侧为复位及可用的海报入口。右下角点「视角」展开四向平移、缩放、俯仰和双向旋转。点按一步，按住连续调整，松手停止。固定机位保留按键位置并禁用受限操作。
 
 ## 目录与地图入口
 
@@ -40,7 +40,7 @@
 
 ### 制作海报
 
-三维地球公开页面与 14 张案例地图在右下角提供「海报」按钮。手机竖屏优先选用竖屏故事，其他视窗默认山川明信片。另有全景横幅、取景档案和地貌图解。完整保留地图范围，等比放入模板。可编辑标题、开关标注、点按放大，下载 JPEG 或长按保存。
+三维地球公开页面与 14 张案例地图提供「海报」按钮。小屏在地图右上角，桌面在右下角的导航工具旁。手机竖屏优先选用竖屏故事，其他视窗默认山川明信片。另有全景横幅、取景档案和地貌图解。完整保留地图范围，等比放入模板。可编辑标题、开关标注、点按放大，下载 JPEG 或长按保存。
 
 - 「当前纹理」保留当前卫星影像及可见的贡嘎实景对比。「纯地形」使用高程着色，不叠照片。全球页已关闭影像时直接使用原地形，需要影像可先在地图中选取。
 - [取图模块](../apps/site/demo/poster/capture.js)等待相机停止或暂停、当前视窗完整覆盖、地形与影像收敛，且视角、可见标注与绘制版本持续稳定 400 毫秒。贡嘎保留上一帧期间继续等待。用同一渲染器按需绘制，在提交帧读取 WebGL 画布，随后恢复显示模式。取消和超时都不导出半成品。
@@ -53,7 +53,7 @@
 
 所有交互案例统一使用 **全球 GLO-90 + Bing Maps 航拍影像**（`bing-aerial`，EPSG:3857）。[公共初始化模块](../apps/site/showcase/shared/globe.js)读取构建时固定的地形修订，通过[同源网关](../gateway/README.md)发现影像源。图源密钥只留在服务端。案例不能从查询串、片段、存储、工作台选择或个人任务中读取底图设置。
 
-- 从完整的 SDK 0.4.1 发行目录[构建站点](../SITE.md)。全部交互页共用 `/assets/` 中的浏览器脚本、Worker 和 Wasm，三项请求携带同一个 `?rev=` 缓存版本。页面 `body` 上的 `data-sdk-version` 和 `data-sdk-release` 应分别与 `/assets/release.json` 的 `version` 和 `runtime.id` 一致。站点测试会逐页核对。
+- 从完整的 SDK 0.5.0 发行目录[构建站点](../SITE.md)。全部交互页共用 `/assets/` 中的浏览器脚本、Worker 和 Wasm，三项请求携带同一个 `?rev=` 缓存版本。页面 `body` 上的 `data-sdk-version` 和 `data-sdk-release` 应分别与 `/assets/release.json` 的 `version` 和 `runtime.id` 一致。站点测试会逐页核对。
 - 构建期从 `info.globeDatasets.glo90` 取已验证的公开修订 `globe-<16 位十六进制>`，球面模式 `mode: 'globe'`，清单为 `/terra/v1/datasets/<修订>/manifest`，不使用默认的 `globe` 别名。工作站当前修订为 `globe-9b03ea07f5f005f9`。
 - 请求 `GET /terra/v1/imagery/aerial/bing-aerial` 获取图层描述，核对 `options.id` 为 `bing-aerial`。按描述类型用 `sdk.viewer.createBingMapsImagerySource` 处理 `metadata`，用 `sdk.viewer.createXyzImagerySource` 处理固定版本的 `xyz`。将署名容器传给 `attributionContainer`，由 SDK 根据图源和视野动态显示影像署名。
 - 在同一图层路径下用 GET 请求单片，路径后缀分别为 `/{quadkey}` 或 `/{z}/{x}/{y}`。基础层响应声明 `X-Terra-Imagery-Stream: 2` 后，[传输模块](../apps/site/demo/imagery_stream.js)可向 `/terra/v1/imagery/aerial/bing-aerial/batch` 发起 POST 批流请求（`application/vnd.terra.tiles-v2`）。未声明时继续按单片加载。
@@ -68,7 +68,7 @@
 
 所有交互案例和 Globe 工作台共用 Web SDK 的默认资源配置。触控与鼠标设备都按地形网格维度选择缓存上限，保留各案例的画布像素比和触控操作。诊断页只显示 SDK 实际返回的档位和资源读数。旧案例链接中的 `profile` 参数会被忽略。
 
-SDK 0.4.1 在本案例集 GLO-90 的 128 维网格上，地形记录上限为 48 MiB，高程上限为 80 MiB，网格上限为 128 MiB，纹理上限为 224 MiB，受管总预算为 552 MiB。各项按需使用。若先出图再出现 `terrain-budget`，并且 `capacityStops` 增长，说明后续地形细化受限。
+SDK 0.5.0 在本案例集 GLO-90 的 128 维网格上，地形记录上限为 48 MiB，高程上限为 80 MiB，网格上限为 128 MiB，纹理上限为 224 MiB，受管总预算为 552 MiB。各项按需使用。若先出图再出现 `terrain-budget`，并且 `capacityStops` 增长，说明后续地形细化受限。
 
 | 最后停留或失败的环节 | 如何复核 |
 | --- | --- |
@@ -136,7 +136,7 @@ SDK 0.4.1 在本案例集 GLO-90 的 128 维网格上，地形记录上限为 48
 - 当前视野内已有目的地且镜头距离超过到达距离的五倍时，用 `direct` 在 3.2 秒内推近，避免重复拉高。
 - 其他情况用 `auto`，将近距离阈值设为 20 km，远距离阈值沿用 SDK 默认的 300 km。20 km 内直接移动，中间距离沿弧线移动，300 km 及以上分为抬升、巡航和下降。轨迹和时长由 SDK 计算，应用不插入过渡视角或等待计时器。
 
-SDK 0.4.1 按对数尺度改变观察距离，拉升和下降时持续向目的地移动。SDK 在飞行中复用可见影像并预测后续需求。网络慢时会先出现较粗的纹理。验收时同时记录 `getSceneState().revisions.presented` 和 `viewer.diagnostics.snapshot().imagery.maximumBoundLevel`。前者为 `-1` 表示地形回到根切片，后者为 0 才表示该帧可见绘制只绑定了零级影像。最高层级也不能保证整个视野都达到最终精度，到达后另查 `scene.ready`。
+SDK 0.5.0 按对数尺度改变观察距离，拉升和下降时持续向目的地移动。SDK 在飞行中复用可见影像并预测后续需求。网络慢时会先出现较粗的纹理。验收时同时记录 `getSceneState().revisions.presented` 和 `viewer.diagnostics.snapshot().imagery.maximumBoundLevel`。前者为 `-1` 表示地形回到根切片，后者为 0 才表示该帧可见绘制只绑定了零级影像。最高层级也不能保证整个视野都达到最终精度，到达后另查 `scene.ready`。
 
 ### 河北飞行回归
 
@@ -146,7 +146,7 @@ SDK 0.4.1 按对数尺度改变观察距离，拉升和下降时持续向目的�
 node --test tests/showcase.test.js tests/showcase_globe.test.js tests/imagery_stream.js
 ```
 
-用 SDK 0.4.1 或兼容版本的完整发行目录构建站点，核对 `/assets/release.json` 中的版本。浏览器回归需要本机同源网关已启用获授权的 `bing-aerial` 图层。[请求检查脚本](../tests/showcase_requests.js)核对地形修订、影像发现路径和单片请求，遇到批流还会检查 v2 格式并逐片计数。使用支持 WebGL 的 Chromium，按[工作站说明](../deploy/workstation/README.md)设置 `WEB_SDK_BROWSER_BIN`。以下命令使用临时浏览器配置，不采集截图。
+用 SDK 0.5.0 或兼容版本的完整发行目录构建站点，核对 `/assets/release.json` 中的版本。浏览器回归需要本机同源网关已启用获授权的 `bing-aerial` 图层。[请求检查脚本](../tests/showcase_requests.js)核对地形修订、影像发现路径和单片请求，遇到批流还会检查 v2 格式并逐片计数。使用支持 WebGL 的 Chromium，按[工作站说明](../deploy/workstation/README.md)设置 `WEB_SDK_BROWSER_BIN`。以下命令使用临时浏览器配置，不采集截图。
 
 ```bash
 python3 - <<'PYTHON'
@@ -277,17 +277,17 @@ Globe 构建用 [model.js](../apps/site/showcase/passes/model.js) 校验 [shanha
 
 两页共用[固定底图](../apps/site/showcase/shared/globe.js)，可分别打开、刷新或从明信片进入剖面。用 [Wikidata Q1460797](https://www.wikidata.org/wiki/Q1460797) 的虎跳峡代表点定位区域，再按 GLO-90 地形选取谷底、山脊和断面。取景点与示例线仅用于观察地貌。页面无须下载路线、调用地名服务或读取个人轨迹。
 
-**[虎跳峡地形明信片](../apps/site/showcase/gorge/gorge.js)** 位于 `/showcase/gorge/`。手机竖屏可在底部切换预设，短横屏点当前视角展开选项，宽屏保留右侧竖排按钮。从俯视图找出江面，在「顺谷远眺」看两侧山壁，再切到「横看山脊」。点「旋转」围绕当前目标顺时针转动，再点停止。缩放会暂停，可按新距离继续。复位恢复当前预设。分享预设只保留 `#overview`、`#valley` 或 `#ridge`，不会复制临时相机姿态和网址查询参数。
+**[虎跳峡地形明信片](../apps/site/showcase/gorge/gorge.js)** 位于 `/showcase/gorge/`。手机竖屏可在底部切换预设，短横屏点当前视角展开选项，宽屏保留右侧竖排按钮。从俯视图找出江面，在「顺谷远眺」看两侧山壁，再切到「横看山脊」。桌面点「旋转」开始顺时针环绕，再点可暂停或继续。小屏点「视角」展开十键面板。点按旋转键让画面顺时针或逆时针转动 5°。按住连续旋转，松开即停。复位恢复当前预设。分享预设只保留 `#overview`、`#valley` 或 `#ridge`，不会复制临时相机姿态和网址查询参数。
 
 **[自选地形剖面](../apps/site/showcase/transect/)** 位于 `/showcase/transect/`。初始断面从西北侧山脊穿过谷底到东南侧山脊。点「移动 A」或「移动 B」后点击地面，或拖动单个端点。也可以点「重选两点」依次指定 A、B。选点时可取消，改线后可撤销。展开剖面，点击曲线锁定位置，用左右按钮或方向键逐点查看。后续高程采样保留手动选择。右下角「复位」只调整相机，保留所画断面。「恢复示例」还原断面和视角。
 
 [采样与图表](../apps/site/showcase/transect/profile.js)沿短大圆弧等距布点，水平距离采用半径 6,371 km 的球面模型。目标步长 90 m，含两端最多 129 点，同时最多 3 个主动查询。更换断面会取消旧查询。显示的地形采样间距取自 SDK 返回值，可能比沿线步长大。高差按有效点的最高与最低地形高程之差计算，缺测处断开，不推算水深或垂直精度。
 
-**浏览器复核。** 使用上文[河北飞行回归](#河北飞行回归)的本机命令，把输入驱动换成 [`tests/gorge_transect_driver.js`](../tests/gorge_transect_driver.js)。串行运行各驱动，两页合计可设 `--timeout 260`。每页最多 4,500 个逻辑请求。驱动带入干扰参数并检查地形清单、实际影像、预设与环绕、重选与拖动、恢复示例和退出清理。
+**浏览器复核。** 使用上文[河北飞行回归](#河北飞行回归)的本机命令，把输入驱动换成 [`tests/gorge_transect_driver.js`](../tests/gorge_transect_driver.js)。串行运行各驱动，两页合计可设 `--timeout 260`。每页最多 4,500 个逻辑请求。驱动带入干扰参数并检查地形清单、实际影像、预设与环绕启停、重选与拖动、恢复示例和退出清理。
 
 ## 三仓分工与 SDK 对照
 
-以 SDK 0.4.1 同版发行物中的 API 手册、类型声明和发行说明为基线。
+以 SDK 0.5.0 同版发行物中的 API 手册、类型声明和发行说明为基线。
 
 | 需求 | SDK 已有入口 | Demo 负责 |
 | --- | --- | --- |

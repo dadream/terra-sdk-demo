@@ -125,9 +125,10 @@ for (const {id,group,title} of cases) {
     assert.ok(detail.includes('href="/contact/?case='+id+'"'),id)
     assert.doesNotMatch(detail,/<!-- camera:/,id)
     assert.equal(detail.split('id="tools" class="camera-tools"').length,2,id)
-    assert.equal(detail.split('class="camera-scale"').length,2,id)
+    assert.equal(detail.split('class="camera-scene"').length,2,id)
+    assert.equal(detail.split('data-action="').length,11,id)
     assert.equal(detail.split('class="camera-angle"').length,2,id)
-    for (const button of ['north','tilt',id==='gorge'?'orbit':'spin'])
+    for (const button of ['camera-toggle','north','tilt','spin-back',id==='gorge'?'orbit':'spin'])
       assert.equal(detail.split('id="'+button+'"').length,2,id+' '+button)
     if (['taishan','sichuan-drive','cycling','gpx','ancient-trails'].includes(id)) {
       for (const ext of ['css','js']) assert.ok(detail.includes('/shared/road-panel.'+ext+revision+'"'),id)

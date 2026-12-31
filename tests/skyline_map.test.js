@@ -84,7 +84,7 @@ async function setup({small=false,english=false,coverage=true,native=true,overvi
         view.headingDegrees+=delta.headingDegrees
         if (view.position) view.pitchDegrees+=delta.tiltDegrees
       }},
-    interaction:{cancel(){}},
+    interaction:{cancel(){},setOptions(options){this.options=options}},
     getStatus:()=>({scene,renderer:viewer.renderer,imageryId:'bing-aerial'}),
     project:xyz=>{calls.push(xyz);return project(view,canvas,xyz,Math.tan(fov/2))},
     pause:()=>{viewer.paused=true},resume:()=>{viewer.paused=false},
@@ -172,7 +172,9 @@ test('six peaks, reference altitudes, fixed-eye navigation, framing and ridge to
   assert.equal(ridge.attributes.d,'')
   canvas.dispatchEvent(Object.assign(new Event('keydown'),{key:'ArrowLeft'}))
   paint()
-  assert.ok(Math.abs(views.at(-1).heading-357.73)<1e-8)
+  assert.ok(Math.abs(views.at(-1).heading-.73)<1e-8)
+  assert.equal(viewer.interaction.options.rotateEnabled,false)
+  assert.equal(viewer.interaction.options.mode,'look')
   assert.equal(view.position.heightMeters,station.sdkHeight+60)
   map.reset()
   paint()

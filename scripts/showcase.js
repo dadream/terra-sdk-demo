@@ -31,7 +31,7 @@ function applications(dataset) {
 
 function template(html,suffix,{globeDatasets,version,runtime}) {
   return html.replace(/<!-- sdk:([a-z-]+) -->/,(_,id)=>implementation(id,true))
-    .replace(/<!-- camera:([a-z-]+) -->/,(_,kind)=>cameraControls(kind)+'\n    '+cameraControls.posterButton())
+    .replace(/<!-- camera:([a-z-]+) -->/,(_,kind)=>cameraControls(kind))
     .replace('</head>', '  <link rel="stylesheet" href="/showcase/shared/camera.css?rev=REVISION">\n  <link rel="stylesheet" href="/demo/poster.css?rev=REVISION">\n</head>')
     .replace('width=device-width, initial-scale=1"', 'width=device-width, initial-scale=1, viewport-fit=cover"')
     .replace('<script src="/site.js', '<script src="/showcase/shared/startup.js?rev=REVISION"></script>\n<script src="/showcase/shared/camera.js?rev=REVISION"></script>\n<script src="/demo/poster.js?rev=REVISION"></script>\n<script src="/site.js')

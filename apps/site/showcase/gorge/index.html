@@ -76,8 +76,8 @@
   <form method="dialog"><button aria-label="关闭 / Close">×</button></form>
   <h2 id="heading" data-en="How it works">如何实现</h2>
   <!-- sdk:gorge -->
-  <p data-en="Each preset stores a target, range, heading and tilt. flyTo moves to that frame. Zoom pauses the orbit. Tap the clockwise arrow to continue at the new distance. The reset button below zoom restores the selected preset.">每个预设保存目标点、视距、朝向和倾角。用 flyTo 切换预设。点加减按钮暂停环绕并调整视距，点顺时针箭头按新距离接着旋转。点缩放组的复位按钮恢复所选预设。</p>
-  <p data-en="With an initialized viewer, this starts a clockwise orbit.">在已创建 viewer 的页面执行以下代码，绕当前目标顺时针观察。</p>
+  <p data-en="On small screens open View. Tap to step, hold to move, release to stop. On desktop click Spin to orbit, then click Stop. North only changes heading. Reset restores the selected preset.">小屏点「视角」展开，轻点微调，按住连续调整，松手停止。桌面点「旋转」环绕，再点「停止」。「正北」仅改变方向，「复位」恢复当前预设。</p>
+  <p data-en="Turn the map five degrees counterclockwise around the target.">让画面绕观察中心逆时针旋转 5°。</p>
   <pre><code id="example"></code></pre>
   <p data-en="Pause and resume with pauseMotion and resumeMotion. Use stopMotion to give control back to the visitor. Shared links restore only the selected preset.">用 pauseMotion 和 resumeMotion 暂停或继续，手动操作时用 stopMotion 停止。分享链接仅保存所选预设。</p>
   <p data-en="The coordinates under the title locate the region. Camera targets are illustrative viewpoints for terrain exploration.">标题下的坐标用于区域定位。镜头目标为地形取景参考点，仅供浏览。</p>

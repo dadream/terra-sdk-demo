@@ -25,7 +25,7 @@ function observe(watch) {
       if (network.invalid) throw Error('Unexpected showcase request or request limit')
       const status = viewer?.getStatus(), view = viewer?.camera.getView()
       return {page:location.pathname,ready:status?.scene.ready,source:status?.imageryId,manifest,descriptor,imagery,
-        tilt:view?.tiltDegrees,mode:status?.scene.camera.mode,orbit:$('orbit')?.dataset.state,
+        tilt:view?.tiltDegrees,mode:status?.scene.camera.mode,paused:viewer?.camera.getMotionState()?.paused,
         profile:$('profile')?.dataset.state,progress:$('progress')?.textContent,
         distance:$('distance')?.textContent,relief:$('relief')?.textContent,
         failed:document.documentElement.dataset.scene==='failed',status:$('status')?.hidden ? '' : $('status')?.innerText,errors,requests}
@@ -44,6 +44,9 @@ module.exports = async ({call,evaluate,deadline}) => {
   const target = new URL(process.argv[process.argv.indexOf('--url')+1])
   assert.equal(target.hostname,'127.0.0.1')
   await call('Page.enable')
+  // Leave room for browser chrome on a short desktop. Presets must stay
+  // reachable next to the desktop navigation controls.
+  await call('Emulation.setDeviceMetricsOverride',{width:1360,height:717,mobile:false,deviceScaleFactor:1})
   const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument',{source:'('+observe.toString()+')('+watchShowcaseRequests.toString()+')'})
   async function wait(id,until,timeout=40000) {
     const end = Math.min(deadline-4000,Date.now()+timeout)
@@ -79,6 +82,7 @@ module.exports = async ({call,evaluate,deadline}) => {
       assert.ok(initial.manifest && initial.descriptor && initial.imagery)
       console.log(JSON.stringify(initial))
       if (id==='gorge') {
+        assert.equal(await evaluate('document.querySelector("#camera-toggle").offsetWidth'),0)
         assert.ok(await evaluate(`(() => {
           const buttons = [...document.querySelectorAll('.strip button')]
           const boxes = buttons.map(el=>el.getBoundingClientRect())
@@ -88,13 +92,13 @@ module.exports = async ({call,evaluate,deadline}) => {
         await click('[data-view=valley]')
         await wait(id,s=>s.ready && s.mode!=='flying' && s.tilt>55)
         await click('#orbit')
-        await wait(id,s=>s.orbit==='playing' && s.mode==='orbiting')
+        await wait(id,s=>s.mode==='orbiting' && !s.paused)
         await click('#orbit')
-        await wait(id,s=>s.orbit==='paused')
+        await wait(id,s=>s.paused)
         await click('#orbit')
-        await wait(id,s=>s.orbit==='playing')
+        await wait(id,s=>s.mode==='orbiting' && !s.paused)
         await click('[data-view=ridge]')
-        await wait(id,s=>s.ready && s.orbit==='idle' && s.mode!=='flying' && s.tilt>40 && s.tilt<55)
+        await wait(id,s=>s.ready && s.mode==='idle' && s.tilt>40 && s.tilt<55)
         await click('#home')
         await wait(id,s=>s.ready && s.tilt===0)
       } else {

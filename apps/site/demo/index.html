@@ -8,6 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'">
   <title data-i18n="demo.title.__TERRA_DEMO_MODE__">Terra 地形演示</title>
   <link rel="stylesheet" href="/demo/styles.css?rev=__TERRA_ASSET_REVISION__">
+  <link rel="stylesheet" href="/showcase/shared/camera.css?rev=__TERRA_ASSET_REVISION__">
 </head>
 <body data-sdk-version="__TERRA_VERSION__" data-deployment="__TERRA_DEPLOYMENT__" data-mode="__TERRA_DEMO_MODE__">
   <main class="viewer-shell" data-i18n-aria-label="demo.viewer.__TERRA_DEMO_MODE__" aria-label="Terra 地形查看器">
@@ -83,10 +84,10 @@
           <div class="settings-row"><span data-i18n="demo.pointer">指针模式</span><div class="segmented" role="group" data-i18n-aria-label="demo.pointer" aria-label="指针模式">
             <button id="mode-move" data-i18n="demo.move" type="button" aria-pressed="true">平移</button><button id="mode-look" data-i18n="demo.look" type="button" aria-pressed="false">视角</button>
           </div></div>
-          <div class="settings-row"><span data-i18n="demo.pan">平移控制</span><div class="tool-group" role="group" data-i18n-aria-label="demo.pan" aria-label="平移控制">
+          <div class="settings-row desktop-camera"><span data-i18n="demo.pan">平移控制</span><div class="tool-group" role="group" data-i18n-aria-label="demo.pan" aria-label="平移控制">
             <button id="pan-left" type="button" data-i18n-title="demo.pan.left" data-i18n-aria-label="demo.pan.left" title="向左平移" aria-label="向左平移">←</button><button id="pan-up" type="button" data-i18n-title="demo.pan.up" data-i18n-aria-label="demo.pan.up" title="向上平移" aria-label="向上平移">↑</button><button id="pan-down" type="button" data-i18n-title="demo.pan.down" data-i18n-aria-label="demo.pan.down" title="向下平移" aria-label="向下平移">↓</button><button id="pan-right" type="button" data-i18n-title="demo.pan.right" data-i18n-aria-label="demo.pan.right" title="向右平移" aria-label="向右平移">→</button>
           </div></div>
-          <div class="settings-row"><span data-i18n="demo.view">视角控制</span><div class="tool-group" role="group" data-i18n-aria-label="demo.view" aria-label="视角控制">
+          <div class="settings-row desktop-camera"><span data-i18n="demo.view">视角控制</span><div class="tool-group" role="group" data-i18n-aria-label="demo.view" aria-label="视角控制">
             <button id="rotate-left" type="button" data-i18n-title="demo.rotate.left" data-i18n-aria-label="demo.rotate.left" title="逆时针旋转" aria-label="逆时针旋转">↺</button><button id="rotate-right" type="button" data-i18n-title="demo.rotate.right" data-i18n-aria-label="demo.rotate.right" title="顺时针旋转" aria-label="顺时针旋转">↻</button><button id="tilt-45" type="button" data-i18n-title="demo.tilt" data-i18n-aria-label="demo.tilt" title="倾斜 45°" aria-label="倾斜 45°">45°</button>
           </div></div>
           <p class="interaction-hint" data-i18n="demo.interaction.hint">拖动平移 · 滚轮缩放 · Shift + 拖动旋转</p>
@@ -163,11 +164,11 @@
       <pre id="debug-text" class="debug-text" tabindex="0" data-i18n-aria-label="demo.debug.diagnostics" aria-label="诊断信息"></pre>
     </section>
     </div>
-    <nav class="navigation-tools" data-i18n-aria-label="demo.navigation" aria-label="地图导航">
-      <button id="reset-view" class="nav-button globe-button" data-i18n-title="demo.globe" type="button" title="全球">全球</button>
+    <!-- camera:demo -->
+    <nav class="navigation-tools" hidden data-i18n-aria-label="demo.navigation" aria-label="地图导航">
       <button id="top-down" class="nav-button view-button" data-i18n-title="demo.top" data-i18n-aria-label="demo.top" type="button" title="俯视" aria-label="俯视"><span id="view-mode-label">俯视</span></button>
       <button id="north-up" class="nav-button compass-button" data-i18n-title="demo.north" data-i18n-aria-label="demo.north" type="button" title="北向上" aria-label="北向上"><span class="compass-needle" id="compass-needle" aria-hidden="true"><span>N</span><i></i></span></button>
-      <div class="zoom-group" role="group" data-i18n-aria-label="demo.zoom" aria-label="缩放控制"><button id="zoom-in" type="button" data-i18n-title="demo.zoom.in" data-i18n-aria-label="demo.zoom.in" title="放大" aria-label="放大">+</button><span aria-hidden="true"></span><button id="zoom-out" type="button" data-i18n-title="demo.zoom.out" data-i18n-aria-label="demo.zoom.out" title="缩小" aria-label="缩小">−</button></div>
+      <div class="zoom-group" role="group" data-i18n-aria-label="demo.zoom" aria-label="缩放控制"><span aria-hidden="true"></span></div>
     </nav>
     <div id="error-banner" class="error-banner" role="alert" hidden>
       <span id="error-message"></span>
@@ -205,6 +206,7 @@
   <script src="/demo/imagery_stream.js?rev=__TERRA_ASSET_REVISION__"></script>
   <script src="/datasets.js?rev=__TERRA_ASSET_REVISION__"></script>
   <script src="/demo/globe.js?rev=__TERRA_ASSET_REVISION__"></script>
+  <script src="/showcase/shared/camera.js?rev=__TERRA_ASSET_REVISION__"></script>
   <script src="/demo/app.js?rev=__TERRA_ASSET_REVISION__"></script>
 </body>
 </html>

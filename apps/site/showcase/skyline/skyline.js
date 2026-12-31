@@ -6,6 +6,7 @@
   const label=p=>tr(p.name,p.en)
   const rev=new URL(document.currentScript.src).search
   const lifetime=new AbortController(),{signal}=lifetime
+  const compact=window.matchMedia(ShowcaseCamera.compactQuery)
   const state={stationId:'gaoersi',peakId:'gongga',eye:60,overview:false,lens:'group',aim:false,outline:true,compare:false}
   const start={...state}
   const chart=$('profile-plot'),plot=$('plot')
@@ -89,6 +90,7 @@
       tr('照片已对齐 · 镜头锁定','Photo aligned · View locked')
     if ($('alignment').textContent!==message) $('alignment').textContent=message
   }
+  compact.addEventListener('change',syncCompare,{signal})
   function syncCompare() {
     const enabled=state.stationId==='gaoersi' && !state.overview
     const active=state.compare
@@ -100,15 +102,15 @@
     $('compare').setAttribute('aria-label',active?tr('退出对比，恢复取景','Exit comparison and restore view'):tr('实景对比','Compare photo'))
     $('scene').dataset.photo=active
     photo.hidden=$('blend').hidden=!active || loadingPhoto || !photo.naturalWidth
-    $('tools').hidden=!map || active
-    $('plus').hidden=$('minus').hidden=!state.overview
-    $('left').hidden=$('right').hidden=state.overview
+    $('tools').hidden=!map
+    $('tools').toggleAttribute('data-locked',active)
     $('reset').setAttribute('aria-label',state.overview?tr('恢复俯瞰视线','Reset overview'):tr('恢复群峰全景','Reset panorama'))
     $('lenses').hidden=!map || active || state.overview
     for (const b of document.querySelectorAll('[data-eye]')) b.disabled=active
     $('guide').textContent=active?tr('高尔寺山实景 · 按山脊近似对齐','Gaoersi photo · Approximate ridge alignment'):
       state.overview?tr('沿剖面移动，查看地形样点','Inspect the profile to locate samples'):
-      tr('拖动环视 · 点选山峰对准目标','Drag to look around · Select a peak')
+      !compact.matches?tr('拖动环视 · 点选山峰对准目标','Drag to look around · Select a peak'):
+      tr('上下拖动调整俯仰 · 点选山峰对准目标','Drag vertically to pitch · Select a peak')
     if (!enabled || (!loadingPhoto && !photoFailed)) $('photo-status').hidden=true
   }
   function setCompare(compare) {
@@ -233,8 +235,6 @@
     $('critical').onclick=()=>inspect(path.critical)
     $('left').onclick=()=>map?.rotate(-5)
     $('right').onclick=()=>map?.rotate(5)
-    $('plus').onclick=()=>map?.zoom(ShowcaseGlobe.zoomIn)
-    $('minus').onclick=()=>map?.zoom(ShowcaseGlobe.zoomOut)
     $('reset').onclick=()=>state.overview?map.reset():select({lens:'group',aim:false})
     $('retry').onclick=()=>map?.retry()
     function scrub(e) {

@@ -28,16 +28,16 @@ Web 版本独立于 SDK 和 Builder，使用 `package.json` 的 `version`。推�
 
 ## 构建输入
 
-从 SDK 构建输出的 `dist/release/` 或可信发布渠道取得同一版的六个文件，放入一个目录。以下以交互案例使用的 SDK 0.4.1 为例。
+从 SDK 构建输出的 `dist/release/` 或可信发布渠道取得同一版的六个文件，放入一个目录。以下以交互案例使用的 SDK 0.5.0 为例。
 
 | 文件 | 用途 |
 | --- | --- |
 | `release_manifest.json` | 版本、归档名、摘要、Wasm ABI 与 Worker 协议 |
 | `SHA256SUMS` | 三份下载文件的 SHA-256 |
-| `terra-sdk-0.4.1.spdx.json` | 软件物料清单 |
-| `terra-sdk-0.4.1-web.tar.gz` | 演示运行时、最小示例、许可和 Web 下载 |
-| `terra-sdk-0.4.1-npm.tgz` | 可本地安装的 npm 包 |
-| `terra-sdk-0.4.1-skills.tar.gz` | 三项 SDK 开发 Skills、五份公开文档与许可 |
+| `terra-sdk-0.5.0.spdx.json` | 软件物料清单 |
+| `terra-sdk-0.5.0-web.tar.gz` | 演示运行时、最小示例、许可和 Web 下载 |
+| `terra-sdk-0.5.0-npm.tgz` | 可本地安装的 npm 包 |
+| `terra-sdk-0.5.0-skills.tar.gz` | 三项 SDK 开发 Skills、五份公开文档与许可 |
 
 在 Demo 仓根目录执行构建和静态检查。省略输入目录时从本仓 `dist/release/` 读取。
 

@@ -127,6 +127,8 @@ body[data-mode="planar"] .planar-info { display:block; border-bottom:1px solid v
 .segmented button + button, .tool-group button + button { margin-left: -1px; }
 .interaction-hint { margin: 14px 0 0; color: var(--subtle); font-size: 10px; line-height: 1.5; }
 
+.navigation-tools button[data-action] > svg,
+.navigation-tools [data-restore] > :not(.desktop-face) {display:none}
 .navigation-tools { right: 18px; bottom: 56px; display: flex; align-items: center; gap: 8px; }
 .nav-button, .zoom-group { height: 45px; border: 1px solid var(--line); background: #102c28ef; box-shadow: 0 4px 15px rgba(0, 0, 0, .2); }
 .nav-button { display: grid; min-width: 45px; place-items: center; padding: 0 8px; border-radius: 50%; }
