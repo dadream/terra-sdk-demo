@@ -1,0 +1,9 @@
+    # BEGIN terra-nz
+    @nzPlanar path /terra/v1/datasets/nz-* /terra/v1/imagery/nz-* /terra/v1/planar/*
+    handle @nzPlanar {
+        reverse_proxy nz-planar:8080 {
+            header_up -Cookie
+            header_up -Authorization
+        }
+    }
+    # END terra-nz

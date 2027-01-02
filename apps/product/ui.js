@@ -19,7 +19,7 @@ const sdk = 'https://github.com/dadream/terra-sdk-public'
 const builder = 'https://github.com/dadream/terra-builder'
 const brand = `<a class="brand" href="/"><svg width="33" height="30" viewBox="0 0 33 30" fill="none" aria-hidden="true"><path d="M1 21l15 8 16-8M1 15l15 8 16-8M1 9l15 8 16-8L16 1Z" stroke="currentColor" stroke-width="2"/></svg>Terra</a>`
 
-function navigation(page,online,terrainDemo) {
+function navigation(page,online,terrainDemo,planarCities) {
   const path='/'+page
   function item(url,zh,en,cls='nav-item') {
     const current=path===url?' aria-current="page"':''
@@ -37,7 +37,11 @@ function navigation(page,online,terrainDemo) {
     ['/products/builder/','Terra Builder','Terra Builder'],['/products/server/','Terra Server','Terra Server']
   ])
   const demos=online?group('在线体验','Live demos',[
-    ['/demo/globe/','三维地球','Globe'],['/demo/planar/','平面地形','Planar terrain']
+    ['/demo/globe/','三维地球','Globe'],['/demo/planar/','平面地形','Planar terrain'],
+    ...(planarCities ? [
+      ['/demo/planar/?city=wellington','惠灵顿 · 平面','Wellington · Planar'],
+      ['/demo/planar/?city=queenstown','皇后镇 · 平面','Queenstown · Planar']
+    ] : [])
   ]):item('/demo/globe/','网格地球','Grid globe')
   const terrain=terrainDemo?group('地形生产','Build terrain',[
     ['/demo/terrain/','选择区域','Select an area'],['/demo/terrain/#jobs','我的任务','My jobs']
@@ -68,7 +72,7 @@ function layout({suffix,info,terrainDemo},page,heading,main) {
 <link rel="stylesheet" href="/styles.css?rev=${suffix}"><link rel="stylesheet" href="/product.css?rev=${suffix}">
 ${page==='contact/'?`<link rel="stylesheet" href="/contact/contact.css?rev=${suffix}">`:''}</head>
 <body class="product" data-mode="${info.deployment}">
-<header class="site-header">${brand}${navigation(page,info.deployment==='production',terrainDemo)}</header>
+<header class="site-header">${brand}${navigation(page,info.deployment==='production',terrainDemo,info.planarCities)}</header>
 ${main}
 <footer>${brand}<div>${link('/docs/#compatibility','版本兼容','Compatibility')} ${link('/docs/#faq','常见问题','FAQ')} ${link('/license/','许可与数据','License & data')}</div>
 <div>${link('/contact/','联系作者','Contact')} ${link(sdk,'GitHub ↗ SDK')} ${link(builder,'GitHub ↗ Builder')}</div></footer>

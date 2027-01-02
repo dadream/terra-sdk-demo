@@ -5,6 +5,7 @@
   const viewerStatus = window.TerraViewerStatus
   const canvas = document.getElementById('terra-canvas')
   const mode = document.body.dataset.mode
+  let planar = null
   const isGlobe = mode === 'globe'
   const parameters = new URLSearchParams(window.location.search)
   const embedded = parameters.get('embed') === '1'
@@ -157,7 +158,7 @@
     if (!elements.groundPick.hidden) renderPickedGround()
     if (state.scenarioPhase) liveReadouts.write(elements.scenarioStatus, text('demo.scenario.' + state.scenarioPhase))
     elements.workspaceTitle.textContent = text(layers ? 'demo.layers.workspace' : isGlobe ? 'demo.workspace' : 'demo.workspace.planar')
-    elements.mode.textContent = offline ? text('demo.grid') : isGlobe ? text('demo.globe') : 'PS 1k'
+    elements.mode.textContent = offline ? text('demo.grid') : isGlobe ? text('demo.globe') : planar?.label() || 'PS 1k'
     liveReadouts.write(elements.cameraHeightLabel, text(isGlobe ? 'demo.cameraHeight' : 'demo.cameraRange'))
     const resetLabel = text(beijing ? 'demo.beijing.reset' : isGlobe ? 'demo.layers.reset' : 'demo.reset')
     elements.reset.querySelector('.desktop-face').textContent = compact.matches && !beijing ? text('demo.reset') : resetLabel
@@ -266,6 +267,7 @@
       id: 'grid', url: '/grid/{z}/{x}/{y}.png', maximumLevel: 7, attribution: 'Terra · XYZ'
     })
     if (!isGlobe) {
+      if (planar) return planar.imagery
       return sdk.imagery.resolvePlanarImageryProfile(sdkOrigin)
     }
     if (localNames.has(name)) {
@@ -506,7 +508,7 @@
       if (compact.matches && (!elements.environmentPanel.hidden || state.debugVisible))
         setWorkspaceVisible(false)
     }, {signal: state.lifetime.signal})
-    if (!isGlobe) document.querySelector('.interaction-settings').open = true
+    if (!isGlobe) document.querySelector('.interaction-settings').open = !planar
     elements.workspaceToggle.addEventListener('click', () =>
       setWorkspaceVisible(elements.workspaceContent.hidden))
     elements.flightStart.addEventListener('click', () => {
@@ -638,7 +640,7 @@
       })
       if (!href) return
       result.textContent = ''
-      input.value = href
+      input.value = planar ? location.origin + planar.url + new URL(href).hash : href
       dialog.showModal()
       input.select()
     },{signal})
@@ -711,6 +713,7 @@
         viewer.camera.setView(ridgeView())
       } else if (layers?.initial) viewer.camera.setView(layers.initial)
       else if (isGlobe) viewer.camera.showGlobe()
+      else if (planar) viewer.camera.setView(planar.initial)
       else viewer.camera.reset()
     })
     function toggleDiagnostics() {
@@ -828,6 +831,7 @@
     elements.groundPick.textContent = hit ? label + ' · ' + point + ' · ' + number(hit.heightMeters, 1) + ' m' : label
     if (layers?.privateView && hit && !layers.tiles.includes(TerraGrid.tile(hit.longitudeDegrees,hit.latitudeDegrees)))
       elements.groundPick.textContent = point + ' · ' + text('demo.layers.outside')
+    if (planar) planar.inspect(hit,state.viewer)
     elements.groundPick.hidden = false
   }
 
@@ -891,6 +895,7 @@
       text('demo.draws') + ' ' + renderer.draws.submitted,
       current.imageryId
     ].join(' · '))
+    planar?.track(current.view,current.scene)
     const scene = current.scene
     const label = text('demo.status.' + (scene.status === 'inactive' && current.contextLost ? 'contextLost' : scene.status))
     liveReadouts.write(elements.runtime, label)
@@ -1157,13 +1162,17 @@
     installCanvasAdapter()
     if (isGlobe && ['mine','shared'].includes(parameters.get('terrain')) && !layers)
       throw Error('个人成果需要通过已启用生产服务的 Globe 入口打开。')
+    if (!isGlobe && window.TerraPlanar) {
+      planar = await window.TerraPlanar.open(parameters,sdkOrigin,state.lifetime.signal)
+      updateStaticLabels()
+    }
     setupBeijing()
     const transfer = state.transfer = takeTerrainSwitch()
     wireControls(transfer)
     wireFlight()
     wireEnvironmentControls()
     wireScenarios()
-    if (!isGlobe) elements.imagery.replaceChildren(new Option('PS 1k', 'ps-1k'))
+    if (!isGlobe) elements.imagery.replaceChildren(new Option(planar?.label() || 'PS 1k', planar?.dataset || 'ps-1k'))
     if (offline) {
       elements.imagery.replaceChildren(new Option('XYZ · Grid', 'grid'))
     } else if (isGlobe) {
@@ -1176,13 +1185,13 @@
       localNames.has(requested)
     const requestedImagery = offline ? 'grid' : layers?.imagery || preview?.imagery || (valid ? requested : fallback)
     state.activeImage = requestedImagery
-    elements.imagery.value = isGlobe ? (preview?.value || requestedImagery) : 'ps-1k'
+    elements.imagery.value = isGlobe ? (preview?.value || requestedImagery) : planar?.dataset || 'ps-1k'
     if (beijing && !/^bj-glo90-[0-9a-f]{16}$/.test(previewId)) throw Error(text('demo.beijing.unavailable'))
     const cacheMode = new Map([['cold', 'reload'], ['revalidate', 'no-cache'],
       ['disabled', 'no-store']]).get(parameters.get('cache')) || 'default'
     if (layers?.privateView) await TerraGlobe.prepare(layers,state.lifetime.signal,failLayers)
     if (state.destroyed) return
-    const dataset = layers?.dataset || (beijing ? previewId : isGlobe ? 'globe' : 'ps-1k')
+    const dataset = planar?.dataset || layers?.dataset || (beijing ? previewId : isGlobe ? 'globe' : 'ps-1k')
     const manifestPath = '/terra/v1/datasets/' + dataset + '/manifest'
     const metadata = offline ? null : browserRequest({url: sdkOrigin + manifestPath,
       maximumResponseBytes: 1024 * 1024, timeout: 15000, cacheMode})
@@ -1192,6 +1201,8 @@
     if (beijing && (response.data.dataset_id !== previewId || response.data.patch_dim !== (highGrid ? 128 : 64) ||
         !response.data.availability?.prefix_closed))
       throw Error(text('demo.beijing.unavailable'))
+    if (planar && (response.data.content_revision !== dataset || response.data.georeference?.crs !== 'EPSG:2193' ||
+        response.data.textures?.[0]?.id !== dataset)) throw Error('Planar revision mismatch')
     if (layers) TerraGlobe.checkManifest(layers,response.data)
     const source = offline ? {terrain: false} : {serviceOrigin: sdkOrigin, manifest: response.data}
     state.fault = window.TerraLightweightScenarios.faultControl(browserRequest, setTimeout)
@@ -1211,8 +1222,11 @@
       viewport: viewport(),
       interaction: { inertiaEnabled: true, twoFingerMode:'dominant' }
     }
-    const camera = !layers?.privateView && TerraGlobe.readCamera(window.location.hash, mode)
+    let camera = !layers?.privateView && TerraGlobe.readCamera(window.location.hash, mode)
+    if (planar) options.planarFollowTerrain=true
+    if (camera && planar) camera=planar.restore(camera)
     if (camera) options.initialView = camera
+    else if (planar) options.initialView = planar.initial
     options.webgl1 = parameters.get('webgl') === '1'
     const profile = parameters.get('profile')
     if (profile === 'mini') options.profile = 'mini'
@@ -1248,6 +1262,7 @@
     // Planar startup fits the dataset after decoding its bounds. Restore an
     // explicit shared view after that fit, before the first user interaction.
     if (camera && !isGlobe) viewer.camera.setView(camera)
+    planar?.attach(viewer)
     wireCameraShare()
     if (!embedded && typeof ShowcaseCamera!=='undefined') {
       ShowcaseCamera.attach(viewer,action=>{
@@ -1336,7 +1351,7 @@
     if (state.destroyed || error.message === 'Navigation scenario cancelled') return
     if (layers && !window.__terraProductDemo) return failLayers(error)
     showError(error)
-    if (!isGlobe && !state.viewer) document.getElementById('planar-help').hidden = false
+    if (!isGlobe && !parameters.has('city') && !state.viewer) document.getElementById('planar-help').hidden = false
     if (!window.__terraProductDemo) {
       await destroy()
       if (beijing) elements.imagery.disabled = false

@@ -18,7 +18,7 @@ function setup(debug=true,profile,coarse=false) {
   const root=Object.assign(new Element(),{lang:'zh-CN'})
   const body=new Element(),status=new Element(),canvas=new Element()
   Object.assign(canvas,{width:585,height:1266,clientWidth:390,clientHeight:844})
-  body.dataset.sdkVersion='0.5.0'
+  body.dataset.sdkVersion='0.6.0'
   const document=Object.assign(new Element(),{documentElement:root,body,createElement:()=>new Element(),
     getElementById:id=>({globe:canvas,status})[id]})
   const window=new EventTarget(),copies=[]

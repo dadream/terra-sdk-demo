@@ -4,7 +4,7 @@
 
 [产品、下载与构建](SITE.md) · [工作站运行](deploy/workstation/README.md) · [HTTPS 与任务访问](deploy/production/README.md) · [Showcase 栏目与接入方案](docs/SDK_SHOWCASES.md)
 
-这是 Terra 产品网站、在线演示和影像代理的独立仓库。当前源码通过 SDK 0.5.0 的 Web、npm、Skills 和三份元数据生成文档与演示，按已验证的发布清单列出 Builder、Server 与工具包。地形服务由 Terra Builder 提供，本站通过 HTTP 获取数据。无需挂载任何相邻仓库的源码。
+这是 Terra 产品网站、在线演示和影像代理的独立仓库。当前源码通过 SDK 0.6.0 的 Web、npm、Skills 和三份元数据生成文档与演示，按已验证的发布清单列出 Builder、Server 与工具包。地形服务由 Terra Builder 提供，本站通过 HTTP 获取数据。无需挂载任何相邻仓库的源码。
 
 | 仓库 | 维护内容 | 交接方式 |
 |---|---|---|
@@ -16,11 +16,11 @@
 
 ## 直接使用网站发行包
 
-从 [Web Releases](https://github.com/dadream/terra-sdk-demo/releases) 下载同一版本的站点包、`manifest.json` 和 `SHA256SUMS`，在空目录中校验并解压。以下以 Web 0.5.0 为例。
+从 [Web Releases](https://github.com/dadream/terra-sdk-demo/releases) 下载同一版本的站点包、`manifest.json` 和 `SHA256SUMS`，在空目录中校验并解压。以下以 Web 0.6.0 为例。
 
 ```bash
 sha256sum --check --strict SHA256SUMS
-tar -xzf terra-sdk-demo-0.5.0-site.tar.gz
+tar -xzf terra-sdk-demo-0.6.0-site.tar.gz
 python3 -m http.server 18768 --bind 127.0.0.1 --directory site
 ```
 

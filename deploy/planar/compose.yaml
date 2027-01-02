@@ -1,0 +1,37 @@
+services:
+  native:
+    image: ${TERRA_NZ_NATIVE:?native image required}
+    user: "1000:1000"
+    command: ["--registry", "/registry", "--max-open", "8", "--bind", "0.0.0.0", "--port", "8080", "--workers", "3", "--timeout-ms", "30000", "--max-level", "30"]
+    volumes:
+      - ./data:/nz:ro
+      - ./registry:/registry:ro
+    networks: [backend]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 384m
+    restart: unless-stopped
+  nz-planar:
+    image: node:22.19.0-bookworm-slim
+    command: ["node", "service.js"]
+    working_dir: /app
+    user: "1000:1000"
+    volumes:
+      - ./service.js:/app/service.js:ro
+      - ./catalog.json:/app/catalog.json:ro
+      - ./data:/app/data:ro
+      - ./previews:/app/previews:ro
+    depends_on: [native]
+    networks: [backend, edge]
+    read_only: true
+    mem_limit: 192m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+networks:
+  backend:
+    internal: true
+  edge:
+    external: true
+    name: terra_default

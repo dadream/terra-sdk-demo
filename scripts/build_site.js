@@ -88,6 +88,7 @@ if (globe) {
   info.globe128Runtime = sharedRuntime
 }
 if (terrainDemo) info.terrainDemo = sharedRuntime
+if (production && process.env.TERRA_NZ_PLANAR === '1') info.planarCities = ['wellington','queenstown']
 const packages = require('./downloads').downloads(info,inventory,input,site)
 write('downloads/index.json',JSON.stringify(packages,null,2)+'\n')
 write('assets/release.json', JSON.stringify(info, null, 2) + '\n')
@@ -112,7 +113,7 @@ if (terrainDemo) {
     revision.update(bytes)
   }
 }
-for (const file of ['site.js', 'styles.css', 'product.css', 'product.js', 'manual.js', 'datasets.js', 'demo/app.js', 'demo/globe.js', 'demo/viewer_status.js', 'demo/styles.css', 'demo/imagery_stream.js',
+for (const file of ['site.js', 'styles.css', 'product.css', 'product.js', 'manual.js', 'datasets.js', 'demo/app.js', 'demo/planar.js', 'demo/globe.js', 'demo/viewer_status.js', 'demo/styles.css', 'demo/imagery_stream.js',
   'demo/navigation_scenarios.js', 'demo/lightweight_scenarios.js', 'demo/oblique-reverse.json',
   'demo/poster.css', 'demo/poster.js', 'demo/poster/compose.js', 'demo/poster/capture.js', 'demo/poster/qr.js',
   'contact/contact.css', 'contact/contact.js']) {
@@ -213,6 +214,9 @@ for (const page of ['docs/quickstart/', 'license/', 'demo/globe/', 'demo/planar/
   }
   if (page.startsWith('demo/')) {
     html = html.replace('<!-- camera:demo -->', require('../apps/product/camera_controls')(page.split('/')[1]))
+  }
+  if (page === 'demo/planar/' && info.planarCities) {
+    html = html.replace('<script src="/demo/app.js', '<script src="/demo/planar.js?rev='+suffix+'"></script>\n  <script src="/demo/app.js')
   }
   if (page === 'demo/globe/') {
     html = html.replace('</head>', '  <link rel="stylesheet" href="/demo/poster.css?rev='+suffix+'">\n</head>')

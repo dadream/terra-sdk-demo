@@ -104,6 +104,10 @@ function datasets({info,globe,terrainDemo,production}) {
   const row=(id,label,description,url)=>`<article data-layer="${id}"><div><h3>${label}</h3><p>${description}</p></div>
     ${url?link(url,'查看 ↗','View ↗','outline'):''}</article>`
   const rows = [
+    ...(info.planarCities ? [
+      row('wellington',t('惠灵顿','Wellington'),t('平面 · 2025 年 1 米地形与 0.25 米航片','Planar · 2025 terrain at 1 m and aerial imagery at 0.25 m'),'/demo/planar/?city=wellington'),
+      row('queenstown',t('皇后镇','Queenstown'),t('平面 · 2021 年 1 米地形与 2026 年 0.25 米航片','Planar · 2021 terrain at 1 m and 2026 aerial imagery at 0.25 m'),'/demo/planar/?city=queenstown')
+    ] : []),
     row('ps-1k','PS 1k',t('局部平面 · 地形与合包影像','Local plane · terrain and packed imagery'),production?'/demo/planar/':'/docs/self-host/'),
     row('ps-16k','PS 16k',t('高分辨率平面构建测试样例，仅供本地生产验证','High-resolution planar test fixture for local builds only')),
     ...[ ['glo90','Copernicus DEM GLO-90',t('全球 · 标称 90 米 · 网格 128','Global · nominal 90 m · grid 128')],

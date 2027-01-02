@@ -307,3 +307,21 @@ button,summary {-webkit-tap-highlight-color:#f2c78144;touch-action:manipulation}
   .zoom-group>span {width:1px;height:20px}
   .status-bar {max-height:46px}
 }
+
+.planar-info select { display:block; width:100%; min-height:44px; background:#163d36; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:0 10px; margin-bottom:9px }
+.planar-info #planar-city { color:var(--gold); font-weight:650 }
+.planar-info p { margin:7px 0 10px; font-size:12px }
+.planar-info details { color:var(--subtle); margin:6px 0 }
+.planar-info summary { cursor:pointer; color:var(--green) }
+.nz-overview { margin:8px auto 12px; display:block; width:auto; max-height:min(25vh,225px); max-width:100%; border-radius:6px; background:#081d19; cursor:crosshair }
+.nz-inset { position:absolute; pointer-events:none; z-index:2; right:18px; top:84px; width:min(22vw,24vh,256px); border:2px solid var(--gold); border-radius:9px; overflow:hidden; background:var(--panel) }
+.nz-inset img { display:block; width:100%; height:auto }
+.nz-inset::after { content:""; position:absolute; left:var(--u); top:var(--v); width:8px; height:8px; transform:translate(-50%,-50%); border:2px solid var(--gold); box-shadow:0 0 0 1px #142821; border-radius:50% }
+@media (max-width:1000px), (max-height:620px) {
+  .nz-inset {top:120px;right:10px;width:min(30vw,20vh)}
+  .nz-overview {max-height:155px}
+}
+
+#planar-resolution { color:var(--green); font-variant-numeric:tabular-nums; font-size:12px }
+#planar-fit { display:block; width:100%; min-height:44px; color:var(--ink); background:#163d36; border:1px solid var(--line); border-radius:8px; cursor:pointer }
+#planar-fit:hover, #planar-fit:focus-visible { border-color:var(--green) }

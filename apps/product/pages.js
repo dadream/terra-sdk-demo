@@ -73,6 +73,7 @@ function hero(ctx) {
     <p>${globe?t('在同一视角比较 GLO-90 和 SRTM 高程，关闭影像查看山脊和接边。用 PS 1k 平面示例检查局部地形。','Compare GLO-90 and SRTM from the same viewpoint. Hide imagery to inspect ridges and seams, or study local terrain in the PS 1k planar demo.'):
       t('用 PS 1k 样本完成一次本地构建。平面演示与真实地形地球都需要数据服务，网格地球可以直接体验。','Build a local dataset with the PS 1k sample. Planar and real-terrain globe views require data services. The grid globe runs without them.')}</p></div>
     <div class="rows">${link('/services/','数据集与图源 →','Datasets and layers →')}
+    ${info.planarCities?link('/demo/planar/?city=wellington','惠灵顿 · 1 米地形 ↗','Wellington · 1 m terrain ↗')+link('/demo/planar/?city=queenstown','皇后镇 · 1 米地形 ↗','Queenstown · 1 m terrain ↗'):''}
     ${production?link('/demo/planar/','PS 1k 平面演示 ↗','PS 1k planar demo ↗'):link('/docs/self-host/','搭建 PS 1k 平面服务 →','Host the PS 1k planar demo →')}
     ${terrainDemo?link('/demo/terrain/','选择区域并导出清单 →','Select an area and export a list →'):''}</div></section>
     <section class="split"><div><small>04 &nbsp; / &nbsp; QUICK START</small>

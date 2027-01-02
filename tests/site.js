@@ -300,6 +300,22 @@ for (const page of pages) {
   }
 }
 const production = info.deployment === 'production'
+const nzEnabled = production && process.env.TERRA_NZ_PLANAR === '1'
+const cities = ['wellington', 'queenstown']
+assert.deepEqual(info.planarCities, nzEnabled ? cities : undefined)
+for (const page of ['index.html', 'services/index.html']) {
+  for (const city of cities) {
+    assert.equal(read(page).includes('href="/demo/planar/?city=' + city + '"'), nzEnabled, page + ' ' + city)
+  }
+}
+const planarPage = read('demo/planar/index.html')
+const citiesScript = planarPage.indexOf('src="/demo/planar.js?rev=')
+assert.equal(citiesScript >= 0, nzEnabled)
+assert.ok(!read('demo/globe/index.html').includes('src="/demo/planar.js'))
+if (nzEnabled) {
+  assert.ok(citiesScript < planarPage.indexOf('src="/demo/app.js'))
+  new Script(read('demo/planar.js'))
+}
 if (production) {
   for (const [key, pair] of Object.entries(require('../apps/production.json')))
     assert.ok(catalog.includes("'" + key + "': " + JSON.stringify(pair)), 'Incorrect production text: ' + key)

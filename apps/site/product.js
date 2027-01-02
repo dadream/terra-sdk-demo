@@ -259,7 +259,7 @@
     const terrain=box.querySelector('#terrain-choice'),image=box.querySelector('#image-choice')
     for (const row of all('[data-layer]')) {
       const id=row.dataset.layer
-      if (!id.startsWith('ps-')) row.hidden=!choices.terrain.includes(id)&&!choices.imagery.includes(id)
+      if (!id.startsWith('ps-') && !['wellington','queenstown'].includes(id)) row.hidden=!choices.terrain.includes(id)&&!choices.imagery.includes(id)
     }
     const sample=box.querySelector('[data-example]')
     sample.innerHTML='<div class="snippet"><pre tabindex="0"><code></code></pre><button type="button" data-copy></button></div>'
